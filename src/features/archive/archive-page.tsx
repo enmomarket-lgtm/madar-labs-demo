@@ -1,0 +1,174 @@
+/* Archive: every record of the three systems in one table, with search, filters and saved filters (ARC-01…08). */
+import { ArrowDown, ArrowUp, Download, Search, X } from "lucide-react";
+import { useMemo, useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
+import { useDevelopments, useMaterials, useProjects, useReceipts, useSuppliers } from "@/api/hooks";
+import { Card, PageLayout } from "@/app/app-shell";
+import { Code, EmptyState, FileStatus, ReceiptStatus } from "@/components/lab";
+import { Segmented } from "@/components/segmented";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatDate } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import {
+  blankFilter, buildRows, filterRows, GROUPS, isFiltered, KINDS, nextSort, PERIODS, readFilter, readSort, recordPath, sortRows, STAGES, writeAddress,
+  type ArchiveRow, type Filter, type Kind, type Sort, type SortKey,
+} from "./archive-rows";
+import { loadSavedFilters, storeSavedFilters, type SavedFilter } from "./saved-filters";
+
+const PAGE = 12;
+const COLUMNS: [SortKey, string][] = [["date", "g.col.opened"], ["num", "g.col.num"], ["name", "g.col.name"], ["module", "g.col.module"], ["stage", "g.col.stage"], ["who", "g.col.who"], ["state", "g.col.state"]];
+const MODULE_DOT: Record<Kind, string> = { raw: "bg-primary", existing: "bg-ok-mark", new: "bg-trial-mark" };
+const pill = "h-9 rounded-full";
+
+const ANY = "__any";
+/** A filter with many values. `any` is the first choice and means "no filter". */
+function Pick({ label, any, value, options, onChange }: { label: string; any?: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
+  return (
+    <Select value={value || ANY} onValueChange={(v) => onChange(v === ANY ? "" : v)}>
+      <SelectTrigger aria-label={label} className={cn(pill, "bg-card ps-4 pe-3 text-[0.8125rem] data-[size=default]:h-9")}><SelectValue /></SelectTrigger>
+      <SelectContent position="popper" align="start">
+        {any ? <SelectItem value={ANY}>{any}</SelectItem> : null}
+        {options.map(([id, text]) => <SelectItem key={id} value={id}><bdi>{text}</bdi></SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+export function ArchivePage() {
+  const { t } = useTranslation(), navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const receipts = useReceipts(), developments = useDevelopments(), projects = useProjects(), suppliers = useSuppliers(), materials = useMaterials();
+  const loading = receipts.isPending || developments.isPending || projects.isPending || suppliers.isPending;
+
+  // The address holds the filters. Only the search text is also kept here, so typing never waits for the address.
+  const fromAddress = useMemo(() => readFilter(params), [params]), sort = useMemo(() => readSort(params), [params]);
+  const [typed, setTyped] = useState(fromAddress.q);
+  const filter: Filter = useMemo(() => ({ ...fromAddress, q: typed }), [fromAddress, typed]);
+  const filterKey = JSON.stringify(filter);
+  const [shown, setShown] = useState({ for: filterKey, limit: PAGE });
+  const limit = shown.for === filterKey ? shown.limit : PAGE; // a new filter starts again from the first rows
+  const [saved, setSaved] = useState<SavedFilter[]>(loadSavedFilters);
+
+  const all = useMemo(() => buildRows(receipts.data ?? [], developments.data ?? [], projects.data ?? [], suppliers.data ?? []), [receipts.data, developments.data, projects.data, suppliers.data]);
+  const rows = useMemo(() => sortRows(filterRows(all, filter), sort, (kind) => t("mod." + kind)), [all, filter, sort, t]);
+  const visible = rows.slice(0, limit);
+  const chemists = useMemo(() => [...new Set((receipts.data ?? []).map((r) => r.chemist).filter(Boolean))].sort(), [receipts.data]);
+
+  const stageLabel = (kind: Kind | "", stage: string) => t((kind === "raw" || stage === "result" ? "step." : "dv.s.") + stage);
+  const apply = (next: Filter, order: Sort = sort) => { setTyped(next.q); setParams(writeAddress(params, next, order), { replace: true }); };
+  const set = (patch: Partial<Filter>) => apply({ ...filter, ...patch });
+  // another system has other stages and statuses, and only raw materials have a supplier, a material and a chemist
+  const setModule = (module: Kind | "") => set({ module, stage: "", state: "", ...(module === "raw" ? {} : { supplier: "", material: "", chemist: "" }) });
+  const clear = () => { apply(blankFilter()); document.getElementById("archive-q")?.focus(); };
+
+  const nameOf = (s: SavedFilter) => (s.key ? t(s.key) : s.name ?? "");
+  /** A short name for a saved filter, built from what is selected. */
+  const filterName = (f: Filter) => [
+    f.q.trim(), f.module && t("mod." + f.module), f.stage && stageLabel(f.module, f.stage), f.state && t("g.st." + f.state),
+    f.material && (materials.data?.find((m) => m.id === f.material)?.name ?? f.material), f.supplier && (suppliers.data?.find((s) => s.id === f.supplier)?.name ?? f.supplier),
+    f.chemist, f.period !== "all" && t("g." + f.period),
+  ].filter(Boolean).join(" · ");
+  const keep = (list: SavedFilter[]) => { setSaved(list); storeSavedFilters(list); };
+  const save = () => { keep([...saved, { name: filterName(filter), f: { ...filter, q: filter.q.trim() } }]); toast(t("g.savedToast"), { id: "saved-filter" }); };
+
+  const exportRows = () => toast(t("g.exportSim", { n: rows.length }), { id: "export" });
+  // The name in each row is the link; a click anywhere else on the row follows it, unless the person is selecting text.
+  const openRow = (e: MouseEvent<HTMLTableRowElement>, r: ArchiveRow) => {
+    if ((e.target as HTMLElement).closest("a, button") || window.getSelection()?.toString()) return;
+    void navigate(recordPath(r));
+  };
+
+  return (
+    <PageLayout title={t("g.title")} text={t("g.sub")} actions={<>
+      <Button variant="outline" className="h-10 rounded-full border-transparent bg-card px-4 shadow-panel" onClick={exportRows}><Download aria-hidden />{t("g.excel")}</Button>
+      <Button variant="outline" className="h-10 rounded-full border-transparent bg-card px-4 shadow-panel" onClick={exportRows}><Download aria-hidden />{t("g.pdf")}</Button>
+    </>}>
+      <Card className="mb-1 flex flex-col">
+        <div role="search" className="flex flex-wrap items-center gap-2 px-4.5 pt-3.5 pb-3">
+          <Input id="archive-q" type="search" dir="auto" value={typed} onChange={(e) => set({ q: e.target.value })} placeholder={t("g.search")} aria-label={t("g.searchLbl")} className="h-10 min-w-[200px] flex-1 rounded-full px-4" />
+          <Segmented size="sm" label={t("g.moduleLbl")} name="archive-module" value={filter.module || "all"} onChange={(v) => setModule(v === "all" ? "" : v)}
+            options={[{ value: "all", label: t("g.allMods") }, ...KINDS.map((k) => ({ value: k, label: t("mod." + k) }))]} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 px-4.5 pb-3.5">
+          {filter.module ? <Pick label={t("g.stageLbl")} any={t("g.anyStage")} value={filter.stage} onChange={(stage) => set({ stage })} options={STAGES[filter.module].map((s) => [s, stageLabel(filter.module, s)])} /> : null}
+          <Pick label={t("g.stateLbl")} any={t("g.anyState")} value={filter.state} onChange={(state) => set({ state: state as Filter["state"] })} options={GROUPS.map((g) => [g, t("g.st." + g)])} />
+          <Pick label={t("g.period")} value={filter.period} onChange={(period) => set({ period: period as Filter["period"] })} options={PERIODS.map((p) => [p, t("g." + p)])} />
+          {filter.module === "raw" ? <>
+            <Pick label={t("g.materialLbl")} any={t("g.anyMaterial")} value={filter.material} onChange={(material) => set({ material })} options={(materials.data ?? []).map((m) => [m.id, m.name])} />
+            <Pick label={t("g.supplierLbl")} any={t("g.anySupplier")} value={filter.supplier} onChange={(supplier) => set({ supplier })} options={(suppliers.data ?? []).map((s) => [s.id, s.name])} />
+            <Pick label={t("g.chemistLbl")} any={t("g.anyChemist")} value={filter.chemist} onChange={(chemist) => set({ chemist })} options={chemists.map((c) => [c, c])} />
+          </> : null}
+          {isFiltered(filter) ? <>
+            <Button variant="ghost" className={cn(pill, "px-3 text-primary-text")} onClick={clear}><X aria-hidden />{t("g.clear")}</Button>
+            <Button variant="ghost" className={cn(pill, "px-3 text-primary-text")} onClick={save}>{t("g.save")}</Button>
+          </> : null}
+        </div>
+        {saved.length ? (
+          <div className="flex flex-wrap items-center gap-2 px-4.5 pb-3.5">
+            <span id="archive-saved" className="text-[0.8125rem] text-muted-foreground">{t("g.saved")}</span>
+            <ul aria-labelledby="archive-saved" className="flex flex-wrap items-center gap-2">
+              {saved.map((s, i) => (
+                <li key={i} className="inline-flex min-h-[34px] items-center gap-1 rounded-full border bg-card ps-1 pe-1">
+                  <button type="button" onClick={() => apply({ ...s.f })} className="rounded-full px-2.5 py-1 text-[0.8125rem] font-medium text-primary-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"><bdi>{nameOf(s)}</bdi></button>
+                  <button type="button" onClick={() => keep(saved.filter((_, j) => j !== i))} aria-label={t("g.removeSaved", { name: nameOf(s) })} className="grid size-[26px] place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-bad focus-visible:ring-3 focus-visible:ring-ring/50"><X aria-hidden className="size-3.5" /></button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+
+        {loading ? (
+          <div className="flex flex-col gap-3 border-t border-line px-4.5 py-4" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-9" />)}</div>
+        ) : rows.length ? (
+          <>
+            <Table className="text-[0.8125rem]">
+              <TableHeader className="bg-secondary [&_tr]:border-line">
+                <TableRow className="border-t border-line hover:bg-transparent">
+                  {COLUMNS.map(([key, label]) => (
+                    <TableHead key={key} scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"} className="h-auto p-0">
+                      <button type="button" onClick={() => apply(filter, nextSort(sort, key))} title={t("g.sortBy", { col: t(label) })}
+                        className="flex min-h-10 w-full items-center gap-1 px-4 text-start font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+                        {t(label)}{sort.key === key ? (sort.dir === 1 ? <ArrowUp aria-hidden className="size-3.5" /> : <ArrowDown aria-hidden className="size-3.5" />) : null}
+                      </button>
+                    </TableHead>
+                  ))}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {visible.map((r) => (
+                  // the name is a real link for keyboard and screen reader; the row click only saves the mouse some aiming
+                  <TableRow key={r.id} onClick={(e) => openRow(e, r)} className="cursor-pointer border-line">
+                    <TableCell className="num px-4 py-3"><bdi>{formatDate(r.date)}</bdi></TableCell>
+                    <TableCell className="px-4 py-3"><Code>{r.id}</Code></TableCell>
+                    <TableCell className="px-4 py-3">
+                      <Link to={recordPath(r)} className="rounded-sm font-semibold text-primary-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"><bdi>{r.name}</bdi></Link>
+                      <span className="block text-xs text-muted-foreground"><bdi>{r.kind === "existing" ? t("dv.versionsN", { count: r.versions }) : r.sub}</bdi></span>
+                    </TableCell>
+                    <TableCell className="px-4 py-3"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i aria-hidden className={cn("size-2 rounded-[3px]", MODULE_DOT[r.kind])} />{t("mod." + r.kind)}</span></TableCell>
+                    <TableCell className="px-4 py-3">{stageLabel(r.kind, r.stage)}</TableCell>
+                    <TableCell className="px-4 py-3"><bdi>{r.who || "—"}</bdi></TableCell>
+                    <TableCell className="px-4 py-3">{r.kind === "raw" ? <ReceiptStatus state={r.state} pill /> : <FileStatus status={r.status} />}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4.5 py-3 text-[0.8125rem] text-muted-foreground">
+              <span aria-live="polite">{t("g.count", { count: rows.length })} · {t("g.showing", { a: visible.length, b: rows.length })}</span>
+              {rows.length > visible.length ? <Button variant="outline" size="sm" className="rounded-full bg-card px-3.5" onClick={() => setShown({ for: filterKey, limit: limit + PAGE })}>{t("g.more")}</Button> : null}
+            </div>
+          </>
+        ) : (
+          <div className="border-t border-line" aria-live="polite">
+            <EmptyState icon={Search} title={t("g.noneTitle")} text={t("g.noneText")}><Button variant="outline" className="rounded-full bg-card px-4" onClick={clear}>{t("g.clear")}</Button></EmptyState>
+          </div>
+        )}
+      </Card>
+    </PageLayout>
+  );
+}

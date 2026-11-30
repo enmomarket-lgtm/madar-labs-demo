@@ -1,0 +1,172 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/cairo";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: "Inter Variable", "Cairo Variable", "Segoe UI", system-ui, sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+    /* Madar Labs tokens: state colours carry meaning and are never used for decoration */
+    --color-canvas: var(--canvas);
+    --color-line: var(--line);
+    --color-control: var(--control);
+    --color-ink-2: var(--ink-2);
+    --color-primary-soft: var(--primary-soft);
+    --color-primary-text: var(--primary-text);
+    --color-ok: var(--ok);
+    --color-ok-mark: var(--ok-mark);
+    --color-ok-soft: var(--ok-soft);
+    --color-ok-solid: var(--ok-solid);
+    --color-bad: var(--bad);
+    --color-bad-mark: var(--bad-mark);
+    --color-bad-soft: var(--bad-soft);
+    --color-bad-solid: var(--bad-solid);
+    --color-warn: var(--warn);
+    --color-warn-mark: var(--warn-mark);
+    --color-warn-soft: var(--warn-soft);
+    --color-trial: var(--trial);
+    --color-trial-mark: var(--trial-mark);
+    --color-trial-soft: var(--trial-soft);
+    --shadow-panel: 0 1px 2px rgb(20 24 40 / 0.05), 0 6px 20px -8px rgb(20 24 40 / 0.12);
+}
+
+:root {
+    /* surfaces: a soft grey canvas with white panels floating on it */
+    --canvas: #e9ebf1;
+    --background: #e9ebf1;
+    --foreground: #12151d;
+    --card: #ffffff;
+    --card-foreground: #12151d;
+    --popover: #ffffff;
+    --popover-foreground: #12151d;
+    /* one accent: cobalt */
+    --primary: #2a4cc9;
+    --primary-foreground: #ffffff;
+    --primary-soft: #ebeffc;
+    --primary-text: #2442b3;
+    --secondary: #f6f7fa;
+    --secondary-foreground: #12151d;
+    --muted: #eef0f5;
+    --muted-foreground: #4a5264;
+    --ink-2: #333b4c;
+    --accent: #ebeffc;
+    --accent-foreground: #2442b3;
+    --destructive: #ac1f14;
+    --border: #dfe3ea;
+    --line: #e9ebf1;
+    --control: #7f889b;
+    --input: #8990a2;
+    --ring: #2a4cc9;
+    /* four states: conforming, failing, waiting, in trial */
+    --ok: #0f6239; --ok-mark: #178552; --ok-soft: #e4f3ea; --ok-solid: #0e5c36;
+    --bad: #ac1f14; --bad-mark: #cf3325; --bad-soft: #fcebe9; --bad-solid: #9f1d13;
+    --warn: #7d4300; --warn-mark: #b86800; --warn-soft: #fdf0d9;
+    --trial: #5535a4; --trial-mark: #7456c4; --trial-soft: #efeafa;
+    --chart-1: #178552; --chart-2: #cf3325; --chart-3: #8d96a8; --chart-4: #2a4cc9; --chart-5: #7456c4;
+    --radius: 0.75rem;
+    --sidebar: #e9ebf1; --sidebar-foreground: #12151d; --sidebar-primary: #2a4cc9; --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #ffffff; --sidebar-accent-foreground: #2442b3; --sidebar-border: #dfe3ea; --sidebar-ring: #2a4cc9;
+}
+
+.dark {
+    --canvas: #0b0d13;
+    --background: #0b0d13;
+    --foreground: #eef0f6;
+    --card: #161a24;
+    --card-foreground: #eef0f6;
+    --popover: #1b202b;
+    --popover-foreground: #eef0f6;
+    --primary: #8ea5ff;
+    --primary-foreground: #0d1230;
+    --primary-soft: #212a4b;
+    --primary-text: #a9bbff;
+    --secondary: #1b202b;
+    --secondary-foreground: #eef0f6;
+    --muted: #232937;
+    --muted-foreground: #a0a8ba;
+    --ink-2: #c1c7d5;
+    --accent: #212a4b;
+    --accent-foreground: #a9bbff;
+    --destructive: #f26d60;
+    --border: #2a303d;
+    --line: #262d3b;
+    --control: #737c91;
+    --input: #737c91;
+    --ring: #8ea5ff;
+    --ok: #79dba9; --ok-mark: #4cbf87; --ok-soft: #123022; --ok-solid: #14452d;
+    --bad: #ffa79d; --bad-mark: #f26d60; --bad-soft: #3a1c1a; --bad-solid: #6e241d;
+    --warn: #f6c673; --warn-mark: #e0a03c; --warn-soft: #36280f;
+    --trial: #c3b0f8; --trial-mark: #9f84ea; --trial-soft: #282243;
+    --chart-1: #4cbf87; --chart-2: #f26d60; --chart-3: #6b7488; --chart-4: #8ea5ff; --chart-5: #9f84ea;
+    --sidebar: #0b0d13; --sidebar-foreground: #eef0f6; --sidebar-primary: #8ea5ff; --sidebar-primary-foreground: #0d1230;
+    --sidebar-accent: #161a24; --sidebar-accent-foreground: #a9bbff; --sidebar-border: #2a303d; --sidebar-ring: #8ea5ff;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+  html, body, #root { height: 100%; }
+  html { @apply font-sans; }
+  body { @apply bg-canvas text-foreground antialiased; font-size: 0.875rem; line-height: 1.5; }
+  html[lang="ar"] body { line-height: 1.65; }
+  h1, h2, h3 { text-wrap: balance; }
+  /* codes, lots and measured values always read left to right, with digits of equal width */
+  .num, .code, td, input[dir="ltr"] { font-variant-numeric: tabular-nums; }
+  .code { direction: ltr; unicode-bidi: isolate; font-weight: 600; letter-spacing: 0.01em; }
+  bdi { unicode-bidi: isolate; }
+}
+
+@layer utilities {
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes seal { from { transform: scale(0.6); } 60% { transform: scale(1.12); } to { transform: none; } }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .animate-rise { animation: rise 280ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .animate-seal { animation: seal 280ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "signoff": {
+    "q": "Q-84",
+    "en": "When every test conforms, the material is accepted without a manager signature.",
+    "fr": "Quand tout est conforme, la matière est acceptée sans signature du responsable.",
+    "ar": "عند مطابقة كل الفحوصات تُقبل المادة دون توقيع المدير."
+  },
+  "inform": {
+    "q": "Q-85",
+    "en": "The warehouse and Purchasing are told the decision only (accepted or rejected), never the test results; results and reports go to the lab manager. They are told 10 seconds after the decision, so a slip can be undone. How Purchasing receives it is not decided.",
+    "fr": "Le magasin et les Achats ne reçoivent que la décision (acceptée ou refusée), jamais les résultats ; résultats et rapports vont au responsable du labo. Ils sont informés 10 secondes après la décision, le temps d’annuler une erreur. Le moyen pour les Achats reste à décider.",
+    "ar": "تُبلَّغ المخازن والمشتريات بالقرار فقط (قبول أو رفض) دون نتائج الفحوصات، والنتائج والتقارير تصل لمدير المختبر. يتم الإبلاغ بعد 10 ثوانٍ من القرار لإتاحة التراجع عن خطأ. طريقة إبلاغ المشتريات لم تُحدَّد."
+  },
+  "quantity": {
+    "q": "Q-86",
+    "en": "Small samples and bulk deliveries use the same form.",
+    "fr": "Petits échantillons et livraisons en vrac utilisent le même formulaire.",
+    "ar": "العينات الصغيرة والتوريدات الكبيرة تستخدم النموذج نفسه."
+  },
+  "persupplier": {
+    "q": "Q-87",
+    "en": "One standard per material, the same for every supplier.",
+    "fr": "Une seule norme par matière, la même pour tous les fournisseurs.",
+    "ar": "مواصفة واحدة للمادة لكل المورّدين."
+  },
+  "trials": {
+    "q": "Q-88",
+    "en": "A material that needs extra trials is not accepted until they finish.",
+    "fr": "Une matière soumise à des essais n’est acceptée qu’à leur fin.",
+    "ar": "المادة التي تحتاج اختبارات إضافية لا تُقبل قبل انتهائها."
+  },
+  "compound": {
+    "q": "Q-75",
+    "en": "A ready-made compound has the same data and flow as a raw material.",
+    "fr": "Un composé prêt à l’emploi suit les mêmes données et étapes qu’une matière première.",
+    "ar": "المركّب الجاهز له نفس بيانات المادة الخام ومسارها."
+  },
+  "entry": {
+    "q": "Q-72",
+    "en": "The warehouse manager registers the delivery and the quality officer checks it in the system, as in our meeting summary. In the lab's voice notes, the chemist enters the delivery details. To confirm.",
+    "fr": "Le responsable du magasin enregistre la livraison et le responsable qualité la contrôle dans le système, selon notre compte rendu. Dans les notes vocales du labo, c’est le chimiste qui saisit les détails. À confirmer.",
+    "ar": "مدير المخزن يسجّل التوريد ومسؤول الجودة يدقّقه في النظام، حسب ملخص اجتماعنا. في الرسائل الصوتية للمختبر: الكيميائي هو من يدخل بيانات المادة. يحتاج تأكيداً."
+  },
+  "assign": {
+    "q": "Q-11",
+    "en": "The deputy manager gives each sample to a chemist, as in our meeting summary. In the lab's voice notes, one of the chemists present takes it. To confirm.",
+    "fr": "L’adjoint attribue chaque échantillon à un chimiste, selon notre compte rendu. Dans les notes vocales du labo, un des chimistes présents le prend. À confirmer.",
+    "ar": "نائب المدير يوزّع كل عينة على كيميائي، حسب ملخص اجتماعنا. في الرسائل الصوتية للمختبر: يأخذها أحد الكيميائيين الحاضرين. يحتاج تأكيداً."
+  },
+  "qcpass": {
+    "q": "Q-90",
+    "en": "The quality check does not stop a delivery: remarks travel with the record and the lab manager is told.",
+    "fr": "Le contrôle qualité ne bloque pas une livraison : les remarques suivent le dossier et le responsable du labo est prévenu.",
+    "ar": "تدقيق الجودة لا يوقف التوريد: الملاحظات تنتقل مع السجل ويُشعَر مدير المختبر."
+  },
+  "samplecode": {
+    "q": "C-08",
+    "en": "The sample code typed by the chemist is optional. The system numbers the delivery.",
+    "fr": "Le code d’échantillon saisi par le chimiste est facultatif. Le système numérote la livraison.",
+    "ar": "رمز العينة الذي يكتبه الكيميائي اختياري، والنظام يرقّم التوريد."
+  },
+  "required": {
+    "q": "S1.7",
+    "en": "Only quantity and lot number are required to register a delivery. Receipt numbers are given by the system.",
+    "fr": "Seuls la quantité et le n° de lot sont obligatoires. Le système attribue le numéro de réception.",
+    "ar": "الكمية ورقم التشغيلة فقط إلزاميان، والنظام يمنح رقم التوريد."
+  },
+  "supvalues": {
+    "q": "Q-11",
+    "en": "The chemist copies the supplier's values from the certificate; they are optional.",
+    "fr": "Le chimiste recopie les valeurs du certificat fournisseur ; elles sont facultatives.",
+    "ar": "الكيميائي ينقل قيم المورّد من الشهادة، وهي اختيارية."
+  },
+  "duplicate": {
+    "q": "GAP-06",
+    "en": "The same lot from the same supplier raises a warning but is allowed.",
+    "fr": "Un même lot du même fournisseur déclenche une alerte, sans blocage.",
+    "ar": "تكرار التشغيلة من المورّد نفسه يُظهر تنبيهاً دون منع."
+  },
+  "correct": {
+    "q": "GAP-03",
+    "en": "A result can be corrected until the record closes. Both values are kept and the manager is told. Closed records are locked.",
+    "fr": "Un résultat peut être corrigé tant que le dossier est ouvert. Les deux valeurs sont conservées et le responsable est prévenu. Un dossier clos est verrouillé.",
+    "ar": "يمكن تصحيح النتيجة قبل إغلاق السجل مع حفظ القيمتين وإبلاغ المدير. السجل المغلق لا يُعدَّل."
+  },
+  "concession": {
+    "q": "G1",
+    "en": "A concession or a rejection needs a written reason.",
+    "fr": "Une dérogation ou un refus exige une raison écrite.",
+    "ar": "التجاوز أو الرفض يتطلب سبباً مكتوباً."
+  },
+  "rounding": {
+    "q": "Q-80",
+    "en": "Limits are inclusive and values are compared as typed, with no rounding.",
+    "fr": "Les limites sont incluses et les valeurs comparées telles que saisies, sans arrondi.",
+    "ar": "الحدود شاملة وتُقارَن القيم كما كُتبت دون تقريب."
+  },
+  "freeze": {
+    "q": "GAP-01",
+    "en": "Changing a standard affects new receipts only. Each receipt keeps the limits it was judged with.",
+    "fr": "Modifier une norme ne concerne que les nouvelles réceptions. Chaque réception garde ses limites.",
+    "ar": "تعديل المواصفة يسري على التوريدات الجديدة فقط، ويحتفظ كل توريد بحدوده."
+  },
+  "quickadd": {
+    "q": "GAP-25",
+    "en": "Our proposal for fast set-up: type or paste tests as lines, copy another material’s tests, or import from Excel.",
+    "fr": "Notre proposition pour saisir vite : taper ou coller les tests en lignes, copier ceux d’une autre matière, ou importer d’Excel.",
+    "ar": "اقتراحنا للإدخال السريع: كتابة الفحوصات أو لصقها أسطراً، أو نسخها من مادة أخرى، أو استيرادها من Excel."
+  },
+  "develop": {
+    "q": "Q-20…Q-25",
+    "en": "Early concept of modules 2 and 3, based on our meeting summary only. Not yet discussed in detail with the lab.",
+    "fr": "Première esquisse des modules 2 et 3, d’après notre compte rendu seulement. Pas encore détaillée avec le labo.",
+    "ar": "تصور أولي للنظامين الثاني والثالث مبني على ملخص اجتماعنا فقط، ولم يُناقَش بالتفصيل مع المختبر."
+  },
+  "formulas": {
+    "q": "GAP-15",
+    "en": "Who may see formulas is not settled. The demo shows them to every role.",
+    "fr": "L’accès aux formules n’est pas décidé. La démo les montre à tous les rôles.",
+    "ar": "صلاحية الاطلاع على التركيبات لم تُحسم، والعرض يُظهرها لكل الأدوار."
+  }
+}

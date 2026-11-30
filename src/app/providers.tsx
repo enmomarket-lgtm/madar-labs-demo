@@ -1,0 +1,37 @@
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+import { SessionProvider, useSession } from "@/app/session";
+import { DirectionProvider } from "@/components/ui/direction";
+import { Toaster } from "@/components/ui/sonner";
+import i18n from "@/i18n";
+
+function Chrome({ children }: { children: ReactNode }) {
+  const { dir, theme } = useSession();
+  return (
+    <DirectionProvider dir={dir}>
+      {children}
+      {/* in the middle, so a message never covers the main button of a page */}
+      <Toaster theme={theme} dir={dir} position="bottom-center" />
+    </DirectionProvider>
+  );
+}
+
+export function Providers({ children }: { children: ReactNode }) {
+  const [client] = useState(() => new QueryClient({
+    defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: false } },
+    // any change that fails says so, whatever screen it came from
+    mutationCache: new MutationCache({ onError: () => { toast.error(i18n.t("toast.failed"), { id: "failed" }); } }),
+  }));
+  // the demo data changed in another tab (two people side by side): show it here too
+  useEffect(() => {
+    const changed = (e: StorageEvent) => { if (e.key?.startsWith("madar-labs-db")) void client.invalidateQueries(); };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, [client]);
+  return (
+    <QueryClientProvider client={client}>
+      <SessionProvider><Chrome>{children}</Chrome></SessionProvider>
+    </QueryClientProvider>
+  );
+}
