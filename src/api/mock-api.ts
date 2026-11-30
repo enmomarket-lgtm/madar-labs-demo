@@ -23,7 +23,8 @@ const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 const userIdOf = (name: string): RoleId | undefined => Object.values(PEOPLE).find((p) => p.name === name)?.id;
 
 export function createMockApi(options: MockOptions = {}): LabApi {
-  const { storage = null, latency = 0, now = Date.now, releaseDelay = 10_000 } = options;
+  // read the clock at call time: a kept reference to Date.now would ignore a test's fixed date
+  const { storage = null, latency = 0, now = () => Date.now(), releaseDelay = 10_000 } = options;
   const today = () => new Date(now()).toDateString();
   let db: Database = load();
   /** What a step looked like before it was done, and who did it: only that person can take it back. */
