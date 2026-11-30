@@ -1,0 +1,4 @@
+# Text files use LF line endings on every machine, so Windows and CI see the same bytes.
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
