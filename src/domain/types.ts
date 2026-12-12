@@ -66,7 +66,8 @@ export interface QcCheck {
 }
 
 export interface Assignment {
-  to: string;
+  /** One chemist or several. The sample shows for the whole team, and any chemist may take it. */
+  to: string[];
   by: string;
   at: number;
 }
@@ -159,6 +160,10 @@ export interface Receipt {
   coa: string;
   createdAt: number;
   registeredBy: string;
+  /** A bulk delivery, or a small sample (often brought straight to the lab). Missing on older records: a delivery. */
+  kind?: "delivery" | "sample";
+  /** Where the material will be used: a product, or a factory, lab or warehouse, possibly in another country. */
+  application?: string;
   /** The extra trials the material needed on the day of registration. Missing on older records: the material is asked. */
   trials?: { prod: boolean; stab: boolean };
   qc: QcCheck | null;

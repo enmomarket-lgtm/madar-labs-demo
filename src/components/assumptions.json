@@ -7,9 +7,9 @@
   },
   "inform": {
     "q": "Q-85",
-    "en": "The warehouse and Purchasing are told the decision only (accepted or rejected), never the test results; results and reports go to the lab manager. They are told 10 seconds after the decision, so a slip can be undone. How Purchasing receives it is not decided.",
-    "fr": "Le magasin et les Achats ne reçoivent que la décision (acceptée ou refusée), jamais les résultats ; résultats et rapports vont au responsable du labo. Ils sont informés 10 secondes après la décision, le temps d’annuler une erreur. Le moyen pour les Achats reste à décider.",
-    "ar": "تُبلَّغ المخازن والمشتريات بالقرار فقط (قبول أو رفض) دون نتائج الفحوصات، والنتائج والتقارير تصل لمدير المختبر. يتم الإبلاغ بعد 10 ثوانٍ من القرار لإتاحة التراجع عن خطأ. طريقة إبلاغ المشتريات لم تُحدَّد."
+    "en": "Purchasing is told the decision and, for a concession or a rejection, its reason, so the supplier can be told (the lab's voice note of 1 December). We assume the warehouse is told the decision only. Test results stay with the lab. Both are told 10 seconds after the decision, so a slip can be undone. How Purchasing receives it is not decided.",
+    "fr": "Les Achats reçoivent la décision et, pour une dérogation ou un refus, sa raison, afin d’informer le fournisseur (note vocale du labo du 1er décembre). Nous supposons que le magasin ne reçoit que la décision. Les résultats d’analyse restent au labo. Tous deux sont informés 10 secondes après la décision, le temps d’annuler une erreur. Le moyen pour les Achats reste à décider.",
+    "ar": "تُبلَّغ المشتريات بالقرار، ومع القبول بتجاوز أو الرفض بسببه أيضاً، حتى يُبلَّغ المورّد (رسالة المختبر الصوتية في 1 ديسمبر). نفترض أن المخازن تُبلَّغ بالقرار فقط. نتائج الفحوصات تبقى لدى المختبر. يتم الإبلاغ بعد 10 ثوانٍ من القرار لإتاحة التراجع عن خطأ. طريقة إبلاغ المشتريات لم تُحدَّد."
   },
   "quantity": {
     "q": "Q-86",
@@ -36,16 +36,16 @@
     "ar": "المركّب الجاهز له نفس بيانات المادة الخام ومسارها."
   },
   "entry": {
-    "q": "Q-72",
-    "en": "The warehouse manager registers the delivery and the quality officer checks it in the system, as in our meeting summary. In the lab's voice notes, the chemist enters the delivery details. To confirm.",
-    "fr": "Le responsable du magasin enregistre la livraison et le responsable qualité la contrôle dans le système, selon notre compte rendu. Dans les notes vocales du labo, c’est le chimiste qui saisit les détails. À confirmer.",
-    "ar": "مدير المخزن يسجّل التوريد ومسؤول الجودة يدقّقه في النظام، حسب ملخص اجتماعنا. في الرسائل الصوتية للمختبر: الكيميائي هو من يدخل بيانات المادة. يحتاج تأكيداً."
+    "q": "Q-91",
+    "en": "The warehouse registers deliveries, and the lab manager can register too, for samples that reach him directly (the lab's voice note of 1 December). He also said Purchasing may register samples that come by courier: Purchasing has no account here yet. We assume a sample follows the same stages as a delivery. To confirm.",
+    "fr": "Le magasin enregistre les livraisons, et le responsable du labo peut enregistrer lui aussi, pour les échantillons qui lui arrivent directement (note vocale du labo du 1er décembre). Il a dit aussi que les Achats peuvent enregistrer les échantillons arrivés par coursier : les Achats n’ont pas encore de compte ici. Nous supposons qu’un échantillon suit les mêmes étapes qu’une livraison. À confirmer.",
+    "ar": "المخازن تسجّل التوريدات، ومدير المختبر يسجّل أيضاً العينات التي تصله مباشرة (رسالة المختبر الصوتية في 1 ديسمبر). وذكر أن المشتريات قد تسجّل العينات الواصلة بالبريد السريع: لا حساب للمشتريات هنا بعد. نفترض أن العينة تمرّ بمراحل التوريد نفسها. يحتاج تأكيداً."
   },
   "assign": {
-    "q": "Q-11",
-    "en": "The deputy manager gives each sample to a chemist, as in our meeting summary. In the lab's voice notes, one of the chemists present takes it. To confirm.",
-    "fr": "L’adjoint attribue chaque échantillon à un chimiste, selon notre compte rendu. Dans les notes vocales du labo, un des chimistes présents le prend. À confirmer.",
-    "ar": "نائب المدير يوزّع كل عينة على كيميائي، حسب ملخص اجتماعنا. في الرسائل الصوتية للمختبر: يأخذها أحد الكيميائيين الحاضرين. يحتاج تأكيداً."
+    "q": "Q-92",
+    "en": "The lab manager or the deputy gives a sample to one chemist or several. The whole team sees it, and any chemist can take it when the colleague is away or busy (the lab's voice note of 1 December). We assume the chemist who takes it enters its results. To confirm: do several chemists share one sample, and can a sample already started be handed over?",
+    "fr": "Le responsable du labo ou son adjoint attribue un échantillon à un ou plusieurs chimistes. Toute l’équipe le voit, et tout chimiste peut le prendre si le collègue est absent ou occupé (note vocale du labo du 1er décembre). Nous supposons que le chimiste qui le prend saisit ses résultats. À confirmer : plusieurs chimistes partagent-ils un même échantillon, et peut-on passer la main sur un échantillon déjà commencé ?",
+    "ar": "مدير المختبر أو نائبه يوزّع العينة على كيميائي أو أكثر. يراها كل الفريق، ويستطيع أي كيميائي استلامها إذا كان زميله غائباً أو مشغولاً (رسالة المختبر الصوتية في 1 ديسمبر). نفترض أن من يستلمها هو من يدخل نتائجها. يحتاج تأكيداً: هل يشترك أكثر من كيميائي في العينة نفسها، وهل تُنقل عينة بدأ تحليلها؟"
   },
   "qcpass": {
     "q": "Q-90",
@@ -118,5 +118,17 @@
     "en": "Who may see formulas is not settled. The demo shows them to every role.",
     "fr": "L’accès aux formules n’est pas décidé. La démo les montre à tous les rôles.",
     "ar": "صلاحية الاطلاع على التركيبات لم تُحسم، والعرض يُظهرها لكل الأدوار."
+  },
+  "application": {
+    "q": "Q-93",
+    "en": "Asked for by the lab (voice note of 1 December): where the material will be used, a product or a factory, possibly in another country. We assume free text, optional, typed at registration. To confirm: a fixed list of products and sites, and required for a new material?",
+    "fr": "Demandé par le labo (note vocale du 1er décembre) : où la matière sera utilisée, un produit ou une usine, parfois dans un autre pays. Nous supposons un texte libre, facultatif, saisi à l’enregistrement. À confirmer : une liste fixe de produits et de sites, et obligatoire pour une matière nouvelle ?",
+    "ar": "طلبه المختبر (رسالة صوتية في 1 ديسمبر): أين ستُستخدم المادة، منتج أو مصنع، وقد يكون في بلد آخر. نفترض أنه نص حر واختياري يُكتب عند التسجيل. يحتاج تأكيداً: هل هو قائمة ثابتة بالمنتجات والمواقع، وهل هو إلزامي للمادة الجديدة؟"
+  },
+  "retention": {
+    "q": "Q-94",
+    "en": "Our proposal: the archive has no time limit. Records stay on your own servers and are never deleted. If the lab wants a period (for example three or five years), it can be set. To confirm.",
+    "fr": "Notre proposition : l’archive n’a pas de durée limite. Les dossiers restent sur vos serveurs et ne sont jamais supprimés. Si le labo veut une durée (par exemple trois ou cinq ans), elle peut être fixée. À confirmer.",
+    "ar": "اقتراحنا: الأرشيف بلا مدة محددة. السجلات تبقى على خوادمكم ولا تُحذف. وإن أراد المختبر مدة (مثلاً ثلاث أو خمس سنوات) أمكن ضبطها. يحتاج تأكيداً."
   }
 }

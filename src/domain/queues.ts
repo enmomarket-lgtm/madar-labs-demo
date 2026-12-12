@@ -13,7 +13,8 @@ export function buildQueues(receipts: Receipt[], role: RoleId, me: string): Queu
   const open = (r: Receipt) => isOpen(st(r));
   const finishing = (r: Receipt) => !open(r) && !!r.release && !r.release.sent;
   const closed = (r: Receipt) => !open(r) && !finishing(r);
-  const mine = (r: Receipt) => r.assigned?.to === me;
+  /** Given to me and not taken yet, or taken by me. */
+  const mine = (r: Receipt) => (r.taken ? r.chemist === me : !!r.assigned?.to.includes(me));
   const done = receipts.filter(closed).sort((a, b) => (b.doneAt ?? b.createdAt) - (a.doneAt ?? a.createdAt)).slice(0, 8);
   let todo: Receipt[] = [];
   if (role === "mgr") todo = receipts.filter((r) => st(r) === "decision" || (finishing(r) && !!r.decision));
@@ -21,7 +22,9 @@ export function buildQueues(receipts: Receipt[], role: RoleId, me: string): Queu
   if (role === "dep") todo = receipts.filter((r) => st(r) === "distribute");
   if (role === "chem") {
     todo = receipts.filter((r) => mine(r) && (st(r) === "take" || st(r) === "testing" || (finishing(r) && !r.decision)));
-    return { todo, other: receipts.filter((r) => mine(r) && (st(r) === "decision" || st(r) === "trials")), done };
+    // the rest of the team's samples are in sight too: one given to a colleague can be taken when he is away or busy
+    const lab = (r: Receipt) => (["take", "testing", "trials", "decision"] as ReceiptState[]).includes(st(r));
+    return { todo, other: receipts.filter((r) => lab(r) && !todo.includes(r)), done };
   }
   return { todo, other: receipts.filter((r) => (open(r) || finishing(r)) && !todo.includes(r)), done };
 }

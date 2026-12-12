@@ -2,7 +2,7 @@
 import { evaluate, judge } from "@/domain/rules";
 import type { Database, LogEntry, Material, Notice, NoticeKind, Person, Receipt, RoleId } from "@/domain/types";
 import { ApiError, type LabApi } from "./lab-api";
-import { createSeed, PEOPLE } from "./seed";
+import { CHEMISTS, createSeed, PEOPLE } from "./seed";
 
 type KeyValue = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -16,7 +16,8 @@ export interface MockOptions {
   releaseDelay?: number;
 }
 
-const KEY = "madar-labs-db-v1";
+// the number changes whenever the stored shape does, so an older visit's data is never read as the new shape
+const KEY = "madar-labs-db-v2";
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 10);
 const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -51,7 +52,8 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     return r;
   };
   const only = (actor: Person, ...roles: RoleId[]) => { if (!roles.includes(actor.id)) throw new ApiError("forbidden", `${actor.role} may not do this`); };
-  const mine = (actor: Person, r: Receipt) => { only(actor, "chem"); if (r.assigned?.to !== actor.name) throw new ApiError("forbidden", "This sample was given to another chemist"); };
+  /** Results belong to the chemist who took the sample, whoever it was first given to. */
+  const mine = (actor: Person, r: Receipt) => { only(actor, "chem"); if (r.chemist !== actor.name) throw new ApiError("forbidden", "Another chemist took this sample"); };
   const isLocked = (r: Receipt) => !!r.decision || !!r.release?.sent;
 
   const log = (r: Receipt, who: string, key: string, args: LogEntry["args"] = {}, tone: LogEntry["tone"] = "") => { r.log.push({ id: uid("l"), t: now(), who, key, args, tone }); };
@@ -71,7 +73,8 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     for (const r of db.receipts) {
       if (r.release && !r.release.sent && now() >= r.release.at) {
         r.release.sent = true; r.doneAt = r.release.at; undoSnaps.delete(r.id);
-        log(r, "", "log.informed", {}, "ok"); changed = true;
+        // Purchasing also gets the reason of a concession or a rejection, so the supplier can be told
+        log(r, "", r.decision ? "log.informedWhy" : "log.informed", {}, "ok"); changed = true;
       }
     }
     if (changed) persist();
@@ -129,7 +132,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     async listReceipts() { releaseDue(); await wait(); return clone(db.receipts); },
 
     async registerReceipt(actor, d) {
-      only(actor, "wh");
+      only(actor, "wh", "mgr");
       const m = db.materials.find((x) => x.id === d.materialId);
       if (!m || !m.suppliers.includes(d.supplierId) || !d.lot.trim() || !d.qty.trim()) throw new ApiError("invalid", "Material, approved supplier, quantity and lot are required");
       const tests = clone(m.tests);
@@ -138,6 +141,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
         results: Object.fromEntries(tests.map((t) => [t.id, { lab: "", sup: "", corrected: [] }])),
         lot: d.lot.trim(), qty: d.qty.trim(), unit: d.unit, order: d.order.trim(), prodDate: d.prodDate, expDate: d.expDate,
         samples: 0, sampler: "", obs: d.obs, coa: d.coa, createdAt: now(), registeredBy: actor.name,
+        kind: d.kind === "sample" ? "sample" : "delivery", application: (d.application ?? "").trim(),
         trials: { prod: m.prod, stab: m.stab }, qc: null, assigned: null, taken: null, chemist: "", extras: null, decision: null, rounds: [], release: null, doneAt: null, log: [],
       };
       log(r, actor.name, "log.registered");
@@ -162,24 +166,31 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       return done(r);
     },
 
-    async assignSample(actor, id, chemist) {
-      only(actor, "dep");
+    async assignSample(actor, id, chemists) {
+      only(actor, "dep", "mgr");
       const r = find(id);
       if (evaluate(r).state !== "distribute") throw new ApiError("invalid", "This sample is not waiting for distribution");
+      const to = [...new Set(chemists)].filter((name) => CHEMISTS.includes(name));
+      if (!to.length) throw new ApiError("invalid", "Choose at least one chemist");
       snapshot(r, actor);
-      r.assigned = { to: chemist, by: actor.name, at: now() }; r.chemist = chemist;
-      log(r, actor.name, "log.assigned", { to: chemist });
+      // nobody works on it yet: whoever takes it becomes its chemist
+      r.assigned = { to, by: actor.name, at: now() }; r.chemist = "";
+      log(r, actor.name, "log.assigned", { to: to.join(", ") });
       dropNotice(r.id, "distribute");
-      notify(userIdOf(chemist), "assigned", r.id);
+      to.forEach((name) => notify(userIdOf(name), "assigned", r.id));
       return done(r);
     },
 
     async takeSample(actor, id, code) {
       const r = find(id);
-      mine(actor, r);
-      if (evaluate(r).state !== "take") throw new ApiError("invalid", "This sample is not waiting to be received");
-      r.taken = { by: actor.name, at: now(), code: code.trim() };
-      log(r, actor.name, "log.taken", r.taken.code ? { why: r.taken.code } : {});
+      // the whole team sees the sample: a colleague can take it when the chemist it was given to is away or busy
+      only(actor, "chem");
+      if (evaluate(r).state !== "take" || !r.assigned) throw new ApiError("invalid", "This sample is not waiting to be received");
+      const given = r.assigned.to.includes(actor.name);
+      // the sample has moved on: whoever gave it out can no longer take that step back over the chemist's head
+      undoSnaps.delete(r.id);
+      r.taken = { by: actor.name, at: now(), code: code.trim() }; r.chemist = actor.name;
+      log(r, actor.name, given ? "log.taken" : "log.takenFor", { ...(r.taken.code ? { why: r.taken.code } : {}), ...(given ? {} : { to: r.assigned.to.join(", ") }) });
       dropNotice(r.id, "assigned");
       return done(r);
     },

@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useDevelopments, useMaterials, useProjects, useReceipts, useSuppliers } from "@/api/hooks";
 import { Card, PageLayout } from "@/app/app-shell";
+import { Assume } from "@/components/assume";
 import { Code, EmptyState, FileStatus, ReceiptStatus } from "@/components/lab";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate } from "@/lib/format";
+import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 import {
   blankFilter, buildRows, filterRows, GROUPS, isFiltered, KINDS, nextSort, PERIODS, readFilter, readSort, recordPath, sortRows, STAGES, writeAddress,
@@ -43,6 +45,7 @@ function Pick({ label, any, value, options, onChange }: { label: string; any?: s
 export function ArchivePage() {
   const { t } = useTranslation(), navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  const phone = useIsNarrow();
   const receipts = useReceipts(), developments = useDevelopments(), projects = useProjects(), suppliers = useSuppliers(), materials = useMaterials();
   const loading = receipts.isPending || developments.isPending || projects.isPending || suppliers.isPending;
 
@@ -58,7 +61,8 @@ export function ArchivePage() {
   const all = useMemo(() => buildRows(receipts.data ?? [], developments.data ?? [], projects.data ?? [], suppliers.data ?? []), [receipts.data, developments.data, projects.data, suppliers.data]);
   const rows = useMemo(() => sortRows(filterRows(all, filter), sort, (kind) => t("mod." + kind)), [all, filter, sort, t]);
   const visible = rows.slice(0, limit);
-  const chemists = useMemo(() => [...new Set((receipts.data ?? []).map((r) => r.chemist).filter(Boolean))].sort(), [receipts.data]);
+  // a sample not taken yet is listed under the chemists it was given to, so they can be chosen too
+  const chemists = useMemo(() => [...new Set((receipts.data ?? []).flatMap((r) => (r.chemist ? [r.chemist] : r.assigned?.to ?? [])))].sort(), [receipts.data]);
 
   const stageLabel = (kind: Kind | "", stage: string) => t((kind === "raw" || stage === "result" ? "step." : "dv.s.") + stage);
   const apply = (next: Filter, order: Sort = sort) => { setTyped(next.q); setParams(writeAddress(params, next, order), { replace: true }); };
@@ -85,17 +89,17 @@ export function ArchivePage() {
   };
 
   return (
-    <PageLayout title={t("g.title")} text={t("g.sub")} actions={<>
+    <PageLayout title={t("g.title")} text={<span className="inline-flex flex-wrap items-center gap-1.5">{t("g.sub")}<Assume id="retention" /></span>} actions={<>
       <Button variant="outline" className="h-10 rounded-full border-transparent bg-card px-4 shadow-panel" onClick={exportRows}><Download aria-hidden />{t("g.excel")}</Button>
       <Button variant="outline" className="h-10 rounded-full border-transparent bg-card px-4 shadow-panel" onClick={exportRows}><Download aria-hidden />{t("g.pdf")}</Button>
     </>}>
       <Card className="mb-1 flex flex-col">
-        <div role="search" className="flex flex-wrap items-center gap-2 px-4.5 pt-3.5 pb-3">
+        <div role="search" className="flex flex-wrap items-center gap-2 px-3 pt-3.5 pb-3 md:px-4.5">
           <Input id="archive-q" type="search" dir="auto" value={typed} onChange={(e) => set({ q: e.target.value })} placeholder={t("g.search")} aria-label={t("g.searchLbl")} className="h-10 min-w-[200px] flex-1 rounded-full px-4" />
-          <Segmented size="sm" label={t("g.moduleLbl")} name="archive-module" value={filter.module || "all"} onChange={(v) => setModule(v === "all" ? "" : v)}
+          <Segmented size="sm" className="max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none]" label={t("g.moduleLbl")} name="archive-module" value={filter.module || "all"} onChange={(v) => setModule(v === "all" ? "" : v)}
             options={[{ value: "all", label: t("g.allMods") }, ...KINDS.map((k) => ({ value: k, label: t("mod." + k) }))]} />
         </div>
-        <div className="flex flex-wrap items-center gap-2 px-4.5 pb-3.5">
+        <div className="flex flex-wrap items-center gap-2 px-3 pb-3.5 md:px-4.5">
           {filter.module ? <Pick label={t("g.stageLbl")} any={t("g.anyStage")} value={filter.stage} onChange={(stage) => set({ stage })} options={STAGES[filter.module].map((s) => [s, stageLabel(filter.module, s)])} /> : null}
           <Pick label={t("g.stateLbl")} any={t("g.anyState")} value={filter.state} onChange={(state) => set({ state: state as Filter["state"] })} options={GROUPS.map((g) => [g, t("g.st." + g)])} />
           <Pick label={t("g.period")} value={filter.period} onChange={(period) => set({ period: period as Filter["period"] })} options={PERIODS.map((p) => [p, t("g." + p)])} />
@@ -104,13 +108,18 @@ export function ArchivePage() {
             <Pick label={t("g.supplierLbl")} any={t("g.anySupplier")} value={filter.supplier} onChange={(supplier) => set({ supplier })} options={(suppliers.data ?? []).map((s) => [s.id, s.name])} />
             <Pick label={t("g.chemistLbl")} any={t("g.anyChemist")} value={filter.chemist} onChange={(chemist) => set({ chemist })} options={chemists.map((c) => [c, c])} />
           </> : null}
+          {/* as cards the records have no column headings to press: the order is chosen here */}
+          {phone ? <span className="inline-flex items-center gap-1">
+            <Pick label={t("g.sort")} value={sort.key} onChange={(key) => apply(filter, nextSort(sort, key as SortKey))} options={COLUMNS.map(([key, label]) => [key, t(label)])} />
+            <Button variant="ghost" size="icon" className="size-9 rounded-full" aria-label={t("g.sortDir")} title={t("g.sortDir")} onClick={() => apply(filter, nextSort(sort, sort.key))}>{sort.dir === 1 ? <ArrowUp aria-hidden /> : <ArrowDown aria-hidden />}</Button>
+          </span> : null}
           {isFiltered(filter) ? <>
             <Button variant="ghost" className={cn(pill, "px-3 text-primary-text")} onClick={clear}><X aria-hidden />{t("g.clear")}</Button>
             <Button variant="ghost" className={cn(pill, "px-3 text-primary-text")} onClick={save}>{t("g.save")}</Button>
           </> : null}
         </div>
         {saved.length ? (
-          <div className="flex flex-wrap items-center gap-2 px-4.5 pb-3.5">
+          <div className="flex flex-wrap items-center gap-2 px-3 pb-3.5 md:px-4.5">
             <span id="archive-saved" className="text-[0.8125rem] text-muted-foreground">{t("g.saved")}</span>
             <ul aria-labelledby="archive-saved" className="flex flex-wrap items-center gap-2">
               {saved.map((s, i) => (
@@ -127,6 +136,25 @@ export function ArchivePage() {
           <div className="flex flex-col gap-3 border-t border-line px-4.5 py-4" aria-busy="true">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-9" />)}</div>
         ) : rows.length ? (
           <>
+            {phone ? (
+              <ul aria-label={t("g.title")} className="flex flex-col border-t border-line">
+                {visible.map((r) => (
+                  <li key={r.id} className="relative flex flex-col gap-1 border-b border-line px-4 py-3 last:border-b-0">
+                    <span className="flex items-start gap-3">
+                      {/* the whole card follows the link */}
+                      <Link to={recordPath(r)} className="min-w-0 flex-1 text-[0.9375rem] leading-snug font-semibold text-primary-text outline-none after:absolute after:inset-0 focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"><bdi>{r.name}</bdi></Link>
+                      <span className="num flex-none text-xs text-muted-foreground"><bdi>{formatDate(r.date)}</bdi></span>
+                    </span>
+                    <span className="text-[0.8125rem] text-muted-foreground"><Code>{r.id}</Code> · <bdi>{r.kind === "existing" ? t("dv.versionsN", { count: r.versions }) : r.sub}</bdi></span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem]">
+                      {r.kind === "raw" ? <ReceiptStatus state={r.state} pill /> : <FileStatus status={r.status} />}
+                      <span className="inline-flex items-center gap-1.5 text-ink-2"><i aria-hidden className={cn("size-2 rounded-[3px]", MODULE_DOT[r.kind])} />{t("mod." + r.kind)} · {stageLabel(r.kind, r.stage)}</span>
+                      {r.who ? <span className="text-muted-foreground"><bdi>{r.who}</bdi></span> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
             <Table className="text-[0.8125rem]">
               <TableHeader className="bg-secondary [&_tr]:border-line">
                 <TableRow className="border-t border-line hover:bg-transparent">
@@ -158,6 +186,7 @@ export function ArchivePage() {
                 ))}
               </TableBody>
             </Table>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4.5 py-3 text-[0.8125rem] text-muted-foreground">
               <span aria-live="polite">{t("g.count", { count: rows.length })} · {t("g.showing", { a: visible.length, b: rows.length })}</span>
               {rows.length > visible.length ? <Button variant="outline" size="sm" className="rounded-full bg-card px-3.5" onClick={() => setShown({ for: filterKey, limit: limit + PAGE })}>{t("g.more")}</Button> : null}

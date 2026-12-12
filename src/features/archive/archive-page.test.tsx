@@ -1,10 +1,34 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import { api } from "@/api/client";
+import { PEOPLE } from "@/api/seed";
 import { renderApp } from "@/test/render";
 
 const rowOf = (text: string | RegExp) => screen.getByText(text).closest("tr")!;
 
 describe("archive", () => {
+  it("names the chemists a sample was given to, and finds a record by where the material is used", async () => {
+    const { user } = await renderApp("/archive?module=raw&chemist=S. Fall&state=open", { user: "mgr" });
+    // given to two chemists, not taken yet: the filter on either of them finds it
+    expect(await screen.findByText("R-0413")).toBeInTheDocument();
+    expect(within(rowOf("R-0413")).getByText("A. Diop, S. Fall")).toBeInTheDocument();
+    // a chemist who has only been given a sample, and has never taken one, can be chosen in the filter too
+    await api.assignSample(PEOPLE.dep, "R-0414", ["N. Kane"]);
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v2" }));
+    await user.click(screen.getByRole("combobox", { name: "Chemist" }));
+    expect(await screen.findByRole("option", { name: "N. Kane" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.type(screen.getByRole("searchbox", { name: "Search the archive" }), "mali");
+    expect(await screen.findByText(/1 record · Showing 1 of 1/)).toBeInTheDocument();
+    expect(screen.getByText("R-0413")).toBeInTheDocument();
+  });
+
+  it("says how long records are kept, and marks it as a proposal", async () => {
+    await renderApp("/archive", { user: "mgr" });
+    expect(await screen.findByText(/kept with no time limit/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Q-94/ })).toBeInTheDocument();
+  });
+
   it("lists the records of the three systems in one table", async () => {
     await renderApp("/archive?state=open", { user: "mgr" });
     // six receipts on their way, one development file, one new-product file

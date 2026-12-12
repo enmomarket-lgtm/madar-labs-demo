@@ -16,6 +16,8 @@ export interface RegisterInput {
   expDate: string;
   obs: string;
   coa: string;
+  kind: "delivery" | "sample";
+  application: string;
 }
 
 export interface QcInput {
@@ -54,13 +56,13 @@ export interface LabApi {
   addSupplier(actor: Person, name: string): Promise<Supplier>;
 
   listReceipts(): Promise<Receipt[]>;
-  /** Stage 1, warehouse. */
+  /** Stage 1: the warehouse for deliveries, the lab manager for samples that reach the lab directly. */
   registerReceipt(actor: Person, input: RegisterInput): Promise<Receipt>;
   /** Stage 2, quality officer. */
   checkQuality(actor: Person, id: string, input: QcInput): Promise<Receipt>;
-  /** Stage 3, deputy manager. */
-  assignSample(actor: Person, id: string, chemist: string): Promise<Receipt>;
-  /** Stage 4, chemist. */
+  /** Stage 3, lab manager or deputy: one chemist or several. */
+  assignSample(actor: Person, id: string, chemists: string[]): Promise<Receipt>;
+  /** Stage 4, any chemist of the team, also one the sample was not given to. */
   takeSample(actor: Person, id: string, code: string): Promise<Receipt>;
   /** Stage 5, chemist. The verdict is derived from the saved value, never sent by the client. */
   setResult(actor: Person, id: string, testId: string, field: "lab" | "sup", value: string): Promise<SetResultOutcome>;

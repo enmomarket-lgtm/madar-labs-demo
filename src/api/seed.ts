@@ -23,7 +23,7 @@ const T = (id: string, name: string, unit: string, type: TestSpec["type"], a: nu
         : { id, name, unit, type, min: null, max: Number(a), text: "" };
 
 interface ReceiptSeed {
-  lot: string; qty: string; createdAt: number; unit?: string; order?: string; prodDate?: string; expDate?: string;
+  lot: string; qty: string; createdAt: number; unit?: string; kind?: Receipt["kind"]; application?: string; team?: string[]; order?: string; prodDate?: string; expDate?: string;
   samples?: number; sampler?: string; obs?: string; coa?: string; chemist?: string; lab?: string[]; sup?: string[];
   qc?: QcCheck | null; assigned?: Receipt["assigned"]; taken?: Receipt["taken"];
   extras?: ExtraTrials | null; decision?: Receipt["decision"]; release?: Receipt["release"]; doneAt?: number | null; more?: LogEntry[];
@@ -78,17 +78,17 @@ export function createSeed(now = Date.now()): Database {
     const chemist = o.chemist ?? "A. Diop";
     // stages before the lab: quality check, distribution, sample receipt (null = not done yet)
     const qc = o.qc === undefined ? { result: "ok" as const, notes: "", by: o.sampler ?? "M. Ndiaye", at: soon(25) } : o.qc;
-    const assigned = o.assigned === undefined ? (qc ? { to: chemist, by: "O. Mansour", at: soon(40) } : null) : o.assigned;
+    const assigned = o.assigned === undefined ? (qc ? { to: o.team ?? [chemist], by: "O. Mansour", at: soon(40) } : null) : o.assigned;
     const taken = o.taken === undefined ? (assigned ? { by: chemist, at: soon(50), code: "" } : null) : o.taken;
     const log = [ev(c, "K. Sow", "log.registered")];
     if (qc) log.push(ev(qc.at, qc.by, qc.result === "ok" ? "log.checked" : "log.checkedRemarks"));
-    if (assigned) log.push(ev(assigned.at, assigned.by, "log.assigned", { to: assigned.to }));
+    if (assigned) log.push(ev(assigned.at, assigned.by, "log.assigned", { to: assigned.to.join(", ") }));
     if (taken) log.push(ev(taken.at, taken.by, "log.taken"));
     return {
       id: "R-0" + num, materialId: mid, name: m.name, supplierId: sup, tests, results,
       lot: o.lot, qty: o.qty, unit: o.unit ?? m.unit, order: o.order ?? "", prodDate: o.prodDate ?? "", expDate: o.expDate ?? "",
       samples: o.samples ?? 2, sampler: qc ? qc.by : "", obs: o.obs ?? "", coa: o.coa ?? "",
-      createdAt: c, registeredBy: "K. Sow", qc, assigned, taken, chemist: assigned ? assigned.to : "",
+      createdAt: c, registeredBy: "K. Sow", kind: o.kind ?? "delivery", application: o.application ?? "", qc, assigned, taken, chemist: taken ? taken.by : "",
       extras: o.extras ?? null, decision: o.decision ?? null,
       rounds: [], release: o.release ?? null, doneAt: o.doneAt ?? null, log: log.concat(o.more ?? []),
     };
@@ -100,11 +100,11 @@ export function createSeed(now = Date.now()): Database {
 
   const receipts: Receipt[] = [];
   // three deliveries still on their way to the bench, one at each early stage
-  receipts.push(receipt(415, "lime", "lumen", { lot: "LA-2611-04", qty: "250", order: "BC-1195", prodDate: iso(-20), expDate: iso(710), coa: "certificat-LA-2611-04.pdf", createdAt: at(0, 10, 20), qc: null }));
+  receipts.push(receipt(415, "lime", "lumen", { lot: "LA-2611-04", qty: "250", order: "BC-1195", prodDate: iso(-20), expDate: iso(710), coa: "certificat-LA-2611-04.pdf", application: "Liquide vaisselle citron", createdAt: at(0, 10, 20), qc: null }));
   receipts.push(receipt(414, "labs", "atlas", { lot: "AC-2611-02", qty: "24", order: "BC-1193", prodDate: iso(-25), expDate: iso(705), samples: 3, createdAt: at(0, 9, 50), assigned: null,
     qc: { result: "remarks", notes: "Deux fûts cabossés, sans fuite.", by: "M. Ndiaye", at: at(0, 10, 5) } }));
-  receipts.push(receipt(413, "nacl", "teranga", { lot: "TD-2611-07", qty: "30", order: "BC-1190", prodDate: iso(-30), expDate: iso(1065), samples: 2, createdAt: at(0, 9, 15), taken: null, sup: ["99.4", "0.2"] }));
-  receipts.push(receipt(412, "sles", "atlas", { lot: "AC-2610-19", qty: "20 000", order: "BC-1187", prodDate: iso(-38), expDate: iso(692), samples: 3, coa: "certificat-AC-2610-19.pdf", createdAt: at(0, 8, 52),
+  receipts.push(receipt(413, "nacl", "teranga", { lot: "TD-2611-07", qty: "30", order: "BC-1190", prodDate: iso(-30), expDate: iso(1065), samples: 2, createdAt: at(0, 9, 15), taken: null, team: ["A. Diop", "S. Fall"], application: "Usine du Mali", sup: ["99.4", "0.2"] }));
+  receipts.push(receipt(412, "sles", "atlas", { lot: "AC-2610-19", qty: "20 000", order: "BC-1187", prodDate: iso(-38), expDate: iso(692), samples: 3, coa: "certificat-AC-2610-19.pdf", application: "Liquide vaisselle · usine de Dakar", createdAt: at(0, 8, 52),
     sup: ["ok", "70.2", "8.7", "0.5", "1.5", "0.1", "18"], lab: ["ok", "70.4", "8.9"] }));
   receipts.push(receipt(411, "citric", "sahel", { lot: "SI-2609-07", qty: "5 000", order: "BC-1179", prodDate: iso(-80), expDate: iso(1015), createdAt: at(0, 8, 5), coa: "certificat-SI-2609-07.pdf",
     sup: ["ok", "99.8", "0.3", "0.02"], lab: ["ok", "99.7", "0.8", "0.03"],

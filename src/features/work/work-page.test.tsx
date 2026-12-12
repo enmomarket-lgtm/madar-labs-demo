@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { api } from "@/api/client";
+import { PEOPLE } from "@/api/seed";
+import { evaluate } from "@/domain/rules";
 import { renderApp } from "@/test/render";
 
 const title = (name: string | RegExp) => screen.findByRole("heading", { level: 2, name });
@@ -34,6 +36,17 @@ describe("results", () => {
     expect(await within(screen.getByRole("row", { name: /Pureté/ })).findByText("Conforms")).toBeInTheDocument();
     expect(await lab("Densité à 20 °C")).toHaveFocus();
     expect(await screen.findByText("1 of 4 results")).toBeInTheDocument();
+  });
+
+  it("marks the next result to enter, and moves the mark on as results come in", async () => {
+    const { user } = await renderApp("/raw/work/R-0412");
+    const row = (name: RegExp) => screen.getByRole("row", { name });
+    await lab("Sulfate de sodium");
+    expect(row(/Sulfate de sodium/)).toHaveAttribute("data-next");
+    expect(row(/Matière active/)).not.toHaveAttribute("data-next");
+    await user.type(await lab("Sulfate de sodium"), "0.6{Enter}");
+    await waitFor(() => expect(row(/Matière non sulfatée/)).toHaveAttribute("data-next"));
+    expect(row(/Sulfate de sodium/)).not.toHaveAttribute("data-next");
   });
 
   it("keeps a failing value, flags it and says the manager was alerted", async () => {
@@ -110,8 +123,22 @@ describe("outside the lab", () => {
 
   it("marks the points the lab has not confirmed, with the question number", async () => {
     const { user } = await renderApp("/raw/work", { user: "dep" });
-    await user.click(await screen.findByRole("button", { name: /Our assumption.*Q-11/ }));
-    expect(await screen.findByRole("note")).toHaveTextContent("Q-11");
+    await user.click(await screen.findByRole("button", { name: /Our assumption.*Q-92/ }));
+    expect(await screen.findByRole("note")).toHaveTextContent("Q-92");
+  });
+
+  it("marks what the review of 1 December left open: who registers, where a material is used, who is told", async () => {
+    const view = await renderApp("/raw/work/new", { user: "mgr" });
+    await view.user.type(await screen.findByRole("combobox", { name: "Material name or code" }), "glyc");
+    await view.user.click(await screen.findByRole("option", { name: /Glycérine/ }));
+    await view.user.click(await screen.findByRole("radio", { name: "Sahel Ingrédients" }));
+    expect(screen.getByRole("button", { name: /Our assumption.*Q-93/ })).toBeInTheDocument();
+    view.unmount();
+    const check = await renderApp("/raw/work/R-0415", { user: "qc" });
+    expect(await screen.findByRole("button", { name: /Our assumption.*Q-91/ })).toBeInTheDocument();
+    check.unmount();
+    await renderApp("/raw/work/R-0408", { user: "mgr" });
+    expect(await screen.findByRole("button", { name: /Our assumption.*Q-85/ })).toBeInTheDocument();
   });
 });
 
@@ -139,12 +166,57 @@ describe("stages before the bench", () => {
     const { user } = await renderApp("/raw/work", { user: "dep" });
     expect(await screen.findByText("Quality check remarks")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Distribute" }));
-    expect(await screen.findByText("Choose a chemist")).toBeInTheDocument();
-    await user.click(screen.getByRole("radio", { name: /S\. Fall/ }));
+    expect(await screen.findByText("Choose at least one chemist")).toBeInTheDocument();
+    await user.click(screen.getByRole("checkbox", { name: /S\. Fall/ }));
     await user.click(screen.getByRole("button", { name: "Give to S. Fall" }));
     expect(await screen.findByText("R-0414 given to S. Fall")).toBeInTheDocument();
     const r = (await api.listReceipts()).find((x) => x.id === "R-0414");
-    expect(r?.assigned?.to).toBe("S. Fall");
+    expect(r?.assigned?.to).toEqual(["S. Fall"]);
+  });
+
+  it("distribution: the lab manager can give one sample to several chemists", async () => {
+    const { user } = await renderApp("/raw/work/R-0414", { user: "mgr" });
+    await user.click(await screen.findByRole("checkbox", { name: /S\. Fall/ }));
+    await user.click(screen.getByRole("checkbox", { name: /A\. Diop/ }));
+    await user.click(screen.getByRole("button", { name: "Give to 2 chemists" }));
+    expect(await screen.findByText("R-0414 given to A. Diop, S. Fall")).toBeInTheDocument();
+    const r = (await api.listReceipts()).find((x) => x.id === "R-0414");
+    expect(r?.assigned?.to).toEqual(["A. Diop", "S. Fall"]);
+  });
+
+  it("sample receipt: a chemist sees a colleague's sample in the team list and can take it", async () => {
+    await api.reset();
+    const { user } = await renderApp("/raw/work", { user: "dep" });
+    await user.click(await screen.findByRole("checkbox", { name: /S\. Fall/ }));
+    await user.click(screen.getByRole("button", { name: "Give to S. Fall" }));
+    await screen.findByText("R-0414 given to S. Fall");
+    // the same lab, seen by another chemist
+    await user.click(screen.getByRole("button", { name: /O\. Mansour/ }));
+    await user.click(await screen.findByRole("menuitemradio", { name: /A\. Diop/ }));
+    await user.click(await screen.findByRole("radio", { name: /With the team/ }));
+    await user.click(await screen.findByRole("link", { name: /Acide sulfonique/ }));
+    expect(await screen.findByText("Given to S. Fall")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Take it for my colleague/ }));
+    expect(await screen.findByRole("table", { name: "Tests" })).toBeInTheDocument();
+    const r = (await api.listReceipts()).find((x) => x.id === "R-0414");
+    expect(r).toMatchObject({ chemist: "A. Diop", assigned: { to: ["S. Fall"] } });
+  });
+
+  it("team list: a colleague's sample waiting for the decision carries his name, the chemist's own does not", async () => {
+    const { user } = await renderApp("/raw/work", { user: "chem" });
+    await screen.findByRole("radio", { name: /With the team/ });
+    // a colleague takes a sample and one of his results fails: it now waits for the manager
+    const fall = { ...PEOPLE.chem, name: "S. Fall" };
+    await api.assignSample(PEOPLE.dep, "R-0414", ["S. Fall"]);
+    await api.takeSample(fall, "R-0414", "");
+    for (const [test, value] of [["klett", "80"], ["ma", "97"], ["h2so4", "1"], ["hum", "0.5"], ["ndom", "1"]]) await api.setResult(fall, "R-0414", test, "lab", value);
+    expect(evaluate((await api.listReceipts()).find((r) => r.id === "R-0414")!).state).toBe("decision");
+    // the lab changed outside this screen, as it does when a colleague works at another desk
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v2" }));
+    await user.click(screen.getByRole("radio", { name: /With the team/ }));
+    expect(await within(await screen.findByRole("link", { name: /Acide sulfonique/ })).findByText("S. Fall")).toBeInTheDocument();
+    // R-0411 also waits for the decision, and is his own: no name needed
+    expect(within(screen.getByRole("link", { name: /Acide citrique/ })).queryByText("A. Diop")).not.toBeInTheDocument();
   });
 
   it("sample receipt: the chemist confirms, then the tests can be filled in", async () => {
@@ -174,6 +246,9 @@ describe("decision on a failure", () => {
     await user.click(screen.getByRole("button", { name: "Reject the shipment" }));
     expect(await title("Shipment rejected")).toBeInTheDocument();
     expect(screen.getByText("Humidité trop élevée")).toBeInTheDocument();
+    // Purchasing gets the reason too, so the supplier can be told; the warehouse gets the decision only
+    expect(screen.getByText("Purchasing · decision and its reason")).toBeInTheDocument();
+    expect(screen.getByText("Warehouse · decision only")).toBeInTheDocument();
     // the manager who decided can take it back while it has not been passed on
     await user.click(await within(screen.getByRole("main")).findByRole("button", { name: "Undo" }));
     expect(await screen.findByText("Why it is on your list")).toBeInTheDocument();
@@ -208,6 +283,10 @@ describe("register a delivery", () => {
     await user.type(screen.getByRole("combobox", { name: "Material name or code" }), "citri");
     await user.click(await screen.findByRole("option", { name: /Acide citrique monohydraté/ }));
     await user.click(await screen.findByRole("radio", { name: "Sahel Ingrédients" }));
+    // a delivery by default for the warehouse
+    expect(screen.getByRole("radio", { name: "Delivery" })).toBeChecked();
+    // this material has been received before: the usual hint, not the first-receipt prompt
+    expect(screen.getByText(/^The product or factory where the material will be used/)).toBeInTheDocument();
     await user.click(save);
     expect(await screen.findByText("Enter the lot number")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Quantity"), "500");
@@ -216,5 +295,27 @@ describe("register a delivery", () => {
     expect(await screen.findByText("R-0416 registered and sent to the quality check.")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe("/raw/work/R-0416"));
     expect(await screen.findByText("Waiting for the quality check")).toBeInTheDocument();
+  });
+
+  it("the lab manager registers a sample that reached the lab, with where it will be used", async () => {
+    const { user } = await renderApp("/raw/work/new", { user: "mgr" });
+    await user.type(await screen.findByRole("combobox", { name: "Material name or code" }), "glyc");
+    await user.click(await screen.findByRole("option", { name: /Glycérine/ }));
+    await user.click(await screen.findByRole("radio", { name: "Sahel Ingrédients" }));
+    // a sample by default for the lab manager
+    expect(screen.getByRole("radio", { name: "Sample" })).toBeChecked();
+    await user.type(screen.getByLabelText("Quantity"), "0,5");
+    await user.type(screen.getByLabelText("Lot or batch number"), "ECH-2026-01");
+    await user.type(screen.getByLabelText(/^Application/), "Usine du Mali");
+    await user.click(screen.getByRole("button", { name: /Register · send to the quality check/ }));
+    expect(await screen.findByText("R-0416 registered and sent to the quality check.")).toBeInTheDocument();
+    const r = (await api.listReceipts()).find((x) => x.id === "R-0416");
+    expect(r).toMatchObject({ kind: "sample", application: "Usine du Mali", registeredBy: "F. Haddad" });
+    expect(await screen.findByText("Usine du Mali")).toBeInTheDocument();
+  });
+
+  it("other roles cannot open the registration form", async () => {
+    const { router } = await renderApp("/raw/work/new", { user: "chem" });
+    await waitFor(() => expect(router.state.location.pathname).not.toBe("/raw/work/new"));
   });
 });

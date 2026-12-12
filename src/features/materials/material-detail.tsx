@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { useAddSupplier } from "@/api/hooks";
+import { paneBody } from "@/app/app-shell";
 import { Code, Count, Section, StatusLabel } from "@/components/lab";
 import { useRuleText } from "@/components/limit-ruler";
 import { Segmented, type SegmentedOption } from "@/components/segmented";
@@ -32,7 +33,9 @@ const EXAMPLES = ["pH 6,5 - 9,5", "Pureté min 99,5 %", "Fer max 5 ppm", "Aspect
 const outline = "rounded-full border-control bg-card px-3.5 hover:bg-secondary";
 const quiet = "rounded-full px-3 text-primary-text hover:bg-primary-soft hover:text-primary-text";
 const field = "h-9 bg-card";
-const fieldGrid = "grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] items-start gap-4";
+const fieldGrid = "grid grid-cols-[repeat(auto-fill,minmax(min(190px,100%),1fr))] items-start gap-4";
+/** A field two columns wide, where there are two columns. */
+const wide = "@[480px]/detail:col-span-2";
 
 /* ---------- small fields: they hold only what is being typed, and save when the person leaves the field ---------- */
 
@@ -103,7 +106,7 @@ function Identity({ m, update }: { m: Material; update: Update }) {
   return (
     <Section title={t("m.identity")} marks={<Assume id="compound" />}>
       <div className={fieldGrid}>
-        <TextField className="col-span-2" label={t("m.name")} dir="auto" autoFocus value={m.name} onCommit={(name) => update((c) => ({ ...c, name }))} />
+        <TextField className={wide} label={t("m.name")} dir="auto" autoFocus value={m.name} onCommit={(name) => update((c) => ({ ...c, name }))} />
         <TextField label={t("m.code")} dir="ltr" value={m.code} onCommit={(code) => update((c) => ({ ...c, code }))} />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={unitId}>{t("m.unit")}</Label>
@@ -112,7 +115,7 @@ function Identity({ m, update }: { m: Material; update: Update }) {
             <SelectContent>{UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <Choice className="col-span-2" label={t("m.kind")} value={m.kind} options={[{ value: "raw", label: t("m.raw") }, { value: "compound", label: t("m.compound") }]} onChange={(kind) => update((c) => ({ ...c, kind }))} />
+        <Choice className={wide} label={t("m.kind")} value={m.kind} options={[{ value: "raw", label: t("m.raw") }, { value: "compound", label: t("m.compound") }]} onChange={(kind) => update((c) => ({ ...c, kind }))} />
       </div>
     </Section>
   );
@@ -213,9 +216,9 @@ function QuickAdd({ m, update, box }: { m: Material; update: Update; box: RefObj
   return (
     <div className="mt-3 flex flex-col gap-2 rounded-[14px] bg-secondary p-4">
       <div className="flex items-center gap-1.5"><Label htmlFor={id}>{t("m.quick")}</Label><Assume id="quickadd" /></div>
-      <div className="flex items-end gap-2">
+      <div className="flex flex-wrap items-end gap-2">
         <Textarea ref={box} id={id} dir="ltr" rows={1} value={text} placeholder={t("m.quickPh")} onChange={(e) => { setText(e.target.value); setRefusedOnAdd(false); }} onKeyDown={onKeyDown}
-          aria-invalid={refusedOnAdd || undefined} aria-describedby={parsed.length ? id + "-read" : undefined} className="max-h-42 min-h-11 flex-1 resize-y bg-card py-2.5 leading-normal" />
+          aria-invalid={refusedOnAdd || undefined} aria-describedby={parsed.length ? id + "-read" : undefined} className="max-h-42 min-h-11 min-w-48 flex-1 resize-y bg-card py-2.5 leading-normal" />
         <Button type="button" onClick={add} className="h-10 rounded-full px-4.5 shadow-[0_6px_16px_-8px_var(--primary)]">{good.length ? t("m.quickAdd", { count: good.length }) : t("m.quickAddNone")}</Button>
       </div>
       {parsed.length ? (
@@ -333,10 +336,10 @@ export function MaterialDetail({ material: m, materials, suppliers, change, star
   const update: Update = (fn) => change(m.id, fn);
   return (
     <>
-      <header className="flex flex-none flex-col gap-3 px-6 pt-5.5 pb-4">
+      <header className="flex flex-none flex-col gap-3 px-4 pt-4 pb-4 lg:px-6 lg:pt-5.5">
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1 basis-64">
-            <h2 className="text-[1.625rem] leading-tight font-bold"><bdi className="wrap-anywhere">{m.name || t("m.untitled")}</bdi></h2>
+            <h2 className="text-[1.375rem] leading-tight font-bold lg:text-[1.625rem]"><bdi className="wrap-anywhere">{m.name || t("m.untitled")}</bdi></h2>
             <dl className="mt-2 flex flex-wrap gap-x-5.5 gap-y-0.5 text-[0.8125rem] [&_dd]:font-medium [&_dt]:text-muted-foreground [&>div]:flex [&>div]:gap-1.5">
               <div><dt>{t("m.code")}</dt><dd><Code>{m.code}</Code></dd></div>
               <div><dt>{t("m.kind")}</dt><dd>{t(m.kind === "raw" ? "m.raw" : "m.compound")}</dd></div>
@@ -350,8 +353,8 @@ export function MaterialDetail({ material: m, materials, suppliers, change, star
         </div>
         {returnTo ? <div><Button asChild size="sm" className="rounded-full px-3.5"><Link to={returnTo}><ArrowLeft aria-hidden className="rtl:-scale-x-100" />{t("m.backReceipt")}</Link></Button></div> : null}
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="flex flex-col gap-7 px-6 pt-2 pb-6">
+      <div className={paneBody}>
+        <div className="flex flex-col gap-7 px-4 pt-2 pb-6 lg:px-6">
           {identity ? <Identity m={m} update={update} /> : null}
           <Suppliers m={m} suppliers={suppliers} update={update} />
           <Tests m={m} others={materials.filter((x) => x.id !== m.id && x.tests.length)} update={update} />

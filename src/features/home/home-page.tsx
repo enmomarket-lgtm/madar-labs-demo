@@ -1,14 +1,20 @@
-/* Home: the first thing anyone sees. Three pictures, one per system, each saying what waits for you. */
-import { Archive, ArrowRight } from "lucide-react";
+/* Home: the first thing anyone sees. Three pictures, one per system, each saying what waits for you.
+   On a phone, what waits comes first as one card, and the systems are short rows under it. */
+import { Archive, ArrowRight, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { useDevelopments, useProjects, useReceipts } from "@/api/hooks";
-import { SimTag } from "@/app/app-shell";
+import { useDevelopments, useProjects, useReceipts, useSuppliers } from "@/api/hooks";
+import { PhoneTabs, SimTag } from "@/app/app-shell";
 import { Alerts, LanguageMenu, MODULE_HOME, UserMenu } from "@/app/chrome";
 import { useSession, type ModuleId } from "@/app/session";
-import { Logo } from "@/components/lab";
-import { waitingCounts } from "@/domain/queues";
+import { Code, Logo, ReceiptStatus } from "@/components/lab";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TestBar } from "@/components/test-bar";
+import { buildQueues, seesResults, shownState, sortQueue, waitingCounts } from "@/domain/queues";
+import { evaluate, isOpen } from "@/domain/rules";
+import type { Receipt } from "@/domain/types";
+import { useIsPhone } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 
 const ground = <ellipse cx="160" cy="174" rx="118" ry="9" fill="var(--art-d)" />;
@@ -38,36 +44,87 @@ const ART_COLOURS: Record<ModuleId, string> = {
 };
 const DELAY = ["", "[animation-delay:70ms]", "[animation-delay:140ms]"];
 
+/** The card keeps one height, with or without a bar of tests, and its place is held while the list loads: nothing under it moves. */
+const nextBox = "min-h-[12.75rem] rounded-[22px]";
+
+/** A phone: the first thing that waits for this person, with the one button that opens it. */
+function NextCard({ receipt: r }: { receipt: Receipt }) {
+  const { t } = useTranslation(), { user } = useSession();
+  const { data: suppliers = [] } = useSuppliers();
+  const ev = evaluate(r), st = shownState(r, user.id);
+  const mine = st === "testing" && !!r.taken && r.chemist === user.name;
+  return (
+    <Link to={`/raw/work/${r.id}`} id="next"
+      className={cn(nextBox, "flex flex-col gap-3 bg-card p-4 shadow-[0_1px_2px_rgb(20_24_40/0.05),0_14px_30px_-16px_rgb(20_24_40/0.3)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60")}>
+      <span className="flex items-center gap-2"><span className="text-[0.8125rem] font-semibold text-primary-text">{t("hm.next")}</span><span className="ms-auto"><ReceiptStatus state={st} pill /></span></span>
+      <span className="flex flex-col gap-0.5">
+        <b className="text-lg leading-snug font-bold"><bdi>{r.name}</bdi></b>
+        <span className="truncate text-[0.8125rem] text-muted-foreground"><Code>{r.id}</Code> · <bdi>{suppliers.find((s) => s.id === r.supplierId)?.name}</bdi></span>
+      </span>
+      {st === "testing" && seesResults(user.id) ? <span className="flex items-center gap-3"><TestBar receipt={r} wide /><span className="num text-xs font-medium text-ink-2"><bdi>{ev.filled}/{ev.total}</bdi></span></span> : null}
+      <span className="mt-auto flex h-12 flex-none items-center justify-center gap-2 rounded-full bg-primary text-[0.9375rem] font-semibold text-primary-foreground">{t(mine ? "hm.next.continue" : "hm.next.open")}<ArrowRight aria-hidden className="size-4.5 rtl:-scale-x-100" /></span>
+    </Link>
+  );
+}
+
 export function HomePage() {
   const { t } = useTranslation(), { user, lang } = useSession();
-  const { data: receipts = [] } = useReceipts(), { data: developments = [] } = useDevelopments(), { data: projects = [] } = useProjects();
+  const { data: receipts = [], isPending: loading } = useReceipts(), { data: developments = [] } = useDevelopments(), { data: projects = [] } = useProjects();
   const waiting = waitingCounts(user.id, user.name, receipts, developments, projects);
+  const phone = useIsPhone();
+  // a receipt that was just finished stays in the list for ten seconds, in case the step is undone: real work comes before it
+  const todo = sortQueue("todo", buildQueues(receipts, user.id, user.name).todo);
+  const next = todo.find((r) => isOpen(evaluate(r).state)) ?? todo[0];
   const now = new Date(), h = now.getHours();
   const today = new Intl.DateTimeFormat({ ar: "ar-EG-u-nu-latn", fr: "fr-FR", en: "en-GB" }[lang], { weekday: "long", day: "numeric", month: "long" }).format(now);
   return (
     <div className="flex h-full flex-col bg-[radial-gradient(820px_460px_at_88%_-6%,#dfe6fb_0,transparent_62%),radial-gradient(760px_480px_at_6%_104%,#e9e2fa_0,transparent_60%),radial-gradient(700px_400px_at_52%_112%,#dcefe4_0,transparent_60%)] dark:bg-none">
-      <header className="flex h-[68px] flex-none items-center gap-3 px-7">
-        <Logo /><span className="flex-1" />
-        <Alerts /><LanguageMenu /><UserMenu side="bottom" />
+      <header className="flex h-14 flex-none items-center gap-2 px-4 md:h-[68px] md:gap-3 md:px-7">
+        <Logo className="max-md:w-[84px]" /><span className="flex-1" />
+        <Alerts />{phone ? null : <LanguageMenu />}<UserMenu side="bottom" compact={phone} settings={phone} />
       </header>
-      <main id="content" className="grid min-h-0 flex-1 place-items-center overflow-auto px-7 pt-2 pb-10">
-        <div className="flex w-[min(1100px,100%)] flex-col gap-6.5">
+      {/* auto margins centre the content and still let it scroll from its top when the screen is short */}
+      <main id="content" className="flex min-h-0 flex-1 flex-col overflow-auto px-4 pt-2 pb-6 md:px-7 md:pb-10">
+        <div className="flex w-[min(1100px,100%)] flex-col gap-5 md:m-auto md:gap-6.5">
           <div>
             <span className="mb-1 block text-[0.8125rem] font-semibold text-primary-text">{today}</span>
-            <h1 className="text-[2rem] font-bold">{t(h < 12 ? "hm.morning" : h < 18 ? "hm.hello" : "hm.evening", { name: user.name })}</h1>
-            <p className="mt-0.5 text-base text-ink-2">{t("hm.pick")}</p>
+            <h1 className="text-2xl font-bold md:text-[2rem]">{t(h < 12 ? "hm.morning" : h < 18 ? "hm.hello" : "hm.evening", { name: user.name })}</h1>
+            {phone ? null : <p className="mt-0.5 text-base text-ink-2">{t("hm.pick")}</p>}
           </div>
-          <div className="grid grid-cols-3 gap-5.5">
+          {phone ? (
+            <>
+              {/* nothing ever waits for the warehouse, so no place is held for it */}
+              {next ? <NextCard receipt={next} /> : loading && user.id !== "wh" ? <Skeleton aria-hidden className={nextBox} /> : null}
+              <section className="flex flex-col gap-2.5">
+                <h2 className="px-1 text-[0.8125rem] font-semibold text-ink-2">{t("hm.systems")}</h2>
+                {(["raw", "existing", "new"] as const).map((mod) => (
+                  <Link key={mod} to={MODULE_HOME[mod]} id={`tile-${mod}`}
+                    className={cn("flex items-center gap-3.5 rounded-2xl bg-card p-2.5 pe-3 shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/60", ART_COLOURS[mod])}>
+                    <span aria-hidden className="block h-14 w-[4.5rem] flex-none overflow-hidden rounded-xl bg-(--art-bg)"><svg viewBox="0 0 320 200" focusable="false" className="block size-full">{ART[mod]}</svg></span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <b className="truncate text-base font-bold">{t("mod." + mod)}</b>
+                      <span className="truncate text-[0.8125rem] text-ink-2">{t(`hm.${mod}.s`)}</span>
+                      <span className="sr-only">{waiting[mod] ? t("hm.waiting", { count: waiting[mod] }) : t("hm.none")}</span>
+                    </span>
+                    {waiting[mod] ? <span aria-hidden className="num grid h-6 min-w-6 flex-none place-items-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">{waiting[mod]}</span> : null}
+                    <ChevronRight aria-hidden className="size-5 flex-none text-muted-foreground rtl:-scale-x-100" />
+                  </Link>
+                ))}
+              </section>
+              <SimTag />
+            </>
+          ) : <>
+          <div className="grid gap-3 md:grid-cols-3 md:gap-4 lg:gap-5.5">
             {(["raw", "existing", "new"] as const).map((mod, i) => (
               <Link key={mod} to={MODULE_HOME[mod]} id={`tile-${mod}`}
                 className={cn("group animate-rise flex flex-col overflow-hidden rounded-[22px] bg-card shadow-[0_1px_2px_rgb(20_24_40/0.05),0_10px_26px_-14px_rgb(20_24_40/0.22)] outline-none transition-[translate,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_1px_2px_rgb(20_24_40/0.05),0_22px_40px_-18px_rgb(20_24_40/0.34)] focus-visible:ring-3 focus-visible:ring-ring/60", ART_COLOURS[mod], DELAY[i])}>
                 <span aria-hidden className="relative block aspect-16/10 overflow-hidden bg-(--art-bg) after:absolute after:inset-0 after:-translate-x-[120%] after:bg-[linear-gradient(105deg,transparent_40%,rgb(255_255_255/0.55)_50%,transparent_60%)] after:transition-transform after:duration-700 group-hover:after:translate-x-[120%]">
                   <svg viewBox="0 0 320 200" focusable="false" className="block size-full transition-transform duration-500 group-hover:scale-[1.045]">{ART[mod]}</svg>
                 </span>
-                <span className="flex flex-col gap-0.5 px-5.5 pt-4.5 pb-5">
-                  <b className="text-xl font-bold">{t("mod." + mod)}</b>
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5 px-4 py-3.5 md:px-5.5 md:pt-4.5 md:pb-5">
+                  <b className="text-lg font-bold md:text-xl">{t("mod." + mod)}</b>
                   <span className="text-ink-2">{t(`hm.${mod}.s`)}</span>
-                  <span className="mt-3.5 flex min-h-7 items-center gap-2">
+                  <span className="mt-2 flex min-h-7 items-center gap-2 md:mt-3.5">
                     {waiting[mod] ? <span className="rounded-full bg-primary px-3.5 py-0.5 text-[0.8125rem] font-semibold text-primary-foreground">{t("hm.waiting", { count: waiting[mod] })}</span>
                       : <span className="text-[0.8125rem] text-muted-foreground">{t("hm.none")}</span>}
                     <ArrowRight aria-hidden className="ms-auto size-5 text-primary-text transition-transform group-hover:translate-x-1 rtl:-scale-x-100 rtl:group-hover:-translate-x-1" />
@@ -76,12 +133,14 @@ export function HomePage() {
               </Link>
             ))}
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Link to="/archive" className="inline-flex h-9 items-center gap-2 rounded-full px-3 font-medium text-primary-text outline-none hover:bg-primary-soft focus-visible:ring-3 focus-visible:ring-ring/50"><Archive aria-hidden className="size-4" />{t("hm.archive")}</Link>
             <span className="flex-1" /><SimTag />
           </div>
+          </>}
         </div>
       </main>
+      {phone ? <PhoneTabs /> : null}
     </div>
   );
 }

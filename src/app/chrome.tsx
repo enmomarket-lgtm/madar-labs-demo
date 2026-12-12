@@ -17,10 +17,11 @@ import { evaluate } from "@/domain/rules";
 import type { NoticeKind, RoleId } from "@/domain/types";
 import { LANGS, type Lang } from "@/i18n";
 import { formatStamp, normalize } from "@/lib/format";
+import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 
 export const MODULE_HOME: Record<ModuleId, string> = { raw: "/raw/work", existing: "/existing", new: "/new" };
-const roundBtn = "size-10 rounded-full bg-card text-ink-2 shadow-panel hover:bg-card hover:text-foreground";
+const roundBtn = "size-10 rounded-full bg-card text-ink-2 shadow-panel hover:bg-card hover:text-foreground max-md:size-11";
 
 const NOTICE_ICON: Record<NoticeKind, typeof Bell> = { fail: TriangleAlert, remarks: TriangleAlert, corrected: Check, accepted: Check, check: ClipboardCheck, distribute: Users, assigned: TestTube, resample: RotateCw, retest: RotateCw };
 
@@ -38,7 +39,7 @@ export function Alerts() {
           {unread ? <span aria-hidden className="num absolute -end-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-card bg-bad px-1 text-[10px] font-bold text-white">{unread}</span> : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent align="end" className="w-[min(20rem,calc(100vw-1rem))] p-0">
         <h2 className="border-b px-4 py-2.5 text-sm font-semibold">{t("top.alerts")}</h2>
         {notices.length ? (
           <ul className="max-h-80 overflow-auto p-1.5">
@@ -66,23 +67,31 @@ export function Alerts() {
   );
 }
 
-export function LanguageMenu() {
+/** Language and appearance: the items of a menu. */
+function Settings() {
   const { t } = useTranslation();
   const { lang, setLang, theme, setTheme } = useSession();
+  return (
+    <>
+      <DropdownMenuRadioGroup value={lang} onValueChange={(v) => setLang(v as Lang)}>
+        {LANGS.map((l) => <DropdownMenuRadioItem key={l.id} value={l.id} lang={l.id}>{l.label}</DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+      <DropdownMenuSeparator />
+      <DropdownMenuCheckboxItem checked={theme === "dark"} onCheckedChange={(on) => setTheme(on ? "dark" : "light")}>
+        {theme === "dark" ? <Moon aria-hidden /> : <Sun aria-hidden />}{t("top.theme")}
+      </DropdownMenuCheckboxItem>
+    </>
+  );
+}
+
+export function LanguageMenu() {
+  const { t } = useTranslation();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className={roundBtn} aria-label={t("top.lang")} title={t("top.lang")}><Globe aria-hidden /></Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-44">
-        <DropdownMenuRadioGroup value={lang} onValueChange={(v) => setLang(v as Lang)}>
-          {LANGS.map((l) => <DropdownMenuRadioItem key={l.id} value={l.id} lang={l.id}>{l.label}</DropdownMenuRadioItem>)}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuCheckboxItem checked={theme === "dark"} onCheckedChange={(on) => setTheme(on ? "dark" : "light")}>
-          {theme === "dark" ? <Moon aria-hidden /> : <Sun aria-hidden />}{t("top.theme")}
-        </DropdownMenuCheckboxItem>
-      </DropdownMenuContent>
+      <DropdownMenuContent align="end" className="min-w-44"><Settings /></DropdownMenuContent>
     </DropdownMenu>
   );
 }
@@ -91,6 +100,7 @@ export function LanguageMenu() {
 function useSwitchUser() {
   const { t } = useTranslation(), navigate = useNavigate(), { pathname } = useLocation();
   const { setUser } = useSession(), { data: receipts = [] } = useReceipts();
+  const narrow = useIsNarrow();
   return (id: RoleId) => {
     const person = PEOPLE[id];
     setUser(id);
@@ -98,24 +108,25 @@ function useSwitchUser() {
     // a record or a list that belonged to someone else makes no sense for the next person
     if (pathname.startsWith("/raw")) {
       const first = sortQueue("todo", buildQueues(receipts, id, person.name).todo)[0];
-      void navigate(first ? `/raw/work/${first.id}` : "/raw/work");
+      // where the list and the record do not fit side by side, the list comes first
+      void navigate(first && !narrow ? `/raw/work/${first.id}` : "/raw/work");
     }
   };
 }
 
 /** Demo only: in the product each person signs in with their own account. */
-export function UserMenu({ side = "top", className }: { side?: "top" | "bottom"; className?: string }) {
+export function UserMenu({ side = "top", compact, settings, className }: { side?: "top" | "bottom"; /** the picture only, for narrow bars */ compact?: boolean; /** language and theme too, where the bar has no room for their own button */ settings?: boolean; className?: string }) {
   const { t } = useTranslation(), { user } = useSession(), switchUser = useSwitchUser();
   const choose = (id: string) => switchUser(id as RoleId);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" title={t("user.switch")} className={cn("flex items-center gap-2.5 rounded-full bg-card py-2 ps-2.5 pe-4 text-start shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/50", className)}>
+        <button type="button" title={t("user.switch")} className={cn("flex items-center gap-2.5 rounded-full bg-card text-start shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/50", compact ? "size-10 justify-center max-md:size-11" : "py-2 ps-2.5 pe-4", className)}>
           <PersonAvatar initials={user.initials} />
-          <span className="min-w-0 flex-1 leading-tight"><bdi className="block font-medium">{user.name}</bdi><span className="block text-xs text-muted-foreground">{t("role." + user.role)}</span></span>
+          <span className={compact ? "sr-only" : "min-w-0 flex-1 leading-tight"}><bdi className="block font-medium">{user.name}</bdi><span className="block text-xs text-muted-foreground">{t("role." + user.role)}</span></span>
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side={side} align="start" className="min-w-64">
+      <DropdownMenuContent side={side} align={compact ? "end" : "start"} className="max-h-[min(34rem,var(--radix-dropdown-menu-content-available-height))] min-w-64 overflow-y-auto">
         <DropdownMenuLabel>{t("user.switch")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={user.id} onValueChange={choose}>
           {ROLE_ORDER.map((id) => { const p = PEOPLE[id]; return (
@@ -127,6 +138,7 @@ export function UserMenu({ side = "top", className }: { side?: "top" | "bottom";
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator />
         <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("user.demoNote")}</p>
+        {settings ? <><DropdownMenuSeparator /><DropdownMenuLabel>{t("top.lang")}</DropdownMenuLabel><Settings /></> : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -152,8 +164,8 @@ export function SearchButton() {
   ];
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={t("search.open")} className="mx-auto flex h-10.5 w-[min(420px,100%)] items-center gap-2 rounded-full bg-card px-4.5 text-start text-muted-foreground shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-        <Search aria-hidden className="size-4.5" /><span className="truncate">{t("search.open")}</span>
+      <button type="button" onClick={() => setOpen(true)} aria-label={t("search.open")} title={t("search.open")} className="flex items-center gap-2 rounded-full bg-card text-start text-muted-foreground shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:size-11 max-md:flex-none max-md:justify-center max-md:text-ink-2 md:mx-auto md:h-10.5 md:w-[min(420px,100%)] md:px-4.5">
+        <Search aria-hidden className="size-4.5" /><span className="truncate max-md:sr-only">{t("search.open")}</span>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen} title={t("pl.label")} description={t("pl.ph")}>
         <CommandInput placeholder={t("pl.ph")} value={q} onValueChange={setQ} id="palette-q" />

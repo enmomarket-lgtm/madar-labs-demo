@@ -53,15 +53,15 @@ Changes go through a pull request; CI (`.github/workflows/ci.yml`) must be green
 
 The mock keeps everything in the browser, so a few things are true only on screen and must be done properly by the server:
 
-- **Who sees what.** The warehouse and the quality officer are not shown results, failures or reasons, and see a decision only after it is passed on. The data is still in their browser. The server must send each role only what it may see, and the state of a receipt with it.
+- **Who sees what.** The warehouse and the quality officer are not shown results, failures or reasons, and see a decision only after it is passed on. Purchasing has no screen here: that it receives the reason of a rejection or a concession is only written on the result card and in the log. The data is still in their browser. The server must send each role only what it may see, and the state of a receipt with it.
 - **People.** The five demo people, the chemists and the departments are fixed lists in `src/api/seed.ts`. People are matched by name; a server needs accounts and ids.
 - **Scale.** Every screen loads all receipts and filters in the browser. Lists, the archive and the reports need paging and server-side filtering.
 - **Undo and the ten-second delay** are kept in memory by the mock.
 
 ## Assumptions
 
-A small "≈" beside a title marks a point the lab has not confirmed first-hand. Clicking it shows the note and the number of the open question. Three of them shape the flow: who registers a delivery, who gives the sample to a chemist, and what a quality check with remarks does.
+A small "≈" beside a title marks a point the lab has not confirmed first-hand. Clicking it shows the note and the number of the open question. Three of them shape the flow: who registers a delivery, who gives the sample to a chemist, and what a quality check with remarks does. The lab answered most of the first two on 1 December 2026: the warehouse and the lab manager both register, and a sample given to one chemist can be taken by any chemist of the team.
 
 ## Not in this trial
 
-Sign-in, a server, a database, real notifications, file upload, real Excel or PDF import and export (shown as simulated), tablet and phone layouts.
+Sign-in, a server, a database, real notifications, file upload, real Excel or PDF import and export (shown as simulated), a test on a real phone or tablet (small screens were checked in a desktop browser set to their size).

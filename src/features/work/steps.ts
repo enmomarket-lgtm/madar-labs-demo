@@ -16,7 +16,7 @@ export function receiptSteps(r: Receipt, material: Material | undefined, t: TFun
     { key: "register", label: t("step.register"), status: "done", sub: by(r.registeredBy, r.createdAt) },
     { key: "check", label: t("step.check"), status: stage(0), sub: r.qc ? by(r.qc.by, r.qc.at) : "" },
     { key: "distribute", label: t("step.distribute"), status: stage(1), sub: r.assigned ? by(r.assigned.by, r.assigned.at) : "" },
-    { key: "take", label: t("step.take"), status: stage(2), sub: r.taken ? by(r.taken.by, r.taken.at) : r.assigned ? r.assigned.to : "" },
+    { key: "take", label: t("step.take"), status: stage(2), sub: r.taken ? by(r.taken.by, r.taken.at) : r.assigned ? r.assigned.to.join(", ") : "" },
     { key: "tests", label: t("step.tests"), status: stage(3), sub: r.taken && lab ? `${ev.filled} / ${ev.total}` : "", progress: lab && ev.total ? ev.filled / ev.total : 0 },
   ];
   const need = r.trials ?? material;

@@ -49,6 +49,44 @@ test("a delivery goes through the six stages, each done by its role, to acceptan
   await expect(page.getByText("RAPPORT DES MATIÈRES PREMIÈRES")).toBeVisible();
 });
 
+test("the lab manager registers a sample, gives it to a colleague, and another chemist of the team takes it", async ({ page }) => {
+  // the lab manager registers a sample that reached the lab, and says where it will be used
+  await start(page, "/raw/work", "mgr");
+  await page.getByRole("link", { name: "New receipt" }).first().click();
+  await page.getByRole("combobox", { name: "Material name or code" }).fill("glyc");
+  await page.getByRole("option", { name: /Glycérine végétale/ }).click();
+  await choose(page, "Sahel Ingrédients");
+  await expect(page.getByRole("radio", { name: "Sample" })).toBeChecked();
+  await page.getByLabel("Quantity").fill("0,5");
+  await page.getByLabel("Lot or batch number").fill("ECH-E2E-01");
+  await page.getByLabel(/^Application/).fill("Usine du Mali");
+  await page.getByRole("button", { name: /Register/ }).click();
+  await expect(page.getByText("Waiting for the quality check")).toBeVisible();
+  await expect(page.getByText("Usine du Mali")).toBeVisible();
+
+  await switchTo(page, "qc");
+  await page.locator("#q-R-0416").click();
+  await choose(page, "In order");
+  await page.getByRole("button", { name: /Checked · send to the lab/ }).click();
+
+  // the manager gives it to a chemist who is not there today
+  await switchTo(page, "mgr");
+  await page.goto("/raw/work/R-0416");
+  await choose(page, "S. Fall");
+  await page.getByRole("button", { name: "Give to S. Fall" }).click();
+  await expect(page.getByText("R-0416 given to S. Fall")).toBeVisible();
+
+  // the whole team sees it: A. Diop finds it in the team list and takes it
+  await switchTo(page, "chem");
+  await choose(page, "With the team");
+  await page.locator("#q-R-0416").click();
+  await expect(page.getByText("Given to S. Fall", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Take it for my colleague/ }).click();
+  await expect(page.getByRole("table", { name: "Tests" })).toBeVisible();
+  await page.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(page.getByText("Sample given to S. Fall, received by this chemist")).toBeVisible();
+});
+
 test("a failing result alerts the manager, who rejects with a reason; the warehouse sees the decision only", async ({ page }) => {
   await start(page, "/raw/work/R-0410", "chem");
   await page.getByLabel("Lab result for Aspect").selectOption("ok");
@@ -65,6 +103,8 @@ test("a failing result alerts the manager, who rejects with a reason; the wareho
   await page.getByRole("textbox", { name: "Reason" }).fill("Pureté insuffisante");
   await page.getByRole("button", { name: "Reject the shipment" }).click();
   await expect(page.getByRole("heading", title("Shipment rejected"))).toBeVisible();
+  // Purchasing is told the reason too, so the supplier can be told
+  await expect(page.getByText("Purchasing · decision and its reason")).toBeVisible();
 
   // another person in the lab cannot take the manager's decision back
   await switchTo(page, "dep");

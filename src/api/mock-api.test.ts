@@ -18,7 +18,7 @@ const state = async (api: ReturnType<typeof setup>["api"], id: string) => evalua
 describe("the six stages", () => {
   it("takes a delivery from the warehouse to the bench, one role at a time", async () => {
     const { api } = setup();
-    const r = await api.registerReceipt(wh, { materialId: "citric", supplierId: "sahel", qty: "7 500", unit: "kg", lot: "SI-2611-01", order: "", prodDate: "", expDate: "", obs: "", coa: "" });
+    const r = await api.registerReceipt(wh, { materialId: "citric", supplierId: "sahel", qty: "7 500", unit: "kg", lot: "SI-2611-01", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "delivery" as const, application: "" });
     expect(r.id).toBe("R-0416");
     expect(r.tests).toHaveLength(4);
     expect(evaluate(r).state).toBe("check");
@@ -28,7 +28,7 @@ describe("the six stages", () => {
     expect(await state(api, r.id)).toBe("distribute");
     expect((await api.listNotices("mgr")).some((n) => n.rid === r.id && n.kind === "remarks")).toBe(true);
 
-    await api.assignSample(dep, r.id, chem.name);
+    await api.assignSample(dep, r.id, [chem.name]);
     expect(await state(api, r.id)).toBe("take");
     expect((await api.listNotices("chem")).some((n) => n.rid === r.id && n.kind === "assigned")).toBe(true);
 
@@ -39,10 +39,10 @@ describe("the six stages", () => {
 
   it("lets only the right role act at each stage", async () => {
     const { api } = setup();
-    const input = { materialId: "citric", supplierId: "sahel", qty: "1", unit: "kg", lot: "X", order: "", prodDate: "", expDate: "", obs: "", coa: "" };
+    const input = { materialId: "citric", supplierId: "sahel", qty: "1", unit: "kg", lot: "X", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "delivery" as const, application: "" };
     await expect(api.registerReceipt(chem, input)).rejects.toBeInstanceOf(ApiError);
     await expect(api.checkQuality(wh, "R-0415", { result: "ok", notes: "", samples: 2 })).rejects.toMatchObject({ code: "forbidden" });
-    await expect(api.assignSample(chem, "R-0414", chem.name)).rejects.toMatchObject({ code: "forbidden" });
+    await expect(api.assignSample(chem, "R-0414", [chem.name])).rejects.toMatchObject({ code: "forbidden" });
     await expect(api.decide(chem, "R-0411", "reject", "x")).rejects.toMatchObject({ code: "forbidden" });
     await expect(api.checkQuality(qc, "R-0415", { result: "remarks", notes: " ", samples: 2 })).rejects.toMatchObject({ code: "invalid" });
   });
@@ -56,6 +56,67 @@ describe("the six stages", () => {
     expect(buildQueues(all, "mgr", mgr.name).todo.map((r) => r.id)).toEqual(["R-0411"]);
     expect(buildQueues(all, "wh", wh.name).todo).toEqual([]);
     expect(waitingCounts("chem", chem.name, all, await api.listDevelopments(), await api.listProjects())).toEqual({ raw: 3, existing: 1, new: 1 });
+  });
+});
+
+describe("client review of 1 December", () => {
+  const fall = { ...chem, name: "S. Fall" }, kane = { ...chem, name: "N. Kane" };
+
+  it("lets the lab manager register a sample, and keeps where it will be used", async () => {
+    const { api } = setup();
+    const r = await api.registerReceipt(mgr, { materialId: "glyc", supplierId: "sahel", qty: "0,5", unit: "kg", lot: "ECH-01", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "sample", application: "  Usine du Mali " });
+    expect(r).toMatchObject({ kind: "sample", application: "Usine du Mali", registeredBy: mgr.name });
+    expect(evaluate(r).state).toBe("check");
+    // the warehouse still registers deliveries; the other roles do not register
+    const input = { materialId: "glyc", supplierId: "sahel", qty: "1", unit: "kg", lot: "X", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "delivery" as const, application: "" };
+    expect((await api.registerReceipt(wh, input)).kind).toBe("delivery");
+    for (const who of [qc, dep, chem]) await expect(api.registerReceipt(who, input)).rejects.toMatchObject({ code: "forbidden" });
+  });
+
+  it("gives a sample to several chemists, by the manager or the deputy", async () => {
+    const { api } = setup();
+    await expect(api.assignSample(mgr, "R-0414", [])).rejects.toMatchObject({ code: "invalid" });
+    const r = await api.assignSample(mgr, "R-0414", ["S. Fall", "A. Diop", "S. Fall", "Nobody"]);
+    expect(r.assigned?.to).toEqual(["S. Fall", "A. Diop"]);
+    expect(r.chemist).toBe("");
+    expect((await api.listNotices("chem")).some((n) => n.rid === "R-0414" && n.kind === "assigned")).toBe(true);
+    expect(buildQueues(await api.listReceipts(), "chem", chem.name).todo.map((x) => x.id)).toContain("R-0414");
+  });
+
+  it("shows a colleague's sample to the whole team; whoever takes it enters its results", async () => {
+    const { api } = setup();
+    await api.assignSample(dep, "R-0414", ["S. Fall"]);
+    const queues = buildQueues(await api.listReceipts(), "chem", chem.name);
+    expect(queues.todo.map((x) => x.id)).not.toContain("R-0414");
+    expect(queues.other.map((x) => x.id)).toContain("R-0414");
+
+    const taken = await api.takeSample(chem, "R-0414", "");
+    expect(taken.chemist).toBe(chem.name);
+    expect(taken.log.at(-1)).toMatchObject({ key: "log.takenFor", who: chem.name, args: { to: "S. Fall" } });
+    expect(buildQueues(await api.listReceipts(), "chem", chem.name).todo.map((x) => x.id)).toContain("R-0414");
+    // it is now his: the colleague it was first given to cannot write on it, and nobody takes it twice
+    await expect(api.setResult(fall, "R-0414", "klett", "lab", "30")).rejects.toMatchObject({ code: "forbidden" });
+    await expect(api.takeSample(kane, "R-0414", "")).rejects.toMatchObject({ code: "invalid" });
+    expect((await api.setResult(chem, "R-0414", "klett", "lab", "30")).receipt.results.klett.lab).toBe("30");
+  });
+
+  it("does not let whoever gave a sample out take that back once a chemist has taken it", async () => {
+    const { api } = setup();
+    await api.assignSample(dep, "R-0414", ["S. Fall"]);
+    expect(await api.canUndo(dep, "R-0414")).toBe(true);
+    await api.takeSample(chem, "R-0414", "");
+    expect(await api.canUndo(dep, "R-0414")).toBe(false);
+    await expect(api.undo(dep, "R-0414")).rejects.toMatchObject({ code: "nothing_to_undo" });
+    expect((await api.listReceipts()).find((r) => r.id === "R-0414")!.chemist).toBe(chem.name);
+  });
+
+  it("tells Purchasing the reason of a rejection or a concession", async () => {
+    const { api, tick } = setup();
+    await api.decide(mgr, "R-0411", "concession", "Écart faible");
+    tick(10_001);
+    const sent = (await api.listReceipts()).find((r) => r.id === "R-0411")!;
+    expect(sent.release?.sent).toBe(true);
+    expect(sent.log.at(-1)?.key).toBe("log.informedWhy");
   });
 });
 
@@ -142,11 +203,11 @@ describe("undo", () => {
 describe("standards", () => {
   it("keeps the extra trials a material needed when the delivery was registered", async () => {
     const { api } = setup();
-    const r = await api.registerReceipt(wh, { materialId: "lime", supplierId: "lumen", qty: "100", unit: "kg", lot: "LA-NEW", order: "", prodDate: "", expDate: "", obs: "", coa: "" });
+    const r = await api.registerReceipt(wh, { materialId: "lime", supplierId: "lumen", qty: "100", unit: "kg", lot: "LA-NEW", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "delivery" as const, application: "" });
     const lime = (await api.listMaterials()).find((m) => m.id === "lime")!;
     await api.saveMaterial(mgr, { ...lime, stab: false });
     await api.checkQuality(qc, r.id, { result: "ok", notes: "", samples: 1 });
-    await api.assignSample(dep, r.id, chem.name);
+    await api.assignSample(dep, r.id, [chem.name]);
     await api.takeSample(chem, r.id, "");
     await api.setResult(chem, r.id, "asp", "lab", "ok");
     await api.setResult(chem, r.id, "dens", "lab", "0.88");
@@ -158,7 +219,8 @@ describe("standards", () => {
     const { api } = setup();
     const other = { ...chem, name: "S. Fall" };
     await expect(api.setResult(other, "R-0412", "ss", "lab", "1.1")).rejects.toMatchObject({ code: "forbidden" });
-    await expect(api.takeSample(other, "R-0413", "")).rejects.toMatchObject({ code: "forbidden" });
+    // only chemists receive samples
+    await expect(api.takeSample(dep, "R-0413", "")).rejects.toMatchObject({ code: "forbidden" });
     await expect(api.finishTrials(mgr, "R-0409")).rejects.toMatchObject({ code: "forbidden" });
   });
 
@@ -179,5 +241,15 @@ describe("standards", () => {
     await createMockApi({ storage, now }).setResult(chem, "R-0412", "ss", "lab", "1.1");
     const second = createMockApi({ storage, now });
     expect((await second.listReceipts()).find((r) => r.id === "R-0412")!.results.ss.lab).toBe("1.1");
+  });
+
+  it("ignores data kept by the version before the review, where a sample had one chemist only", async () => {
+    const now = () => new Date(2026, 10, 30, 15, 0, 0).getTime();
+    const old = { day: new Date(now()).toDateString(), db: { receipts: [{ id: "R-0413", assigned: { to: "A. Diop", by: "O. Mansour", at: 0 } }], materials: [], suppliers: [], notifications: [], developments: [], projects: [] } };
+    const mem = new Map<string, string>([["madar-labs-db-v1", JSON.stringify(old)]]);
+    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    const receipts = await createMockApi({ storage, now }).listReceipts();
+    expect(receipts.length).toBeGreaterThan(1);
+    expect(receipts.find((r) => r.id === "R-0413")!.assigned!.to).toEqual(["A. Diop", "S. Fall"]);
   });
 });

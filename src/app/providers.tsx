@@ -5,14 +5,16 @@ import { SessionProvider, useSession } from "@/app/session";
 import { DirectionProvider } from "@/components/ui/direction";
 import { Toaster } from "@/components/ui/sonner";
 import i18n from "@/i18n";
+import { useIsPhone } from "@/lib/use-screen";
 
 function Chrome({ children }: { children: ReactNode }) {
   const { dir, theme } = useSession();
+  const phone = useIsPhone();
   return (
     <DirectionProvider dir={dir}>
       {children}
-      {/* in the middle, so a message never covers the main button of a page */}
-      <Toaster theme={theme} dir={dir} position="bottom-center" />
+      {/* in the middle, so a message never covers the main button of a page; on a phone that button is at the bottom, so the message is at the top */}
+      <Toaster theme={theme} dir={dir} position={phone ? "top-center" : "bottom-center"} />
     </DirectionProvider>
   );
 }

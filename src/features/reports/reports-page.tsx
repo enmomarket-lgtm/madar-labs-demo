@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { seesResults } from "@/domain/queues";
 import { evaluate } from "@/domain/rules";
 import { formatDate, formatDayMonth } from "@/lib/format";
+import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 import { failedTests, nonConformities, OUTCOMES, periodStart, REPORT_PERIODS, scaleTop, summarise, weekCounts, type Outcome, type ReportPeriod, type WeekCount } from "./report-figures";
 
@@ -38,9 +39,9 @@ function CardHead({ title, children }: { title: ReactNode; children?: ReactNode 
 const TILE: Record<"plain" | "trial" | "ok" | "bad", string> = { plain: "bg-primary-soft text-primary-text", trial: "bg-trial-soft text-trial", ok: "bg-ok-soft text-ok", bad: "bg-bad-soft text-bad" };
 function Figure({ icon: Icon, tone, label, value, note }: { icon: LucideIcon; tone: keyof typeof TILE; label: string; value: number; note?: string }) {
   return (
-    <div className="border-s border-border px-5.5 py-1.5 first:border-s-0">
+    <div className="border-s border-border px-4 py-1.5 first:border-s-0 max-md:odd:border-s-0 md:px-5.5">
       <dt className="flex items-center gap-2 text-[0.8125rem] text-muted-foreground"><span className={cn("grid size-7 flex-none place-items-center rounded-[9px]", TILE[tone])}><Icon aria-hidden className="size-4" /></span>{label}</dt>
-      <dd className="num text-[2.5rem] leading-[1.15] font-semibold tracking-tight">{value}{note ? <small className="mt-0.5 block text-[0.8125rem] font-normal tracking-normal text-muted-foreground">{note}</small> : null}</dd>
+      <dd className="num text-[2rem] leading-[1.15] font-semibold tracking-tight md:text-[2.5rem]">{value}{note ? <small className="mt-0.5 block text-[0.8125rem] font-normal tracking-normal text-muted-foreground">{note}</small> : null}</dd>
     </div>
   );
 }
@@ -117,6 +118,7 @@ export function ReportsPage() {
   const setPeriod = (p: ReportPeriod) => { const next = new URLSearchParams(params); if (p === "week") next.delete("period"); else next.set("period", p); setParams(next, { replace: true }); };
   const { data: receipts, isPending } = useReceipts(), { data: suppliers = [] } = useSuppliers();
   const [asTable, setAsTable] = useState(false);
+  const phone = useIsNarrow();
   const [more, setMore] = useState({ for: period, limit: NC_PAGE });
   const [reportId, setReportId] = useState<string | null>(null);
   // Test results stay inside the lab: the warehouse and the quality officer get the counts and the decision, not the tests or the report.
@@ -139,8 +141,8 @@ export function ReportsPage() {
     </>}>
       <Card aria-label={range}>
         <CardHead title={range} />
-        {isPending ? <div className="grid grid-cols-4 gap-4 px-4.5 py-5" aria-busy="true">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div> : (
-          <dl className="grid grid-cols-4 px-0.5 py-4.5" aria-live="polite">
+        {isPending ? <div className="grid grid-cols-2 gap-4 px-4.5 py-5 md:grid-cols-4" aria-busy="true">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-24" />)}</div> : (
+          <dl className="grid grid-cols-2 gap-y-5 px-0.5 py-4.5 md:grid-cols-4" aria-live="polite">
             <Figure icon={Package} tone="plain" label={t("p.received")} value={s.received} note={s.open ? `${s.open} ${t("p.open").toLowerCase()}` : undefined} />
             <Figure icon={ClipboardCheck} tone="trial" label={t("p.inspected")} value={s.inspected} />
             <Figure icon={Check} tone="ok" label={t("p.conforming")} value={s.ok} note={share(s.ok)} />
@@ -163,6 +165,24 @@ export function ReportsPage() {
         <CardHead title={<>{t("p.nc")} <Count>{nc.length}</Count></>}>{t("p.ncNote")}</CardHead>
         {isPending ? <div className="flex flex-col gap-3 px-4.5 py-4" aria-busy="true">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-9" />)}</div> : nc.length ? (
           <>
+            {phone ? (
+              <ul aria-label={t("p.nc")} className="flex flex-col">
+                {listed.map((r) => (
+                  <li key={r.id} className="flex flex-col gap-1 border-b border-line px-4 py-3 last:border-b-0">
+                    <span className="flex items-start gap-3">
+                      <b className="min-w-0 flex-1 text-[0.9375rem] leading-snug font-semibold"><bdi>{r.name}</bdi></b>
+                      <span className="num flex-none text-xs text-muted-foreground"><bdi>{formatDate(r.createdAt)}</bdi></span>
+                    </span>
+                    <span className="text-[0.8125rem] text-muted-foreground"><bdi>{supplierName(r.supplierId)}</bdi></span>
+                    {lab ? <span className="text-[0.8125rem] text-ink-2">{t("p.col.failed")}: <bdi>{failedTests(r).join(", ")}</bdi></span> : null}
+                    <span className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                      <ReceiptStatus state={evaluate(r).state} pill />
+                      {lab ? <Button variant="outline" size="sm" className="h-9 rounded-full bg-card px-3.5" aria-label={t("p.openReportFor", { id: r.id })} onClick={() => setReportId(r.id)}><FileText aria-hidden />{t("p.openReport")}</Button> : null}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
             <Table className="text-[0.8125rem]">
               <TableHeader className="bg-secondary [&_tr]:border-line">
                 <TableRow className="hover:bg-transparent">
@@ -187,6 +207,7 @@ export function ReportsPage() {
                 ))}
               </TableBody>
             </Table>
+            )}
             {nc.length > NC_PAGE ? (
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4.5 py-3 text-[0.8125rem] text-muted-foreground">
                 <span aria-live="polite">{t("g.showing", { a: listed.length, b: nc.length })}</span>

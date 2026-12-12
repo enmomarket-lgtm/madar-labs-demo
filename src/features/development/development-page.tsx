@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { useCreateProject, useDevelopments, useProjects } from "@/api/hooks";
-import { SplitLayout } from "@/app/app-shell";
+import { listCard, SplitLayout } from "@/app/app-shell";
 import { useSession } from "@/app/session";
 import { Code, EmptyState, FileStatus } from "@/components/lab";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { Dialog, DialogClose, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { useIsNarrow } from "@/lib/use-screen";
 import { seesResults } from "@/domain/queues";
 import type { Development, Project } from "@/domain/types";
 import { formatDayMonth, normalize } from "@/lib/format";
@@ -67,6 +68,7 @@ function Files({ kind }: { kind: Kind }) {
   const { t } = useTranslation(), { user } = useSession(), { id } = useParams(), navigate = useNavigate();
   const developments = useDevelopments(), projects = useProjects();
   const [q, setQ] = useState("");
+  const narrow = useIsNarrow();
   const loading = kind === "new" ? projects.isPending : developments.isPending;
   const files: (Development | Project)[] = (kind === "new" ? projects.data : developments.data) ?? [];
   const current = files.find((x) => x.id === id);
@@ -75,20 +77,20 @@ function Files({ kind }: { kind: Kind }) {
   const rows = files.filter((x) => !n || normalize(`${x.name} ${x.id}`).includes(n));
   const list = (
     <>
-      <div className="flex flex-none flex-col gap-2.5 px-3.5 pt-4 pb-2">
+      <div className="flex flex-none flex-col gap-2.5 px-3.5 pt-4 pb-2 max-md:px-0.5 max-md:pt-1 max-md:pb-3">
         <span className="inline-flex items-center gap-1.5 self-start rounded-full border px-2 py-0.5 text-xs whitespace-nowrap text-muted-foreground"><Info aria-hidden className="size-3.5" />{t("dv.concept")}</span>
         {kind === "new" && seesResults(user.id) ? <NewRequest onOpened={(pid) => void navigate(`/new/${pid}`)} /> : null}
-        <Input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("dv.find")} aria-label={t("dv.find")} className="h-9 rounded-full border-control px-4" />
+        <Input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("dv.find")} aria-label={t("dv.find")} className="h-9 rounded-full border-control px-4 max-md:h-11 max-md:bg-card" />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 max-md:px-0.5 max-md:pb-6">
         {loading ? <div role="status" aria-busy="true" className="flex flex-col gap-2 p-2"><Skeleton className="h-20 rounded-[14px]" /><Skeleton className="h-20 rounded-[14px]" /></div> : (
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col gap-1 max-md:gap-2.5">
             {rows.map((x) => {
               const selected = x.id === current?.id;
               return (
                 <li key={x.id}>
                   <Link to={`/${kind}/${x.id}`} aria-current={selected ? "true" : undefined}
-                    className={cn("relative grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 rounded-[14px] px-4 py-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
+                    className={cn("relative grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1 rounded-[14px] px-4 py-3 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 max-md:py-3.5 max-md:hover:bg-card", listCard,
                       selected && "bg-primary-soft before:absolute before:inset-y-2.5 before:start-0 before:w-1 before:rounded before:bg-primary hover:bg-primary-soft")}>
                     <span className="line-clamp-2 text-[0.9375rem] leading-snug font-semibold"><bdi>{x.name}</bdi></span>
                     <span className="num text-xs text-muted-foreground">{formatDayMonth(x.createdAt)}</span>
@@ -105,9 +107,9 @@ function Files({ kind }: { kind: Kind }) {
     </>
   );
   return (
-    <SplitLayout list={list} listLabel={t("mod." + kind)}>
+    <SplitLayout list={list} listLabel={t("mod." + kind)} open={!!id}>
       {/* nobody starts on an empty screen: the first file opens by itself, and so does a link to a file that is not there */}
-      {!current ? (loading ? null : files.length ? <Navigate to={`/${kind}/${files[0].id}`} replace /> : <EmptyState icon={Layers} title={t("mod." + kind)} text={t("dv.concept")} />)
+      {!current ? (loading ? null : files.length && (!narrow || id) ? <Navigate to={narrow ? `/${kind}` : `/${kind}/${files[0].id}`} replace /> : <EmptyState icon={Layers} title={t("mod." + kind)} text={t("dv.concept")} />)
         : "versions" in current ? <ExistingDetail key={current.id + user.id} file={current} />
           : <ProjectDetail key={current.id + user.id} file={current} />}
     </SplitLayout>

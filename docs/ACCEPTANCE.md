@@ -16,15 +16,45 @@ Written before the screens were built (30 November 2026). The reference is the H
 10. **Reports:** received, inspected, conforming and non-conforming for a day, week, month or year.
 11. **Development systems** (early concept): versions of a formula side by side with a 100 % total check; new-product files that can be stopped and stay in the archive.
 12. **Arabic, French, English**; Arabic is right-to-left. Light and dark.
-13. **Assumed points are marked.** Anything the lab has not confirmed first-hand carries a "≈" that opens the note and the question number; the three points that shape the flow (who registers, who distributes, what a quality check with remarks does) are among them.
+13. **Assumed points are marked.** Anything the lab has not confirmed first-hand carries a "≈" that opens the note and the question number; the three points that shape the flow (who registers, who distributes, what a quality check with remarks does) are among them. (Criteria 3 and 7 are widened by 15, 16 and 18 below.)
 14. **No back end.** All data is invented and lives in the browser. The data layer is one interface (`LabApi`) so a server can replace it without touching the screens.
+
+## Added after the lab's review of 1 December 2026
+
+Written on 12 December 2026, before the change. Source: six voice notes from the lab manager and four written comments.
+
+15. **Registration is flexible.** The warehouse manager and the lab manager can both register. The form has a kind, delivery or sample: a delivery by default for the warehouse, a sample for the lab manager. The other three roles cannot register.
+16. **Distribution is flexible.** The lab manager or the deputy gives a sample to one chemist or several. Every chemist sees it: under "To do" for those it was given to, under "With the team" for the others. Any chemist can take it. The record keeps who it was given to and who took it. Only the chemist who took it enters its results.
+17. **Application.** An optional field at registration: the product or factory where the material will be used, possibly in another country. On the first receipt of a material the form asks for it by name. It shows on the record and the archive search finds it.
+18. **Purchasing gets the reason.** For a concession or a rejection, Purchasing is told the decision and its reason. The warehouse is told the decision only and never sees the reason on its screens.
+19. **The archive says how long it keeps records:** no time limit, nothing deleted, marked as our proposal.
+20. **Every point above that the lab has not confirmed word for word** carries a "≈" with its question number (Q-85, Q-91 to Q-94).
+
+## Screen sizes (12 December)
+
+21. **Desk, 1280 px and wider:** as before. A rail with names, the list beside the open record.
+22. **Tablet, 768 to 1279 px:** the rail shows icons only and the demo person moves to the top bar. From 1024 px the list and the record are side by side; below that, one at a time.
+23. **Phone, under 768 px:** the pages are tabs at the bottom. The list is one screen and the open record another, with the way back in the top bar; nothing opens by itself. The record scrolls as one page and its main button stays at the bottom. Registering starts from a round button on the list.
+24. **Tables become cards where they do not fit:** the tests of a receipt (in any pane under 690 px), the archive and the non-conformities (under 1024 px), where the archive is sorted from a menu.
+25. **Nothing sticks out sideways** on any main screen at 360, 390, 768, 1024 and 1280 px. The printed report keeps its paper layout and scrolls inside its own frame.
+
+## The phone, drawn again (13 December)
+
+Written before the change. The owner did not like the phone screens of 12 December: the desk squeezed into one column. The direction comes from task and inspection apps and was shown to the owner as a drawing first. Tablet and desk stay as in 21 and 22.
+
+26. **Home:** what waits for the person comes first, as one card with one button that opens it. Work that is still open comes before a receipt that was just finished. The card's place is held while the list loads, so nothing under it moves. The three systems are short rows with their counts. The tabs are at the bottom here too.
+27. **Lists** (my work, materials, files): each item is a card. A receipt's card shows its status as a chip and, for the lab, a bar of its tests with the count.
+28. **An open receipt:** name, number and status first. One line says "stage n of m" with a bar, in place of the row of circles. Three tabs: this step, details, log. Changing tab, or turning the phone on its side, does not lose what was typed in the step.
+29. **The tests are a checklist** wherever the pane is narrow: a mark, the name, the limit and the supplier's value, and the result at the end of the line. The next empty result is marked.
+30. **One main button**, fixed at the bottom of the step and as wide as the screen. Two exceptions: while results are entered the count sits beside it, and a second button (cancel, next in my list) shares its row. A long label goes onto two lines; nothing is cut off, in French and English as in Arabic.
+31. **The top bar** has three buttons at most. Language and theme are in the person's menu.
 
 ## How it is checked
 
 - `npm run check`: lint, type check, unit and component tests, production build.
-- `npm run e2e`: the main workflows in a real browser, plus an automated accessibility check (axe, WCAG 2.2 AA) on every main screen.
+- `npm run e2e`: the main workflows in a real browser, plus an automated accessibility check (axe, WCAG 2.2 AA) on every main screen. Also, at five screen widths, that nothing sticks out sideways (in Arabic; again in French at the two phone widths, where the words are longest); the accessibility check again at phone width; and workflows on a phone, a tablet and a small laptop.
 - The same checks run on every pull request; the site is published only from the checked main branch.
 
 ## Not in this trial
 
-Sign-in, a server, a database, real notifications, file upload, Excel import and export (shown as simulated), tablet and phone layouts, keyboard shortcuts, the prototype's demo guide.
+Sign-in, a server, a database, real notifications, file upload, Excel import and export (shown as simulated), keyboard shortcuts, the prototype's demo guide, a test on a real phone or tablet (the small screens were checked in a desktop browser set to their size).

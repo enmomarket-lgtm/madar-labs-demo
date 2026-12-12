@@ -5,6 +5,10 @@
 @import "@fontsource-variable/cairo";
 
 @custom-variant dark (&:is(.dark *));
+/* the open item is too narrow for a table: its rows become cards */
+@custom-variant slim {
+  @container detail (max-width: 690px) { @slot; }
+}
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -150,6 +154,9 @@
     scrollbar-color: var(--border) transparent;
   }
   html, body, #root { height: 100%; }
+  /* a phone's address bar comes and goes: the frame follows what is really visible */
+  @supports (height: 100dvh) { #root { height: 100dvh; } }
+  body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
   html { @apply font-sans; }
   body { @apply bg-canvas text-foreground antialiased; font-size: 0.875rem; line-height: 1.5; }
   html[lang="ar"] body { line-height: 1.65; }
@@ -158,6 +165,11 @@
   .num, .code, td, input[dir="ltr"] { font-variant-numeric: tabular-nums; }
   .code { direction: ltr; unicode-bidi: isolate; font-weight: 600; letter-spacing: 0.01em; }
   bdi { unicode-bidi: isolate; }
+}
+
+/* Outside the layers, so it wins over the size classes: under 16px, a phone zooms the page when a field is tapped. */
+@media (max-width: 767.98px) and (pointer: coarse) {
+  input, select, textarea { font-size: 1rem; }
 }
 
 @layer utilities {

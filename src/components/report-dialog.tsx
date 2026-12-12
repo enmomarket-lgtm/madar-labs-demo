@@ -36,7 +36,7 @@ function ReportDocument({ receipt: r, supplier }: { receipt: Receipt; supplier: 
   // until the result is passed on, the analysis "left" when the last thing was written on the record
   const analysed = r.doneAt ?? Math.max(r.createdAt, ...r.log.map((l) => l.t));
   return (
-    <article lang="fr" dir="ltr" className="mx-auto flex w-full max-w-[760px] flex-col gap-3.5 bg-white p-7 text-[12.5px] leading-snug text-[#12151d] shadow-panel">
+    <article lang="fr" dir="ltr" className="mx-auto flex w-full max-w-[760px] min-w-[640px] flex-col gap-3.5 bg-white p-7 text-[12.5px] leading-snug text-[#12151d] shadow-panel">
       <div className="grid grid-cols-[1fr_2fr_1fr] border border-[#9aa1b0] text-center [&>div]:grid [&>div]:place-items-center [&>div]:p-2 [&>div+div]:border-s [&>div+div]:border-[#9aa1b0]">
         <div><b>R&amp;D</b></div><div><b>{nc ? "RAPPORT DE NON-CONFORMITÉ" : "RAPPORT DES MATIÈRES PREMIÈRES"}</b></div><div><span>Réf. RD.ENR02<br />{r.id}</span></div>
       </div>
@@ -88,13 +88,13 @@ export function ReportDialog({ receipt: r, open, onOpenChange }: { receipt: Rece
   useEffect(() => { const id = window.setTimeout(() => setReady(true), 420); return () => window.clearTimeout(id); }, []);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} className="flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[860px]">
+      <DialogContent showCloseButton={false} className="flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-hidden p-0 max-sm:max-h-[calc(100dvh-1rem)] max-sm:max-w-[calc(100%-1rem)] sm:max-w-[860px]">
         <div className="flex items-start gap-3 border-b px-5 py-4">
           <div className="min-w-0 flex-1"><DialogTitle className="text-base font-bold">{title}</DialogTitle><DialogDescription>{t("rp.sub")}</DialogDescription></div>
           <DialogClose asChild><Button variant="ghost" size="icon-sm" aria-label={t("dlg.close")} id="report-close"><X aria-hidden /></Button></DialogClose>
         </div>
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region must be reachable by keyboard */}
-        <div tabIndex={0} role="region" aria-label={title} className="min-h-0 flex-1 overflow-auto bg-muted p-5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+        <div tabIndex={0} role="region" aria-label={title} className="min-h-0 flex-1 overflow-auto bg-muted p-3 outline-none sm:p-5 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
           {ready ? <ReportDocument receipt={r} supplier={suppliers.find((x) => x.id === r.supplierId)?.name ?? ""} /> : <Preparing label={t("rp.preparing")} />}
         </div>
         <div className="flex justify-end border-t px-5 py-3"><Button type="button" className="h-10 rounded-full px-5" onClick={() => toast(t("rp.printSim"), { id: "print" })}><Printer aria-hidden />{t("rp.print")}</Button></div>
