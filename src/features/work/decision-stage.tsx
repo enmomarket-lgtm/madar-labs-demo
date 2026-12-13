@@ -13,7 +13,7 @@ import { failedTests } from "@/domain/rules";
 import type { DecisionKind, Receipt } from "@/domain/types";
 import { announce } from "@/lib/announce";
 import { cn } from "@/lib/utils";
-import { Bar, Body, ChoiceCard, mainButton } from "./detail-parts";
+import { Bar, barNote, Body, ChoiceCard, mainButton } from "./detail-parts";
 import { TestsPanel } from "./tests-table";
 
 const KINDS: { kind: DecisionKind; icon: typeof Ban }[] = [{ kind: "resample", icon: TestTube }, { kind: "retest", icon: RotateCw }, { kind: "concession", icon: ShieldCheck }, { kind: "reject", icon: Ban }];
@@ -68,7 +68,7 @@ export function DecisionStage({ receipt: r, lead, onDone }: { receipt: Receipt; 
         <TestsPanel receipt={r} folded />
       </Body>
       <Bar>
-        <span className="text-muted-foreground">{!kind ? t("d.pickErr") : kind === "resample" || kind === "retest" ? t("d.back") : t("d.then")}</span>
+        <span className={barNote}>{!kind ? t("d.pickErr") : kind === "resample" || kind === "retest" ? t("d.back") : t("d.then")}</span>
         <Button type="submit" disabled={decide.isPending} className={cn(mainButton, "ms-auto", kind === "reject" && "bg-bad-solid text-white hover:bg-bad-solid/90")}>{kind ? t("d." + kind) : t("d.confirm")}</Button>
       </Bar>
     </form>

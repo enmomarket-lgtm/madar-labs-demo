@@ -2,10 +2,10 @@
 import { Check, FlaskConical, Info, Lock, Paperclip, Plus, TriangleAlert, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { useCreateMaterial, useMaterials, useSaveMaterial, useSuppliers } from "@/api/hooks";
-import { SplitLayout } from "@/app/app-shell";
+import { listCard, SplitLayout } from "@/app/app-shell";
 import { useSession } from "@/app/session";
 import { Code, EmptyState, StatusLabel } from "@/components/lab";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Material } from "@/domain/types";
 import { normalize } from "@/lib/format";
+import { useIsNarrow } from "@/lib/use-screen";
+import { cn } from "@/lib/utils";
 import { MaterialDetail, type ChangeMaterial } from "./material-detail";
 import { IMPORT_FILE, IMPORT_PREVIEW, IMPORT_ROWS, importInto, isReady } from "./model";
 
@@ -52,6 +54,7 @@ function ManagerView() {
   }, [materials, q]);
   const current = id ? materials.find((m) => m.id === id) : undefined;
   const from = location.state as { edit?: boolean; returnTo?: string } | null;
+  const narrow = useIsNarrow();
 
   const createMaterial = () => create.mutate("", { onSuccess: (m) => { setQ(""); void navigate(`/raw/materials/${m.id}`, { state: { edit: true } }); } });
   const runImport = () => {
@@ -61,18 +64,18 @@ function ManagerView() {
   };
 
   return (
-    <SplitLayout listLabel={t("m.list")} list={<>
-      <div className="flex flex-none flex-col gap-3 px-3.5 pt-4 pb-2">
+    <SplitLayout listLabel={t("m.list")} open={!!id} list={<>
+      <div className="flex flex-none flex-col gap-3 px-3.5 pt-4 pb-2 max-md:px-0.5 max-md:pt-1 max-md:pb-3">
         <Button type="button" onClick={createMaterial} disabled={create.isPending} className="h-10 rounded-full shadow-[0_6px_16px_-8px_var(--primary)]"><Plus aria-hidden />{t("m.new")}</Button>
         <Button type="button" variant="outline" onClick={() => setImporting(true)} className="h-9 rounded-full border-control bg-card hover:bg-secondary"><Upload aria-hidden />{t("m.import")}</Button>
-        <Input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("m.find")} placeholder={t("m.find")} className="h-9 rounded-full bg-card px-4" />
+        <Input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("m.find")} placeholder={t("m.find")} className="h-9 rounded-full bg-card px-4 max-md:h-11" />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 max-md:px-0.5 max-md:pb-6">
         {isPending ? (
           <div aria-hidden className="flex flex-col gap-1.5 pt-1">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-[62px] rounded-[14px]" />)}</div>
         ) : (
           <>
-            <ul aria-label={t("m.list")} className="flex flex-col gap-0.5">
+            <ul aria-label={t("m.list")} className="flex flex-col gap-0.5 max-md:gap-2.5">
               {list.map((m) => <li key={m.id}><MaterialRow m={m} current={m.id === id} /></li>)}
             </ul>
             {!list.length ? <p className="px-4 py-6 text-center text-muted-foreground">{t("n.nomatch")}</p> : null}
@@ -82,7 +85,7 @@ function ManagerView() {
     </>}>
       {current ? (
         <MaterialDetail key={current.id} material={current} materials={materials} suppliers={suppliers} change={change} startEditing={from?.edit === true} returnTo={from?.returnTo} />
-      ) : isPending ? null : (
+      ) : isPending ? null : narrow && id ? <Navigate to="/raw/materials" replace /> : (
         <EmptyState icon={FlaskConical} title={t("title.materials")} text={t("m.autosave")} />
       )}
       <ImportDialog open={importing} onOpenChange={setImporting} onImport={runImport} />
@@ -94,7 +97,7 @@ function MaterialRow({ m, current }: { m: Material; current: boolean }) {
   const { t } = useTranslation();
   return (
     <Link to={`/raw/materials/${m.id}`} aria-current={current ? "true" : undefined}
-      className="relative flex flex-col gap-0.5 rounded-[14px] px-4 py-3 outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=true]:bg-primary-soft aria-[current=true]:before:absolute aria-[current=true]:before:inset-y-2.5 aria-[current=true]:before:start-0 aria-[current=true]:before:w-1 aria-[current=true]:before:rounded-full aria-[current=true]:before:bg-primary">
+      className={cn(listCard, "relative flex flex-col gap-0.5 rounded-[14px] px-4 py-3 outline-none max-md:py-3.5 max-md:hover:bg-card hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=true]:bg-primary-soft aria-[current=true]:before:absolute aria-[current=true]:before:inset-y-2.5 aria-[current=true]:before:start-0 aria-[current=true]:before:w-1 aria-[current=true]:before:rounded-full aria-[current=true]:before:bg-primary")}>
       <span className="line-clamp-2 text-[0.9375rem] leading-snug font-semibold"><bdi>{m.name || t("m.untitled")}</bdi></span>
       <span className="truncate text-[0.8125rem] text-muted-foreground">
         <Code>{m.code}</Code> · {m.tests.length ? t("n.testsN", { count: m.tests.length }) : t("m.noTests")} · {t("n.supN", { count: m.suppliers.length })}

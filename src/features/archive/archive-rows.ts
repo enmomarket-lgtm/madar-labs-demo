@@ -72,8 +72,8 @@ export function buildRows(receipts: Receipt[], developments: Development[], proj
   const raw = receipts.map((r): ArchiveRow => {
     const state = evaluate(r).state, sup = supplierName(r.supplierId);
     return {
-      kind: "raw", id: r.id, date: r.createdAt, name: r.name, who: r.chemist || r.registeredBy, state, group: GROUP_OF[state], stage: RAW_STAGE[state] ?? "result",
-      supplierId: r.supplierId, materialId: r.materialId, sub: [sup, r.lot, `${r.qty} ${r.unit}`].filter(Boolean).join(" · "), text: `${r.id} ${r.name} ${r.lot} ${sup}`,
+      kind: "raw", id: r.id, date: r.createdAt, name: r.name, who: r.chemist || r.assigned?.to.join(", ") || r.registeredBy, state, group: GROUP_OF[state], stage: RAW_STAGE[state] ?? "result",
+      supplierId: r.supplierId, materialId: r.materialId, sub: [sup, r.lot, `${r.qty} ${r.unit}`].filter(Boolean).join(" · "), text: `${r.id} ${r.name} ${r.lot} ${sup} ${r.application ?? ""}`,
     };
   });
   const existing = developments.map((d): ArchiveRow => ({
@@ -94,7 +94,7 @@ export function filterRows(rows: ArchiveRow[], f: Filter, now = Date.now()): Arc
   return rows.filter((r) =>
     r.date >= since && (!f.module || r.kind === f.module) && (!f.stage || r.stage === f.stage) && (!f.state || r.group === f.state) &&
     (!f.supplier || (r.kind === "raw" && r.supplierId === f.supplier)) && (!f.material || (r.kind === "raw" && r.materialId === f.material)) &&
-    (!f.chemist || r.who === f.chemist) && (!q || normalize(r.text).includes(q)));
+    (!f.chemist || r.who.split(", ").includes(f.chemist)) && (!q || normalize(r.text).includes(q)));
 }
 
 export function sortRows(rows: ArchiveRow[], sort: Sort, moduleLabel: (kind: Kind) => string): ArchiveRow[] {

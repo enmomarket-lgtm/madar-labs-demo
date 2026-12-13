@@ -8,6 +8,7 @@ import { useCanUndo, useFinishTrials, useUndo } from "@/api/hooks";
 import { useSession } from "@/app/session";
 import { Assume } from "@/components/assume";
 import { Banner, ReceiptStatus } from "@/components/lab";
+import { TestBar } from "@/components/test-bar";
 import { Button } from "@/components/ui/button";
 import { sortQueue, type Queues } from "@/domain/queues";
 import { evaluate, failedTests, isLocked, isOpen, trialsMissing } from "@/domain/rules";
@@ -16,8 +17,7 @@ import { announce } from "@/lib/announce";
 import { formatStamp, formatTime } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
-import { Bar, Body, mainButton, sideButton } from "./detail-parts";
-import { TestBar } from "./queue-pane";
+import { Bar, barButtons, Body, mainButton, sideButton } from "./detail-parts";
 import { TestsPanel } from "./tests-table";
 import { TrialsPanel, useTrialsDraft } from "./trials-panel";
 
@@ -39,9 +39,8 @@ export function Finale({ receipt: r, ev, lab }: { receipt: Receipt; ev: Evaluati
           <p>{lab ? <><bdi>{r.decision.why}</bdi><br /></> : null}<span className="text-ink-2">{t("f.by", { by: r.decision.by, at: formatStamp(r.decision.at) })}</span></p>
         ) : <p>{t("f.acceptedText", { n: ev.total })}</p>}
         <ul aria-label={`${t("f.wh")}, ${t("f.pu")}`} className="mt-2.5 flex flex-wrap items-center gap-2 text-[0.8125rem]">
-          <li className={told}><Mark aria-hidden className={cn("size-3.5", pending && "animate-spin")} />{t("f.wh")}</li>
-          <li className={told}><Mark aria-hidden className={cn("size-3.5", pending && "animate-spin")} />{t("f.pu")}</li>
-          <li className="text-ink-2">{t("f.only")}</li>
+          <li className={told}><Mark aria-hidden className={cn("size-3.5", pending && "animate-spin")} />{t("f.wh")} · {t("f.only")}</li>
+          <li className={told}><Mark aria-hidden className={cn("size-3.5", pending && "animate-spin")} />{t("f.pu")} · {r.decision ? t("f.withWhy") : t("f.only")}</li>
           <li className="flex items-center gap-1.5"><Assume id="inform" />{r.decision ? null : <Assume id="signoff" />}</li>
         </ul>
       </div>
@@ -59,7 +58,7 @@ interface Props {
 export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
   const { t } = useTranslation(), { user } = useSession();
   const ev = evaluate(r), st = ev.state, closed = !isOpen(st);
-  const mine = user.id === "chem" && r.assigned?.to === user.name;
+  const mine = user.id === "chem" && r.chemist === user.name;
   const editable = mine && !isLocked(r) && (st === "testing" || st === "decision" || (st === "accepted" && !!r.release));
   const pending = closed && !!r.release && !r.release.sent;
 
@@ -113,12 +112,13 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
   let bar: ReactNode;
   if (st === "testing" && editable) bar = (
     <>
-      <TestBar receipt={r} />
+      <TestBar receipt={r} className="max-md:hidden" />
       <div>
         <div className="text-base font-semibold">{t("w.entered", { n: ev.filled, m: ev.total })}</div>
         <span key={saves} className={cn("flex items-center gap-1 text-xs text-muted-foreground", saves > 0 && "animate-rise text-ok")}><Check aria-hidden className="size-3.5" />{t("w.saved")}</span>
       </div>
-      {ev.fails ? <span className="inline-flex items-center gap-1.5 rounded-full bg-bad-soft px-3 py-1 text-[0.8125rem] font-medium text-bad"><TriangleAlert aria-hidden className="size-3.5" />{t("w.failCount", { count: ev.fails })} · {t("w.alerted")}</span> : null}
+      {/* on a phone the banner above the bar says it already */}
+      {ev.fails ? <span className="inline-flex items-center gap-1.5 rounded-full bg-bad-soft px-3 py-1 text-[0.8125rem] font-medium text-bad max-md:hidden"><TriangleAlert aria-hidden className="size-3.5" />{t("w.failCount", { count: ev.fails })} · {t("w.alerted")}</span> : null}
       <Button type="button" className={mainButton + " ms-auto"} onClick={nextEmpty}>{t("w.nextEmpty")}<ArrowRight aria-hidden className="rtl:-scale-x-100" /></Button>
     </>
   );
@@ -131,7 +131,8 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
   else if (st === "decision") bar = <><ReceiptStatus state="decision" pill /><span className="text-muted-foreground">{t("w.withMgr")}</span></>;
   else if (st === "trials") bar = (
     <>
-      <ReceiptStatus state="trials" pill />
+      {/* on a phone the chemist's button takes the bar; for anyone else the status is all the bar has to say */}
+      <span className={cn("contents", mine && "max-md:hidden")}><ReceiptStatus state="trials" pill /></span>
       {missing.length ? <span role="alert" className="flex items-center gap-1 text-[0.8125rem] font-medium text-bad"><TriangleAlert aria-hidden className="size-3.5" />{t("x.missing")}</span> : null}
       {mine ? <Button type="button" className={mainButton + " ms-auto"} disabled={finish.isPending} onClick={finishTrials}>{t("x.finish")}</Button> : null}
     </>
@@ -146,8 +147,8 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
             <span>{t("f.sendingIn", { n: Math.max(0, Math.ceil(((r.release?.at ?? 0) - now) / 1000)) })}</span>
             {canUndo ? <Button type="button" variant="outline" className={sideButton} disabled={undo.isPending} onClick={() => undo.mutate(r.id, { onSuccess: () => toast(t("toast.undone"), { id: "decision" }) })}><RotateCcw aria-hidden />{t("f.undo")}</Button> : null}
           </>
-        ) : <><ReceiptStatus state={st} pill /><span className="text-muted-foreground">{t("f.sent", { t: formatStamp(r.doneAt ?? r.createdAt) })}</span></>}
-        <div className="ms-auto flex items-center gap-2">
+        ) : <span className="contents max-md:hidden"><ReceiptStatus state={st} pill /><span className="text-muted-foreground">{t("f.sent", { t: formatStamp(r.doneAt ?? r.createdAt) })}</span></span>}
+        <div className={barButtons}>
           {next ? <Button asChild variant="outline" className={sideButton}><Link to={`/raw/work/${next.id}`}>{t("f.next")}<ArrowRight aria-hidden className="rtl:-scale-x-100" /></Link></Button> : null}
           <Button type="button" className={mainButton} onClick={onReport}><FileText aria-hidden />{t("f.openReport")}</Button>
         </div>

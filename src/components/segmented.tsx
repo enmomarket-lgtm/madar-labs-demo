@@ -27,7 +27,7 @@ export function Segmented<T extends string>({ value, onChange, options, label, n
       {options.map((o) => (
         <label key={o.value} className="relative">
           <input type="radio" className="peer sr-only" name={group} id={o.id} value={o.value} checked={value === o.value} disabled={disabled} onChange={() => onChange(o.value)} />
-          <span className={cn("flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 font-medium whitespace-nowrap text-ink-2 transition-colors peer-checked:bg-card peer-checked:text-foreground peer-checked:shadow-panel peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:cursor-default", size === "sm" ? "min-h-7 text-[0.8125rem]" : "min-h-8.5")}>{o.label}</span>
+          <span className={cn("flex cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 font-medium whitespace-nowrap text-ink-2 transition-colors peer-checked:bg-card peer-checked:text-foreground peer-checked:shadow-panel peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50 peer-disabled:cursor-default", size === "sm" ? "min-h-7 text-[0.8125rem] pointer-coarse:min-h-9 max-md:min-h-10" : "min-h-8.5 pointer-coarse:min-h-10 max-md:min-h-11")}>{o.label}</span>
         </label>
       ))}
     </div>

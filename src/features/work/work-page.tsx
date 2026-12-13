@@ -10,6 +10,7 @@ import { useSession } from "@/app/session";
 import { EmptyState } from "@/components/lab";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useIsNarrow } from "@/lib/use-screen";
 import { buildQueues, queueTabs, sortQueue, tabOf, type QueueTab } from "@/domain/queues";
 import { evaluate, isOpen } from "@/domain/rules";
 import type { Receipt } from "@/domain/types";
@@ -39,8 +40,11 @@ function Summary({ receipts }: { receipts: Receipt[] }) {
 function WorkScreen() {
   const { t } = useTranslation(), { user } = useSession(), { id } = useParams(), navigate = useNavigate();
   const { data, isSuccess } = useReceipts(), undo = useUndo();
+  // where the list and the record do not fit side by side, the list comes first and nothing opens by itself
+  const narrow = useIsNarrow();
   const receipts = useMemo(() => data ?? [], [data]);
-  const tabs = queueTabs(user.id), wh = user.id === "wh";
+  // deliveries are registered by the warehouse; a sample that reaches the lab directly, by the lab manager
+  const tabs = queueTabs(user.id), wh = user.id === "wh" || user.id === "mgr";
   const queues = useMemo(() => buildQueues(receipts, user.id, user.name), [receipts, user.id, user.name]);
   const registering = id === "new";
   const receipt = id && !registering ? receipts.find((r) => r.id === id) : undefined;
@@ -55,15 +59,17 @@ function WorkScreen() {
   const [arriving, setArriving] = useState(!id);
   if (arriving && id) setArriving(false);
   if (arriving && isSuccess && !id) {
-    if (first) return <Navigate to={`/raw/work/${first.id}`} replace />;
+    if (first && !narrow) return <Navigate to={`/raw/work/${first.id}`} replace />;
     setArriving(false);
   }
   if (registering && !wh) return <Navigate to="/raw/work" replace />;
+  // a link to a record that is not there: with the list hidden, "pick one from the list" would lead nowhere
+  if (narrow && id && !registering && isSuccess && !receipt) return <Navigate to="/raw/work" replace />;
 
   /** A stage is finished: the item leaves this person's list, the next one opens, and the step can be undone. */
   const stageDone = (message: string, doneId: string) => {
     const next = sortQueue("todo", queues.todo.filter((r) => r.id !== doneId))[0];
-    void navigate(next ? `/raw/work/${next.id}` : "/raw/work");
+    void navigate(next && !narrow ? `/raw/work/${next.id}` : "/raw/work");
     // the button that was pressed is gone: reading continues at the next record, or at the page
     window.setTimeout(() => (document.getElementById("detail-title") ?? document.getElementById("content"))?.focus(), 120);
     toast(message, { id: "stage", duration: 10_000, action: { label: t("f.undo"), onClick: () => void undo.mutateAsync(doneId).then(() => navigate(`/raw/work/${doneId}`)).catch(() => undefined) } });
@@ -73,7 +79,7 @@ function WorkScreen() {
     : <div className="flex flex-col gap-3 p-4" aria-busy="true">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-16 rounded-xl" />)}</div>;
   const todo = queues.todo.length;
   return (
-    <SplitLayout listLabel={t("nav.work")} list={list}>
+    <SplitLayout listLabel={t("nav.work")} list={list} open={!!id}>
       {registering ? <ReceiveForm />
         : receipt ? <ReceiptDetail key={receipt.id} receipt={receipt} queues={queues} onStageDone={stageDone} />
           : isSuccess ? (

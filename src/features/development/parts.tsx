@@ -3,6 +3,7 @@ import { Ban, Check, RotateCcw, Square, TriangleAlert, X, type LucideIcon } from
 import { useRef, useState, type ComponentProps, type FormEvent, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { paneBar, paneBody } from "@/app/app-shell";
 import { Banner, Code } from "@/components/lab";
 import { Tracker, type TrackerStep } from "@/components/tracker";
 import { Button } from "@/components/ui/button";
@@ -69,7 +70,7 @@ export function Field({ id, label, error, className, children }: { id: string; l
 }
 
 export const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div className="flex gap-1.5"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium">{children}</dd></div>
+  <div className="flex gap-1.5"><dt className="flex-none text-muted-foreground">{label}</dt><dd className="font-medium">{children}</dd></div>
 );
 
 /** An open file: its name and facts, the progress line, the content that scrolls, and the bar of actions at the bottom. */
@@ -79,21 +80,21 @@ export function FileFrame({ name, code, formulas, facts, actions, steps, bar, ti
   const { t } = useTranslation();
   return (
     <>
-      <div className="flex flex-none flex-col gap-4.5 px-6 pt-5.5 pb-4">
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-1.5"><h2 ref={titleRef} tabIndex={-1} className="text-[1.625rem] leading-tight font-bold outline-none"><bdi>{name}</bdi></h2><Assume id="develop" />{formulas ? <Assume id="formulas" /> : null}</div>
+      <div className="flex flex-none flex-col gap-4.5 px-4 pt-4 pb-4 lg:px-6 lg:pt-5.5">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2.5">
+          <div className="min-w-0 flex-1 basis-64">
+            <div className="flex flex-wrap items-center gap-1.5"><h2 ref={titleRef} tabIndex={-1} className="text-[1.375rem] leading-tight lg:text-[1.625rem] font-bold outline-none"><bdi>{name}</bdi></h2><Assume id="develop" />{formulas ? <Assume id="formulas" /> : null}</div>
             <div className="mt-1.5 flex flex-wrap items-baseline gap-x-5.5 gap-y-0.5 text-[0.8125rem]">
               <Code>{code}</Code>
               <dl className="flex flex-wrap gap-x-5.5 gap-y-0.5">{facts}</dl>
             </div>
           </div>
-          <div className="flex flex-none flex-wrap items-center justify-end gap-2">{actions}</div>
+          <div className="flex flex-wrap items-center gap-2">{actions}</div>
         </div>
         <Tracker steps={steps} label={t("dvx.progress")} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto"><div className="flex flex-col gap-5.5 px-6 pt-1 pb-6">{children}</div></div>
-      <div className="flex min-h-[76px] flex-none flex-wrap items-center gap-3 border-t border-line px-6 py-3.5">{bar}</div>
+      <div className={paneBody}><div className="flex flex-col gap-5.5 px-4 pt-1 pb-6 lg:px-6">{children}</div></div>
+      <div className={cn(paneBar, "flex min-h-[76px] flex-none flex-wrap items-center gap-3 border-t border-line px-4 py-3.5 lg:px-6")}>{bar}</div>
     </>
   );
 }

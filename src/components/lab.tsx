@@ -2,19 +2,16 @@
 import { Check, CircleDot, ClipboardCheck, Hourglass, Square, TestTube, TriangleAlert, Users, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { LOGO_BOX, LOGO_MAIN, LOGO_SECOND } from "@/components/logo-paths";
+import { LOGO_BOX, LOGO_SHAPES } from "@/components/logo-paths";
 import type { DevStatus, ReceiptState } from "@/domain/types";
 import { cn } from "@/lib/utils";
 
-/** The client's logo in white and grey; it always sits on a dark tile. */
+/** The client's logo in two tones of the text colour, so it sits on the page itself in the light and the dark theme. */
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("grid place-items-center rounded-xl bg-[#151a29] px-3.5 py-2 dark:bg-[#222838]", className)}>
-      <svg viewBox={LOGO_BOX} fillRule="evenodd" role="img" aria-label="Madar Group" className="h-auto w-[84px]">
-        <path fill="#fff" d={LOGO_MAIN} />
-        <path fill="#a3abbd" d={LOGO_SECOND} />
-      </svg>
-    </span>
+    <svg viewBox={LOGO_BOX} role="img" aria-label="Madar Group" className={cn("h-auto w-[104px] text-foreground", className)}>
+      {LOGO_SHAPES.map((s, i) => <path key={i} fill="currentColor" fillOpacity={s.tone === "main" ? undefined : 0.45} fillRule={s.evenOdd ? "evenodd" : undefined} d={s.d} />)}
+    </svg>
   );
 }
 

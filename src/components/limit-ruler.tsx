@@ -35,7 +35,7 @@ export function LimitRuler({ test, lab, sup, className }: { test: TestSpec; lab:
         {g.sup != null ? <span className="absolute top-0.5 -ml-[5px] size-2.5 rounded-full border-2 border-muted-foreground bg-card" style={{ left: `${g.sup}%` }} /> : null}
         {g.lab != null ? <span className={cn("absolute top-0.5 -ml-[5px] size-2.5 ring-2 ring-card transition-[left] duration-300", fail ? "rotate-45 rounded-xs bg-bad-mark" : "rounded-full bg-ok-mark")} style={{ left: `${g.lab}%` }} /> : null}
       </div>
-      <span aria-hidden className={cn("num text-xs whitespace-nowrap text-muted-foreground", m?.kind === "out" && "font-semibold text-bad", m?.kind === "inside" && m.tight && "font-medium text-warn")}>{note || " "}</span>
+      <span aria-hidden className={cn("num min-w-32 text-xs text-muted-foreground", m?.kind === "out" && "font-semibold text-bad", m?.kind === "inside" && m.tight && "font-medium text-warn")}>{note || " "}</span>
     </div>
   );
 }

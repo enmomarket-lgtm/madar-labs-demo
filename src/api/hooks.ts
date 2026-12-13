@@ -58,7 +58,7 @@ function useReceiptAction<Args>(run: (actor: Person, args: Args) => Promise<Rece
 
 export const useRegisterReceipt = () => useReceiptAction((a, input: RegisterInput) => api.registerReceipt(a, input));
 export const useCheckQuality = () => useReceiptAction((a, v: { id: string; input: QcInput }) => api.checkQuality(a, v.id, v.input));
-export const useAssignSample = () => useReceiptAction((a, v: { id: string; chemist: string }) => api.assignSample(a, v.id, v.chemist));
+export const useAssignSample = () => useReceiptAction((a, v: { id: string; chemists: string[] }) => api.assignSample(a, v.id, v.chemists));
 export const useTakeSample = () => useReceiptAction((a, v: { id: string; code: string }) => api.takeSample(a, v.id, v.code));
 export const useSaveTrials = () => useReceiptAction((a, v: { id: string; extras: ExtraTrials }) => api.saveTrials(a, v.id, v.extras));
 export const useFinishTrials = () => useReceiptAction((a, id: string) => api.finishTrials(a, id));

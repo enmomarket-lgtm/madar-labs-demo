@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 /** Put on the control: `aria-describedby={messageId(id, !!error)}`. */
 export const messageId = (id: string, has: boolean | string | undefined) => (has ? `${id}-msg` : undefined);
 
-export function FieldMessage({ id, error, warning, hint }: { id?: string; error?: string; warning?: string; hint?: string }) {
-  if (error) return <p id={id} role="alert" className="flex items-center gap-1 text-[0.8125rem] font-medium text-bad"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />{error}</p>;
-  if (warning) return <p id={id} className="flex items-center gap-1 text-[0.8125rem] font-medium text-warn"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />{warning}</p>;
-  if (hint) return <p id={id} className="text-[0.8125rem] text-muted-foreground">{hint}</p>;
+export function FieldMessage({ id, error, warning, hint, className }: { id?: string; error?: string; warning?: string; hint?: string; className?: string }) {
+  if (error) return <p id={id} role="alert" className={cn("flex items-center gap-1 text-[0.8125rem] font-medium text-bad", className)}><TriangleAlert aria-hidden className="size-3.5 shrink-0" />{error}</p>;
+  if (warning) return <p id={id} className={cn("flex items-center gap-1 text-[0.8125rem] font-medium text-warn", className)}><TriangleAlert aria-hidden className="size-3.5 shrink-0" />{warning}</p>;
+  if (hint) return <p id={id} className={cn("text-[0.8125rem] text-muted-foreground", className)}>{hint}</p>;
   return null;
 }
 

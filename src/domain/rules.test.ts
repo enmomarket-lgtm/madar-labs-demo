@@ -131,7 +131,7 @@ describe("the state of a receipt follows its data", () => {
     expect(evaluate(r).state).toBe("check");
     r.qc = { result: "ok", notes: "", by: "x", at: 0 };
     expect(evaluate(r).state).toBe("distribute");
-    r.assigned = { to: "x", by: "y", at: 0 };
+    r.assigned = { to: ["x"], by: "y", at: 0 };
     expect(evaluate(r).state).toBe("take");
     r.taken = { by: "x", at: 0, code: "" };
     expect(evaluate(r).state).toBe("testing");
