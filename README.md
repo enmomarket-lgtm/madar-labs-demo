@@ -32,7 +32,7 @@ npm run e2e        # workflows and accessibility in a real browser (run `npm run
 | `src/api` | `LabApi`, the one interface between screens and data. `mock-api.ts` implements it in the browser and enforces roles like a server would. |
 | `src/app` | Session (person, language, theme), router, the frame around every page. |
 | `src/components` | Shared building blocks. `ui/` is shadcn/ui. |
-| `src/features` | One folder per screen: `home`, `work`, `materials`, `reports`, `archive`, `development`. |
+| `src/features` | One folder per screen: `home`, `work`, `samples` (lab samples), `materials`, `reports`, `archive`, `development`. |
 | `src/i18n` | Arabic, French and English wording. |
 | `e2e` | Browser tests. |
 | `docs` | [Acceptance criteria](docs/ACCEPTANCE.md) and [conventions](docs/CONVENTIONS.md). |
@@ -53,7 +53,7 @@ Changes go through a pull request; CI (`.github/workflows/ci.yml`) must be green
 
 The mock keeps everything in the browser, so a few things are true only on screen and must be done properly by the server:
 
-- **Who sees what.** The warehouse and the quality officer are not shown results, failures or reasons, and see a decision only after it is passed on. Purchasing has no screen here: that it receives the reason of a rejection or a concession is only written on the result card and in the log. The data is still in their browser. The server must send each role only what it may see, and the state of a receipt with it.
+- **Who sees what.** The warehouse and the quality officer are not shown results, failures or reasons, and see a decision only after it is passed on. Purchasing has no screen here: that it receives the reason of a rejection or a concession is only written on the result card and in the log. The data is still in their browser. Lab samples are the one list the mock refuses to send them. The server must send each role only what it may see, and the state of a receipt with it.
 - **People.** The five demo people, the chemists and the departments are fixed lists in `src/api/seed.ts`. People are matched by name; a server needs accounts and ids.
 - **Scale.** Every screen loads all receipts and filters in the browser. Lists, the archive and the reports need paging and server-side filtering.
 - **Undo and the ten-second delay** are kept in memory by the mock.

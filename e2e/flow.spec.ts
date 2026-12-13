@@ -49,14 +49,13 @@ test("a delivery goes through the six stages, each done by its role, to acceptan
   await expect(page.getByText("RAPPORT DES MATIÈRES PREMIÈRES")).toBeVisible();
 });
 
-test("the lab manager registers a sample, gives it to a colleague, and another chemist of the team takes it", async ({ page }) => {
-  // the lab manager registers a sample that reached the lab, and says where it will be used
+test("the lab manager registers a delivery, gives its sample to a colleague, and another chemist of the team takes it", async ({ page }) => {
+  // the lab manager registers a delivery, and says where it will be used
   await start(page, "/raw/work", "mgr");
   await page.getByRole("link", { name: "New receipt" }).first().click();
   await page.getByRole("combobox", { name: "Material name or code" }).fill("glyc");
   await page.getByRole("option", { name: /Glycérine végétale/ }).click();
   await choose(page, "Sahel Ingrédients");
-  await expect(page.getByRole("radio", { name: "Sample" })).toBeChecked();
   await page.getByLabel("Quantity").fill("0,5");
   await page.getByLabel("Lot or batch number").fill("ECH-E2E-01");
   await page.getByLabel(/^Application/).fill("Usine du Mali");
@@ -85,6 +84,42 @@ test("the lab manager registers a sample, gives it to a colleague, and another c
   await expect(page.getByRole("table", { name: "Tests" })).toBeVisible();
   await page.getByRole("button", { name: "Details", exact: true }).click();
   await expect(page.getByText("Sample given to S. Fall, received by this chemist")).toBeVisible();
+});
+
+test("a lab sample is entered in one step by the lab, then picked in a new-product file", async ({ page }) => {
+  // the lab manager finds the entry in the raw-materials menu and records what reached the lab
+  await start(page, "/raw/work", "mgr");
+  await page.getByRole("link", { name: "Lab samples" }).click();
+  await expect(page.getByRole("link", { name: /Beurre de karité brut/ })).toBeVisible();
+  await page.getByRole("link", { name: "New lab sample" }).click();
+  await page.getByLabel("Material", { exact: true }).fill("Huile de baobab");
+  await page.getByLabel("Quantity").fill("0,5");
+  await page.getByLabel(/^Where it came from/).fill("Salon de Dakar");
+  await choose(page, "New product");
+  await page.getByRole("button", { name: /Save the sample/ }).click();
+  await expect(page.getByRole("heading", { name: "Huile de baobab" })).toBeVisible();
+  await expect(page.getByText("Not used in a product file yet.")).toBeVisible();
+  // nothing else happened: no receipt, nothing in anyone's work list
+  await page.getByRole("link", { name: /My work/ }).click();
+  await expect(page.getByText("Huile de baobab")).toHaveCount(0);
+
+  // the chemist picks it as a raw material of a new product
+  await switchTo(page, "chem");
+  await page.goto("/new/PRJ-007");
+  await page.getByRole("combobox", { name: "Add a raw material" }).click();
+  await page.getByRole("option", { name: "Huile de baobab" }).click();
+  const chip = page.getByRole("link", { name: /Huile de baobab/ });
+  await expect(chip).toBeVisible();
+  // and the sample says where it is used
+  await chip.click();
+  await expect(page).toHaveURL(/\/raw\/samples\/ECH-013$/);
+  await expect(page.getByRole("link", { name: /Gel douche au karité/ })).toBeVisible();
+
+  // the warehouse has no such entry, and the address is closed to it
+  await switchTo(page, "wh");
+  await page.goto("/raw/samples");
+  await expect(page.getByText("Only the lab sees the lab samples.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Lab samples" })).toHaveCount(0);
 });
 
 test("a failing result alerts the manager, who rejects with a reason; the warehouse sees the decision only", async ({ page }) => {

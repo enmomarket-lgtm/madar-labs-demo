@@ -1,6 +1,6 @@
 /** In-browser implementation of LabApi. It plays the part of the server: it checks who may do what, derives every verdict, and keeps the log. */
 import { evaluate, judge } from "@/domain/rules";
-import type { Database, LogEntry, Material, Notice, NoticeKind, Person, Receipt, RoleId } from "@/domain/types";
+import type { Database, LabSample, LogEntry, Material, Notice, NoticeKind, Person, Receipt, RoleId, SamplePurpose } from "@/domain/types";
 import { ApiError, type LabApi } from "./lab-api";
 import { CHEMISTS, createSeed, PEOPLE } from "./seed";
 
@@ -17,7 +17,9 @@ export interface MockOptions {
 }
 
 // the number changes whenever the stored shape does, so an older visit's data is never read as the new shape
-const KEY = "madar-labs-db-v2";
+const KEY = "madar-labs-db-v3";
+const LAB: RoleId[] = ["mgr", "dep", "chem"];
+const PURPOSES: SamplePurpose[] = ["new", "existing", "later"];
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 10);
 const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -141,7 +143,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
         results: Object.fromEntries(tests.map((t) => [t.id, { lab: "", sup: "", corrected: [] }])),
         lot: d.lot.trim(), qty: d.qty.trim(), unit: d.unit, order: d.order.trim(), prodDate: d.prodDate, expDate: d.expDate,
         samples: 0, sampler: "", obs: d.obs, coa: d.coa, createdAt: now(), registeredBy: actor.name,
-        kind: d.kind === "sample" ? "sample" : "delivery", application: (d.application ?? "").trim(),
+        application: (d.application ?? "").trim(),
         trials: { prod: m.prod, stab: m.stab }, qc: null, assigned: null, taken: null, chemist: "", extras: null, decision: null, rounds: [], release: null, doneAt: null, log: [],
       };
       log(r, actor.name, "log.registered");
@@ -280,6 +282,28 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       return done(db.receipts[i]);
     },
     async canUndo(actor, id) { releaseDue(); return undoSnaps.get(id)?.by === actor.name; },
+
+    async listSamples(actor) { only(actor, ...LAB); await wait(); return clone(db.samples); },
+    async addSample(actor, d) {
+      only(actor, ...LAB);
+      const name = d.name.trim(), qty = d.qty.trim();
+      if (!name || !/^\d[\d\s.,]*$/.test(qty)) throw new ApiError("invalid", "A sample needs a name and a quantity");
+      const s: LabSample = {
+        id: "ECH-" + String(db.nextSample++).padStart(3, "0"), name, source: d.source.trim(), qty, unit: d.unit,
+        purpose: PURPOSES.includes(d.purpose) ? d.purpose : "later", note: d.note.trim(), createdAt: now(), by: actor.name,
+      };
+      // recorded and kept: no receipt, no alert, no step for anyone else
+      db.samples.unshift(s);
+      return done(s);
+    },
+    async saveSample(actor, id, patch) {
+      only(actor, ...LAB);
+      const s = db.samples.find((x) => x.id === id);
+      if (!s) throw new ApiError("not_found", `No sample ${id}`);
+      if (patch.purpose && PURPOSES.includes(patch.purpose)) s.purpose = patch.purpose;
+      if (patch.note !== undefined) s.note = patch.note.trim();
+      return done(s);
+    },
 
     async listNotices(to) { await wait(); return clone(db.notifications.filter((n) => n.to === to)); },
     async markNoticeRead(id) { const n = db.notifications.find((x) => x.id === id); if (n) n.read = true; persist(); },

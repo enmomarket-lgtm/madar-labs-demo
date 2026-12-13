@@ -1,8 +1,8 @@
-/* Register a delivery or a sample: one page that unfolds. Material, then supplier, then details. The warehouse manager, or the lab manager for what reaches the lab directly. */
+/* Register a delivery: one page that unfolds. Material, then supplier, then details. The warehouse manager or the lab manager. What reaches the lab outside a delivery is a lab sample, with its own entry. */
 import { ArrowRight, Check, Copy, FlaskConical, Paperclip, Search, TriangleAlert } from "lucide-react";
 import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useMaterials, useReceipts, useRegisterReceipt, useSuppliers } from "@/api/hooks";
 import type { RegisterInput } from "@/api/lab-api";
@@ -10,7 +10,6 @@ import { useSession } from "@/app/session";
 import { Assume } from "@/components/assume";
 import { Field, FieldMessage, messageId, NativeSelect } from "@/components/field";
 import { Code } from "@/components/lab";
-import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { parseDate } from "@/domain/rules";
@@ -25,7 +24,7 @@ interface Draft extends RegisterInput {
   /** Date of the delivery the unit was copied from. */
   from: string;
 }
-const blank = (kind: Draft["kind"]): Draft => ({ materialId: "", query: "", supplierId: "", qty: "", unit: "kg", lot: "", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind, application: "", from: "" });
+const blank = (): Draft => ({ materialId: "", query: "", supplierId: "", qty: "", unit: "kg", lot: "", order: "", prodDate: "", expDate: "", obs: "", coa: "", application: "", from: "" });
 // a discarded draft can be brought back from the toast
 let discarded: Draft | null = null;
 
@@ -107,7 +106,7 @@ export function ReceiveForm() {
   const { t } = useTranslation(), { user } = useSession(), navigate = useNavigate();
   const { data: materials = [] } = useMaterials(), { data: suppliers = [] } = useSuppliers(), { data: receipts = [] } = useReceipts();
   const register = useRegisterReceipt();
-  const [d, setD] = useState<Draft>(() => { const back = discarded; discarded = null; return back ?? blank(user.id === "mgr" ? "sample" : "delivery"); });
+  const [d, setD] = useState<Draft>(() => { const back = discarded; discarded = null; return back ?? blank(); });
   const [touched, setTouched] = useState<Record<string, boolean>>({}), [tried, setTried] = useState(false);
   const [today] = useState(() => formatDate(Date.now()));
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
@@ -140,7 +139,7 @@ export function ReceiveForm() {
     setTried(true);
     const first = (Object.keys(errors) as (keyof Issues)[])[0];
     if (first) { document.getElementById(first === "material" ? "material" : first === "supplier" ? `sup-${m?.suppliers[0] ?? ""}` : `n-${first}`)?.focus(); return; }
-    const input: RegisterInput = { materialId: d.materialId, supplierId: d.supplierId, qty: d.qty, unit: d.unit, lot: d.lot, order: d.order, prodDate: d.prodDate, expDate: d.expDate, obs: d.obs, coa: d.coa, kind: d.kind, application: d.application };
+    const input: RegisterInput = { materialId: d.materialId, supplierId: d.supplierId, qty: d.qty, unit: d.unit, lot: d.lot, order: d.order, prodDate: d.prodDate, expDate: d.expDate, obs: d.obs, coa: d.coa, application: d.application };
     register.mutate(input, { onSuccess: (r) => { toast(t("n.registered", { id: r.id }), { id: "registered" }); void navigate(`/raw/work/${r.id}`); } });
   };
 
@@ -160,6 +159,8 @@ export function ReceiveForm() {
       <header className="flex-none px-4 pt-4 pb-3 lg:px-6 lg:pt-5">
         <div className="flex items-center gap-1.5"><h2 id="detail-title" tabIndex={-1} className="text-[1.375rem] leading-tight font-bold outline-none">{t("n.title")}</h2><Assume id="entry" /><Assume id="quantity" /></div>
         <p className="text-muted-foreground">{t("n.sub")}</p>
+        {/* the lab manager used to enter samples here */}
+        {user.id === "mgr" ? <p className="mt-1 text-[0.8125rem]"><Link to="/raw/samples/new" id="to-samples" className="font-medium text-primary-text underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50">{t("ls.fromForm")}</Link></p> : null}
       </header>
       <div className={cn(paneBody, "px-4 lg:px-6")}>
         <div className="flex max-w-[760px] flex-col gap-7 pt-2 pb-6">
@@ -191,11 +192,6 @@ export function ReceiveForm() {
           {m && d.supplierId ? (
             <Step n={3} done={false} title={t("n.s3")} marks={<Assume id="required" />}>
               {d.from ? <p className="flex items-center gap-1.5 text-[0.8125rem] text-muted-foreground"><Copy aria-hidden className="size-3.5" />{t("n.fromLast", { d: d.from })}</p> : null}
-              {/* the control names itself to a screen reader; the visible label is for the eye only */}
-              <div id="n-kind-box" className="flex flex-col gap-1.5">
-                <span aria-hidden className="text-[0.8125rem] font-medium text-ink-2">{t("n.kind")}</span>
-                <Segmented name="n-kind" label={t("n.kind")} value={d.kind} onChange={(kind) => set({ kind })} options={[{ value: "delivery", id: "n-kind-delivery", label: t("n.kind.delivery") }, { value: "sample", id: "n-kind-sample", label: t("n.kind.sample") }]} />
-              </div>
               <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 @[520px]/detail:grid-cols-2">
                 <Field id="n-qty" label={t("n.qty")} error={show("qty")}>
                   <div className="flex gap-2">

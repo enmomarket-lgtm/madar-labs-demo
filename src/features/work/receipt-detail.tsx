@@ -69,7 +69,6 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ReceiptStatus state={seen} pill />
-          {r.kind === "sample" ? <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] font-medium text-ink-2">{t("n.kind.sample")}</span> : null}
           {/* a closed record has the report as its main button, at the bottom */}
           {reportButton && isOpen(st) ? <span className="ms-auto">{reportButton}</span> : null}
         </div>

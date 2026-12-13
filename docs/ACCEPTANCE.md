@@ -23,7 +23,7 @@ Written before the screens were built (30 November 2026). The reference is the H
 
 Written on 12 December 2026, before the change. Source: six voice notes from the lab manager and four written comments.
 
-15. **Registration is flexible.** The warehouse manager and the lab manager can both register. The form has a kind, delivery or sample: a delivery by default for the warehouse, a sample for the lab manager. The other three roles cannot register.
+15. **Registration is flexible.** The warehouse manager and the lab manager can both register. The other three roles cannot register. (Until 13 December the form also had a kind, delivery or sample. Criterion 37 replaces that.)
 16. **Distribution is flexible.** The lab manager or the deputy gives a sample to one chemist or several. Every chemist sees it: under "To do" for those it was given to, under "With the team" for the others. Any chemist can take it. The record keeps who it was given to and who took it. Only the chemist who took it enters its results.
 17. **Application.** An optional field at registration: the product or factory where the material will be used, possibly in another country. On the first receipt of a material the form asks for it by name. It shows on the record and the archive search finds it.
 18. **Purchasing gets the reason.** For a concession or a rejection, Purchasing is told the decision and its reason. The warehouse is told the decision only and never sees the reason on its screens.
@@ -48,6 +48,18 @@ Written before the change. The owner did not like the phone screens of 12 Decemb
 29. **The tests are a checklist** wherever the pane is narrow: a mark, the name, the limit and the supplier's value, and the result at the end of the line. The next empty result is marked.
 30. **One main button**, fixed at the bottom of the step and as wide as the screen. Two exceptions: while results are entered the count sits beside it, and a second button (cancel, next in my list) shares its row. A long label goes onto two lines; nothing is cut off, in French and English as in Arabic.
 31. **The top bar** has three buttons at most. Language and theme are in the person's menu.
+
+## Lab samples (13 December, after the lab's written comment)
+
+Written before the screens were built. The comment: some materials reach the lab with no registration and no quality check; they are lab samples, not shipments; they must still be entered, because the lab may use them later for a new product or to improve a current one; they should have their own entry, with the raw materials.
+
+32. **Own entry.** The raw-materials menu has an entry "Lab samples", on every screen size, for the lab: the manager, the deputy and the chemists. The warehouse and the quality officer do not have it, opening its address shows them a closed page, and the list of samples is not sent to them.
+33. **Entered in one step by the lab.** Required: the name of the material, and the quantity with its unit. Optional: where it came from, what it is for (a new product, improving a current product, or kept for later), and a note. The number, the date and the person are filled in by the system.
+34. **No other step.** A lab sample has no supplier check, no lot, no quality check, no distribution, no decision, and nobody is told. It never shows in "My work", the archive of receipts or the reports.
+35. **Kept and found again.** The list shows every sample, newest first, with a search by name, number or origin. An open sample shows what was entered; the lab can change what it is for and the note.
+36. **Usable in a new product.** In a new-product file, a lab sample can be picked as a raw material, beside the materials of the catalogue. The sample then lists the files that use it. Not built: picking a sample in an existing-product file, which has no list of materials to pick from (its formula lines are typed names).
+37. **Registration is for deliveries.** The registration form no longer asks "delivery or sample". The lab manager can still register a delivery.
+38. **What the lab has not confirmed** carries a "≈" with Q-95: who enters a sample, that nothing is tested against a standard, that nobody is told, and where the entry sits.
 
 ## How it is checked
 

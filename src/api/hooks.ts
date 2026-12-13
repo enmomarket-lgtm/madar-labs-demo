@@ -3,13 +3,15 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { useSession } from "@/app/session";
 import type { Development, ExtraTrials, Material, Person, Project, Receipt, RoleId } from "@/domain/types";
 import { api } from "./client";
+import { seesResults } from "@/domain/queues";
 import { hasPendingRelease } from "@/domain/rules";
-import type { NewProjectInput, QcInput, RegisterInput } from "./lab-api";
+import type { NewProjectInput, QcInput, RegisterInput, SampleInput } from "./lab-api";
 
 export const keys = {
   receipts: ["receipts"] as const,
   materials: ["materials"] as const,
   suppliers: ["suppliers"] as const,
+  samples: ["samples"] as const,
   notices: (to: RoleId) => ["notices", to] as const,
   allNotices: ["notices"] as const,
   developments: ["developments"] as const,
@@ -32,6 +34,11 @@ export function useReceipt(id: string | undefined) {
 }
 export const useMaterials = () => useQuery({ queryKey: keys.materials, queryFn: () => api.listMaterials() });
 export const useSuppliers = () => useQuery({ queryKey: keys.suppliers, queryFn: () => api.listSuppliers() });
+/** Lab samples are the lab's own: for the warehouse and the quality officer nothing is asked for, and the list stays empty. */
+export function useSamples() {
+  const { user } = useSession(), lab = seesResults(user.id);
+  return useQuery({ queryKey: [...keys.samples, lab], queryFn: () => api.listSamples(user), enabled: lab });
+}
 export const useDevelopments = () => useQuery({ queryKey: keys.developments, queryFn: () => api.listDevelopments() });
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: () => api.listProjects() });
 export function useNotices() {
@@ -88,6 +95,8 @@ function useSave<Args, Out>(run: (actor: Person, args: Args) => Promise<Out>, in
 export const useCreateMaterial = () => useSave((a, name: string) => api.createMaterial(a, name), [keys.materials]);
 export const useSaveMaterial = () => useSave((a, m: Material) => api.saveMaterial(a, m), [keys.materials]);
 export const useAddSupplier = () => useSave((a, name: string) => api.addSupplier(a, name), [keys.suppliers]);
+export const useAddSample = () => useSave((a, input: SampleInput) => api.addSample(a, input), [keys.samples]);
+export const useSaveSample = () => useSave((a, v: { id: string; patch: Partial<Pick<SampleInput, "purpose" | "note">> }) => api.saveSample(a, v.id, v.patch), [keys.samples]);
 export const useSaveDevelopment = () => useSave((a, d: Development) => api.saveDevelopment(a, d), [keys.developments]);
 export const useCreateProject = () => useSave((a, input: NewProjectInput) => api.createProject(a, input), [keys.projects]);
 export const useSaveProject = () => useSave((a, p: Project) => api.saveProject(a, p), [keys.projects]);

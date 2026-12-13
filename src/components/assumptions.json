@@ -13,9 +13,9 @@
   },
   "quantity": {
     "q": "Q-86",
-    "en": "Small samples and bulk deliveries use the same form.",
-    "fr": "Petits échantillons et livraisons en vrac utilisent le même formulaire.",
-    "ar": "العينات الصغيرة والتوريدات الكبيرة تستخدم النموذج نفسه."
+    "en": "A delivery of any size uses this form. A lab sample is not a shipment and has its own entry (written comment of 13 December).",
+    "fr": "Toute livraison, quelle que soit sa taille, utilise ce formulaire. Un échantillon labo n’est pas une livraison et a sa propre entrée (commentaire écrit du 13 décembre).",
+    "ar": "أي توريد مهما كان حجمه يستخدم هذا النموذج. عينة المختبر ليست شحنة ولها مدخلها الخاص (تعليق مكتوب في 13 ديسمبر)."
   },
   "persupplier": {
     "q": "Q-87",
@@ -37,9 +37,9 @@
   },
   "entry": {
     "q": "Q-91",
-    "en": "The warehouse registers deliveries, and the lab manager can register too, for samples that reach him directly (the lab's voice note of 1 December). He also said Purchasing may register samples that come by courier: Purchasing has no account here yet. We assume a sample follows the same stages as a delivery. To confirm.",
-    "fr": "Le magasin enregistre les livraisons, et le responsable du labo peut enregistrer lui aussi, pour les échantillons qui lui arrivent directement (note vocale du labo du 1er décembre). Il a dit aussi que les Achats peuvent enregistrer les échantillons arrivés par coursier : les Achats n’ont pas encore de compte ici. Nous supposons qu’un échantillon suit les mêmes étapes qu’une livraison. À confirmer.",
-    "ar": "المخازن تسجّل التوريدات، ومدير المختبر يسجّل أيضاً العينات التي تصله مباشرة (رسالة المختبر الصوتية في 1 ديسمبر). وذكر أن المشتريات قد تسجّل العينات الواصلة بالبريد السريع: لا حساب للمشتريات هنا بعد. نفترض أن العينة تمرّ بمراحل التوريد نفسها. يحتاج تأكيداً."
+    "en": "The warehouse registers deliveries, and the lab manager can register too (the lab's voice note of 1 December). He also said Purchasing may register samples that come by courier: Purchasing has no account here yet. Samples that reach the lab directly are no longer registered here: they are lab samples, with their own entry (written comment of 13 December). To confirm.",
+    "fr": "Le magasin enregistre les livraisons, et le responsable du labo peut enregistrer lui aussi (note vocale du labo du 1er décembre). Il a dit aussi que les Achats peuvent enregistrer les échantillons arrivés par coursier : les Achats n’ont pas encore de compte ici. Les échantillons qui arrivent directement au labo ne s’enregistrent plus ici : ce sont des échantillons labo, avec leur propre entrée (commentaire écrit du 13 décembre). À confirmer.",
+    "ar": "المخازن تسجّل التوريدات، ومدير المختبر يسجّل أيضاً (رسالة المختبر الصوتية في 1 ديسمبر). وذكر أن المشتريات قد تسجّل العينات الواصلة بالبريد السريع: لا حساب للمشتريات هنا بعد. العينات التي تصل المختبر مباشرة لم تعد تُسجَّل هنا: هي عينات مختبر لها مدخلها الخاص (تعليق مكتوب في 13 ديسمبر). يحتاج تأكيداً."
   },
   "assign": {
     "q": "Q-92",
@@ -130,5 +130,11 @@
     "en": "Our proposal: the archive has no time limit. Records stay on your own servers and are never deleted. If the lab wants a period (for example three or five years), it can be set. To confirm.",
     "fr": "Notre proposition : l’archive n’a pas de durée limite. Les dossiers restent sur vos serveurs et ne sont jamais supprimés. Si le labo veut une durée (par exemple trois ou cinq ans), elle peut être fixée. À confirmer.",
     "ar": "اقتراحنا: الأرشيف بلا مدة محددة. السجلات تبقى على خوادمكم ولا تُحذف. وإن أراد المختبر مدة (مثلاً ثلاث أو خمس سنوات) أمكن ضبطها. يحتاج تأكيداً."
+  },
+  "labsample": {
+    "q": "Q-95",
+    "en": "From a written comment of 13 December: samples reach the lab with no registration and no check, and must still be entered. We assume: the manager, the deputy and the chemists enter them; nothing is tested against a standard; there is no decision and nobody is told; the entry sits inside raw materials. To confirm.",
+    "fr": "D’après un commentaire écrit du 13 décembre : des échantillons arrivent au labo sans enregistrement ni contrôle, et doivent quand même être saisis. Nous supposons : le responsable, son adjoint et les chimistes les saisissent ; rien n’est analysé par rapport à une norme ; pas de décision, personne n’est informé ; l’entrée se trouve dans les matières premières. À confirmer.",
+    "ar": "من تعليق مكتوب في 13 ديسمبر: عينات تصل المختبر دون تسجيل أو تدقيق ويجب إدخالها. نفترض: يُدخلها المدير أو نائبه أو الكيميائيون؛ لا تُفحص مقابل مواصفة؛ لا قرار ولا إبلاغ لأحد؛ المدخل ضمن المواد الخام. يحتاج تأكيداً."
   }
 }

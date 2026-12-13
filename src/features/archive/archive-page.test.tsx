@@ -14,7 +14,7 @@ describe("archive", () => {
     expect(within(rowOf("R-0413")).getByText("A. Diop, S. Fall")).toBeInTheDocument();
     // a chemist who has only been given a sample, and has never taken one, can be chosen in the filter too
     await api.assignSample(PEOPLE.dep, "R-0414", ["N. Kane"]);
-    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v2" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v3" }));
     await user.click(screen.getByRole("combobox", { name: "Chemist" }));
     expect(await screen.findByRole("option", { name: "N. Kane" })).toBeInTheDocument();
     await user.keyboard("{Escape}");

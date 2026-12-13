@@ -31,7 +31,6 @@ function QueueRow({ receipt: r, active }: { receipt: Receipt; active: boolean })
         <span className="col-span-2 truncate text-[0.8125rem] text-muted-foreground"><Code>{r.id}</Code> · <bdi>{suppliers.find((s) => s.id === r.supplierId)?.name}</bdi> · <bdi>{r.qty} {r.unit}</bdi></span>
         <span className="col-span-2 mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 max-md:mt-2 max-md:gap-y-2.5">
           <ReceiptStatus state={st} pill={phone} />
-          {r.kind === "sample" ? <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-ink-2">{t("n.kind.sample")}</span> : null}
           {st === "testing" && lab ? <span className="inline-flex items-center gap-2.5 max-md:order-last max-md:flex max-md:basis-full"><TestBar receipt={r} wide={phone} /><span className="num text-xs text-muted-foreground"><bdi>{ev.filled}/{ev.total}</bdi></span></span> : null}
           {(st === "take" || st === "testing" || (user.id === "chem" && (st === "trials" || st === "decision"))) && (r.taken ? r.chemist !== user.name : true) ? <span className="text-xs text-muted-foreground"><bdi>{r.taken ? r.chemist : r.assigned?.to.join(", ")}</bdi></span> : null}
           {lab && ev.fails && (st === "testing" || st === "decision" || st === "trials") ? <span className="inline-flex items-center gap-1 text-[0.8125rem] font-medium text-bad"><TriangleAlert aria-hidden className="size-3.5" />{t("q.failN", { count: ev.fails })}</span> : null}

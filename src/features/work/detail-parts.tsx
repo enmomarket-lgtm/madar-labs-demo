@@ -45,7 +45,7 @@ export function ChoiceCard({ name, id, value, checked, onChange, visual, title, 
 export function ShipmentPanel({ receipt: r }: { receipt: Receipt }) {
   const { t } = useTranslation();
   const rows: [string, string | number][] = [
-    ["s.received", formatStamp(r.createdAt)], ["s.registeredBy", r.registeredBy], ["s.kind", t(r.kind === "sample" ? "n.kind.sample" : "n.kind.delivery")], ["s.app", r.application ?? ""], ["s.order", r.order], ["s.prod", r.prodDate], ["s.exp", r.expDate], ["s.coa", r.coa || t("s.none")],
+    ["s.received", formatStamp(r.createdAt)], ["s.registeredBy", r.registeredBy], ["s.app", r.application ?? ""], ["s.order", r.order], ["s.prod", r.prodDate], ["s.exp", r.expDate], ["s.coa", r.coa || t("s.none")],
     ...(r.qc ? ([["s.samples", r.samples], ["s.sampler", r.sampler]] as [string, string | number][]) : []),
     ...(r.obs ? ([["s.obs", r.obs]] as [string, string][]) : []),
   ];

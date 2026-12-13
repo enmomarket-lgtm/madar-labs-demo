@@ -18,7 +18,7 @@ const state = async (api: ReturnType<typeof setup>["api"], id: string) => evalua
 describe("the six stages", () => {
   it("takes a delivery from the warehouse to the bench, one role at a time", async () => {
     const { api } = setup();
-    const r = await api.registerReceipt(wh, { materialId: "citric", supplierId: "sahel", qty: "7 500", unit: "kg", lot: "SI-2611-01", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "delivery" as const, application: "" });
+    const r = await api.registerReceipt(wh, { materialId: "citric", supplierId: "sahel", qty: "7 500", unit: "kg", lot: "SI-2611-01", order: "", prodDate: "", expDate: "", obs: "", coa: "", application: "" });
     expect(r.id).toBe("R-0416");
     expect(r.tests).toHaveLength(4);
     expect(evaluate(r).state).toBe("check");
@@ -39,7 +39,7 @@ describe("the six stages", () => {
 
   it("lets only the right role act at each stage", async () => {
     const { api } = setup();
-    const input = { materialId: "citric", supplierId: "sahel", qty: "1", unit: "kg", lot: "X", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "delivery" as const, application: "" };
+    const input = { materialId: "citric", supplierId: "sahel", qty: "1", unit: "kg", lot: "X", order: "", prodDate: "", expDate: "", obs: "", coa: "", application: "" };
     await expect(api.registerReceipt(chem, input)).rejects.toBeInstanceOf(ApiError);
     await expect(api.checkQuality(wh, "R-0415", { result: "ok", notes: "", samples: 2 })).rejects.toMatchObject({ code: "forbidden" });
     await expect(api.assignSample(chem, "R-0414", [chem.name])).rejects.toMatchObject({ code: "forbidden" });
@@ -62,14 +62,14 @@ describe("the six stages", () => {
 describe("client review of 1 December", () => {
   const fall = { ...chem, name: "S. Fall" }, kane = { ...chem, name: "N. Kane" };
 
-  it("lets the lab manager register a sample, and keeps where it will be used", async () => {
+  it("lets the lab manager register a delivery, and keeps where it will be used", async () => {
     const { api } = setup();
-    const r = await api.registerReceipt(mgr, { materialId: "glyc", supplierId: "sahel", qty: "0,5", unit: "kg", lot: "ECH-01", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "sample", application: "  Usine du Mali " });
-    expect(r).toMatchObject({ kind: "sample", application: "Usine du Mali", registeredBy: mgr.name });
+    const r = await api.registerReceipt(mgr, { materialId: "glyc", supplierId: "sahel", qty: "0,5", unit: "kg", lot: "ECH-01", order: "", prodDate: "", expDate: "", obs: "", coa: "", application: "  Usine du Mali " });
+    expect(r).toMatchObject({ application: "Usine du Mali", registeredBy: mgr.name });
     expect(evaluate(r).state).toBe("check");
     // the warehouse still registers deliveries; the other roles do not register
-    const input = { materialId: "glyc", supplierId: "sahel", qty: "1", unit: "kg", lot: "X", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "delivery" as const, application: "" };
-    expect((await api.registerReceipt(wh, input)).kind).toBe("delivery");
+    const input = { materialId: "glyc", supplierId: "sahel", qty: "1", unit: "kg", lot: "X", order: "", prodDate: "", expDate: "", obs: "", coa: "", application: "" };
+    expect((await api.registerReceipt(wh, input)).registeredBy).toBe(wh.name);
     for (const who of [qc, dep, chem]) await expect(api.registerReceipt(who, input)).rejects.toMatchObject({ code: "forbidden" });
   });
 
@@ -203,7 +203,7 @@ describe("undo", () => {
 describe("standards", () => {
   it("keeps the extra trials a material needed when the delivery was registered", async () => {
     const { api } = setup();
-    const r = await api.registerReceipt(wh, { materialId: "lime", supplierId: "lumen", qty: "100", unit: "kg", lot: "LA-NEW", order: "", prodDate: "", expDate: "", obs: "", coa: "", kind: "delivery" as const, application: "" });
+    const r = await api.registerReceipt(wh, { materialId: "lime", supplierId: "lumen", qty: "100", unit: "kg", lot: "LA-NEW", order: "", prodDate: "", expDate: "", obs: "", coa: "", application: "" });
     const lime = (await api.listMaterials()).find((m) => m.id === "lime")!;
     await api.saveMaterial(mgr, { ...lime, stab: false });
     await api.checkQuality(qc, r.id, { result: "ok", notes: "", samples: 1 });
@@ -242,7 +242,55 @@ describe("standards", () => {
     const second = createMockApi({ storage, now });
     expect((await second.listReceipts()).find((r) => r.id === "R-0412")!.results.ss.lab).toBe("1.1");
   });
+});
 
+describe("lab samples (written comment of 13 December)", () => {
+  const sample = { name: "  Huile de baobab ", source: " Salon de Dakar ", qty: "0,5", unit: "L", purpose: "new" as const, note: " Pressée à froid. " };
+
+  it("records a sample in one step: no receipt, no alert, nothing for anyone else to do", async () => {
+    const { api } = setup();
+    const receipts = await api.listReceipts(), counts = async () => Promise.all((["wh", "qc", "dep", "chem", "mgr"] as const).map(async (id) => (await api.listNotices(id)).length));
+    const alerts = await counts();
+    const s = await api.addSample(chem, sample);
+    expect(s).toMatchObject({ id: "ECH-013", name: "Huile de baobab", source: "Salon de Dakar", qty: "0,5", unit: "L", purpose: "new", note: "Pressée à froid.", by: chem.name });
+    expect((await api.listSamples(chem))[0].id).toBe("ECH-013");
+    expect(await api.listReceipts()).toHaveLength(receipts.length);
+    expect(await counts()).toEqual(alerts);
+    // the next one gets the next number
+    expect((await api.addSample(mgr, { ...sample, name: "Argile blanche" })).id).toBe("ECH-014");
+  });
+
+  it("is the lab's own: the warehouse and the quality officer cannot read, enter or change a sample", async () => {
+    const { api } = setup();
+    for (const who of [mgr, dep, chem]) expect(await api.listSamples(who)).toHaveLength(3);
+    for (const who of [wh, qc]) {
+      await expect(api.listSamples(who)).rejects.toMatchObject({ code: "forbidden" });
+      await expect(api.addSample(who, sample)).rejects.toMatchObject({ code: "forbidden" });
+      await expect(api.saveSample(who, "ECH-012", { purpose: "later", note: "" })).rejects.toMatchObject({ code: "forbidden" });
+    }
+    for (const who of [mgr, dep, chem]) expect((await api.addSample(who, sample)).by).toBe(who.name);
+  });
+
+  it("needs a name and a quantity, and nothing else", async () => {
+    const { api } = setup();
+    await expect(api.addSample(chem, { ...sample, name: "  " })).rejects.toMatchObject({ code: "invalid" });
+    await expect(api.addSample(chem, { ...sample, qty: "a little" })).rejects.toMatchObject({ code: "invalid" });
+    expect(await api.addSample(chem, { name: "Argile blanche", source: "", qty: "200", unit: "g", purpose: "later", note: "" })).toMatchObject({ source: "", purpose: "later", note: "" });
+  });
+
+  it("lets the lab change what a sample is for and its note, and nothing else", async () => {
+    const { api } = setup();
+    const before = (await api.listSamples(chem)).find((x) => x.id === "ECH-010")!;
+    const after = await api.saveSample(dep, "ECH-010", { purpose: "existing", note: " Pour le liquide vaisselle. " });
+    expect(after).toEqual({ ...before, purpose: "existing", note: "Pour le liquide vaisselle." });
+    // each field changes by itself: a new note leaves the purpose alone, and the other way round
+    expect(await api.saveSample(chem, "ECH-010", { note: "Reste 0,5 L." })).toMatchObject({ purpose: "existing", note: "Reste 0,5 L." });
+    expect(await api.saveSample(chem, "ECH-010", { purpose: "new" })).toMatchObject({ purpose: "new", note: "Reste 0,5 L." });
+    await expect(api.saveSample(dep, "ECH-999", { purpose: "new", note: "" })).rejects.toMatchObject({ code: "not_found" });
+  });
+});
+
+describe("data kept in the browser", () => {
   it("ignores data kept by the version before the review, where a sample had one chemist only", async () => {
     const now = () => new Date(2026, 10, 30, 15, 0, 0).getTime();
     const old = { day: new Date(now()).toDateString(), db: { receipts: [{ id: "R-0413", assigned: { to: "A. Diop", by: "O. Mansour", at: 0 } }], materials: [], suppliers: [], notifications: [], developments: [], projects: [] } };

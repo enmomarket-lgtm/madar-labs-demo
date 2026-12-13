@@ -18,7 +18,7 @@ export function ReceiptFacts({ receipt: r }: { receipt: Receipt }) {
   const { t } = useTranslation();
   const { data: suppliers = [] } = useSuppliers();
   const rows: [string, string | number][] = [
-    ["s.received", formatStamp(r.createdAt)], ["s.registeredBy", r.registeredBy], ["s.kind", t(r.kind === "sample" ? "n.kind.sample" : "n.kind.delivery")], ["s.app", r.application ?? ""], ["w.supplier", suppliers.find((s) => s.id === r.supplierId)?.name ?? ""], ["w.lot", r.lot], ["w.qty", `${r.qty} ${r.unit}`],
+    ["s.received", formatStamp(r.createdAt)], ["s.registeredBy", r.registeredBy], ["s.app", r.application ?? ""], ["w.supplier", suppliers.find((s) => s.id === r.supplierId)?.name ?? ""], ["w.lot", r.lot], ["w.qty", `${r.qty} ${r.unit}`],
     ["s.order", r.order], ["s.prod", r.prodDate], ["s.exp", r.expDate],
     ["s.qc", r.qc ? (r.qc.result === "ok" ? t("k.ok") : t("k.remarks") + (r.qc.notes ? " · " + r.qc.notes : "")) : ""],
     ["s.samples", r.samples || ""], ["s.sampler", r.sampler], ["s.given", r.assigned?.to.join(", ") ?? ""], ["s.chemist", r.chemist], ["s.coa", r.coa || t("s.none")], ["s.obs", r.obs],
