@@ -212,7 +212,7 @@ describe("stages before the bench", () => {
     for (const [test, value] of [["klett", "80"], ["ma", "97"], ["h2so4", "1"], ["hum", "0.5"], ["ndom", "1"]]) await api.setResult(fall, "R-0414", test, "lab", value);
     expect(evaluate((await api.listReceipts()).find((r) => r.id === "R-0414")!).state).toBe("decision");
     // the lab changed outside this screen, as it does when a colleague works at another desk
-    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v2" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v3" }));
     await user.click(screen.getByRole("radio", { name: /With the team/ }));
     expect(await within(await screen.findByRole("link", { name: /Acide sulfonique/ })).findByText("S. Fall")).toBeInTheDocument();
     // R-0411 also waits for the decision, and is his own: no name needed
@@ -283,8 +283,9 @@ describe("register a delivery", () => {
     await user.type(screen.getByRole("combobox", { name: "Material name or code" }), "citri");
     await user.click(await screen.findByRole("option", { name: /Acide citrique monohydraté/ }));
     await user.click(await screen.findByRole("radio", { name: "Sahel Ingrédients" }));
-    // a delivery by default for the warehouse
-    expect(screen.getByRole("radio", { name: "Delivery" })).toBeChecked();
+    // the form is for deliveries only; the warehouse is not sent to the lab samples
+    expect(screen.queryByRole("radio", { name: "Delivery" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /goes under Lab samples/ })).not.toBeInTheDocument();
     // this material has been received before: the usual hint, not the first-receipt prompt
     expect(screen.getByText(/^The product or factory where the material will be used/)).toBeInTheDocument();
     await user.click(save);
@@ -297,20 +298,21 @@ describe("register a delivery", () => {
     expect(await screen.findByText("Waiting for the quality check")).toBeInTheDocument();
   });
 
-  it("the lab manager registers a sample that reached the lab, with where it will be used", async () => {
+  it("the lab manager registers a delivery, with where it will be used; samples have their own entry", async () => {
     const { user } = await renderApp("/raw/work/new", { user: "mgr" });
     await user.type(await screen.findByRole("combobox", { name: "Material name or code" }), "glyc");
     await user.click(await screen.findByRole("option", { name: /Glycérine/ }));
     await user.click(await screen.findByRole("radio", { name: "Sahel Ingrédients" }));
-    // a sample by default for the lab manager
-    expect(screen.getByRole("radio", { name: "Sample" })).toBeChecked();
+    // the form is for deliveries: it no longer asks "delivery or sample", and points to the lab samples
+    expect(screen.queryByRole("radio", { name: "Sample" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /goes under Lab samples/ })).toHaveAttribute("href", "/raw/samples/new");
     await user.type(screen.getByLabelText("Quantity"), "0,5");
     await user.type(screen.getByLabelText("Lot or batch number"), "ECH-2026-01");
     await user.type(screen.getByLabelText(/^Application/), "Usine du Mali");
     await user.click(screen.getByRole("button", { name: /Register · send to the quality check/ }));
     expect(await screen.findByText("R-0416 registered and sent to the quality check.")).toBeInTheDocument();
     const r = (await api.listReceipts()).find((x) => x.id === "R-0416");
-    expect(r).toMatchObject({ kind: "sample", application: "Usine du Mali", registeredBy: "F. Haddad" });
+    expect(r).toMatchObject({ application: "Usine du Mali", registeredBy: "F. Haddad" });
     expect(await screen.findByText("Usine du Mali")).toBeInTheDocument();
   });
 

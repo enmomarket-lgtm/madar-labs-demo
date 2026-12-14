@@ -43,7 +43,7 @@ function WorkScreen() {
   // where the list and the record do not fit side by side, the list comes first and nothing opens by itself
   const narrow = useIsNarrow();
   const receipts = useMemo(() => data ?? [], [data]);
-  // deliveries are registered by the warehouse; a sample that reaches the lab directly, by the lab manager
+  // deliveries are registered by the warehouse, and the lab manager can register one too
   const tabs = queueTabs(user.id), wh = user.id === "wh" || user.id === "mgr";
   const queues = useMemo(() => buildQueues(receipts, user.id, user.name), [receipts, user.id, user.name]);
   const registering = id === "new";

@@ -1,5 +1,5 @@
 /** Invented demo data. Test names and standards follow the kinds of certificate the lab shared; every supplier, person, lot and result is made up. */
-import type { Database, Development, ExtraTrials, LogEntry, Material, Person, Project, QcCheck, Receipt, ResultCell, RoleId, StabilityRow, Supplier, TestSpec } from "@/domain/types";
+import type { Database, Development, ExtraTrials, LabSample, LogEntry, Material, Person, Project, QcCheck, Receipt, ResultCell, RoleId, StabilityRow, Supplier, TestSpec } from "@/domain/types";
 
 const DAY = 864e5;
 
@@ -23,7 +23,7 @@ const T = (id: string, name: string, unit: string, type: TestSpec["type"], a: nu
         : { id, name, unit, type, min: null, max: Number(a), text: "" };
 
 interface ReceiptSeed {
-  lot: string; qty: string; createdAt: number; unit?: string; kind?: Receipt["kind"]; application?: string; team?: string[]; order?: string; prodDate?: string; expDate?: string;
+  lot: string; qty: string; createdAt: number; unit?: string; application?: string; team?: string[]; order?: string; prodDate?: string; expDate?: string;
   samples?: number; sampler?: string; obs?: string; coa?: string; chemist?: string; lab?: string[]; sup?: string[];
   qc?: QcCheck | null; assigned?: Receipt["assigned"]; taken?: Receipt["taken"];
   extras?: ExtraTrials | null; decision?: Receipt["decision"]; release?: Receipt["release"]; doneAt?: number | null; more?: LogEntry[];
@@ -88,7 +88,7 @@ export function createSeed(now = Date.now()): Database {
       id: "R-0" + num, materialId: mid, name: m.name, supplierId: sup, tests, results,
       lot: o.lot, qty: o.qty, unit: o.unit ?? m.unit, order: o.order ?? "", prodDate: o.prodDate ?? "", expDate: o.expDate ?? "",
       samples: o.samples ?? 2, sampler: qc ? qc.by : "", obs: o.obs ?? "", coa: o.coa ?? "",
-      createdAt: c, registeredBy: "K. Sow", kind: o.kind ?? "delivery", application: o.application ?? "", qc, assigned, taken, chemist: taken ? taken.by : "",
+      createdAt: c, registeredBy: "K. Sow", application: o.application ?? "", qc, assigned, taken, chemist: taken ? taken.by : "",
       extras: o.extras ?? null, decision: o.decision ?? null,
       rounds: [], release: o.release ?? null, doneAt: o.doneAt ?? null, log: log.concat(o.more ?? []),
     };
@@ -166,7 +166,7 @@ export function createSeed(now = Date.now()): Database {
   ];
   const projects: Project[] = [
     { id: "PRJ-007", name: "Gel douche au karité", requester: "Direction marketing", owner: "A. Diop", status: "testing", stage: 3, createdAt: at(19, 9, 0), brief: "Gel douche doux, parfum léger, au beurre de karité, flacon 500 ml.",
-      research: "Tensioactifs doux envisagés ; stabilité du beurre de karité à vérifier.", materials: ["sles", "glyc", "lime"],
+      research: "Tensioactifs doux envisagés ; stabilité du beurre de karité à vérifier.", materials: ["sles", "glyc", "lime", "ECH-012"],
       trials: [{ code: "V00", note: "Base SLES + glycérine", result: "Séparation après 48 h" }, { code: "V01", note: "Ajout d'un solubilisant", result: "Stable à 7 jours" }] },
     { id: "PRJ-006", name: "Nettoyant sol au pin", requester: "Direction commerciale", owner: "S. Fall", status: "decision", stage: 4, createdAt: at(47, 9, 0), brief: "Nettoyant sol parfumé au pin, peu moussant.",
       research: "Base LABS neutralisée, peu de SLES.", materials: ["labs", "nacl"], trials: [{ code: "V00", note: "Base LABS", result: "Mousse trop forte" }, { code: "V01", note: "LABS −3 %", result: "Conforme au cahier des charges" }] },
@@ -174,8 +174,15 @@ export function createSeed(now = Date.now()): Database {
       research: "Procédé de coulée à chaud.", materials: ["glyc"], trials: [], decision: { kind: "stop", why: "Équipement de pressage non disponible cette année.", by: "F. Haddad", at: at(60, 15, 0) } },
   ];
 
+  // what reached the lab directly, outside any delivery: recorded, kept, and one of them already used in a new product
+  const samples: LabSample[] = [
+    { id: "ECH-012", name: "Beurre de karité brut", source: "Coopérative de Kédougou", qty: "2", unit: "kg", purpose: "new", note: "Couleur ivoire, odeur marquée. À essayer dans le gel douche.", createdAt: at(6, 11, 20), by: "A. Diop" },
+    { id: "ECH-011", name: "Parfum fleur d'oranger", source: "Lumen Arômes", qty: "250", unit: "g", purpose: "existing", note: "Pour le savon liquide mains.", createdAt: at(13, 15, 5), by: "F. Haddad" },
+    { id: "ECH-010", name: "Tensioactif APG (alkyl polyglucoside)", source: "", qty: "1", unit: "L", purpose: "later", note: "", createdAt: at(27, 9, 40), by: "S. Fall" },
+  ];
+
   return {
-    suppliers, materials, receipts, developments, projects,
+    suppliers, materials, receipts, samples, developments, projects,
     notifications: [
       { id: "n1", to: "mgr", kind: "fail", rid: "R-0411", t: at(0, 9, 40), read: false, args: { test: "Humidité", value: "0.8" } },
       { id: "n2", to: "qc", kind: "check", rid: "R-0415", t: at(0, 10, 20), read: false, args: {} },
@@ -183,5 +190,6 @@ export function createSeed(now = Date.now()): Database {
       { id: "n4", to: "chem", kind: "assigned", rid: "R-0413", t: at(0, 9, 55), read: false, args: {} },
     ],
     nextReceipt: 416,
+    nextSample: 13,
   };
 }

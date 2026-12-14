@@ -1,16 +1,16 @@
 /* A new product: from the request, through research, raw materials and trial formulas, to the manager's decision. It can be stopped on the way. */
-import { FlaskConical, Plus, Square } from "lucide-react";
+import { FlaskConical, Plus, Square, TestTubes } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { useMaterials, useSaveProject } from "@/api/hooks";
+import { useMaterials, useSamples, useSaveProject } from "@/api/hooks";
 import { useSession } from "@/app/session";
 import { Code, Count, FileStatus, Section } from "@/components/lab";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { seesResults } from "@/domain/queues";
 import type { Project } from "@/domain/types";
@@ -60,7 +60,7 @@ function StopProject({ name, onStop, onStopped }: { name: string; onStop: (why: 
 export function ProjectDetail({ file }: { file: Project }) {
   const { t } = useTranslation(), { user } = useSession();
   const commit = useCommit(file, useSaveProject());
-  const { data: allMaterials = [] } = useMaterials();
+  const { data: allMaterials = [] } = useMaterials(), { data: allSamples = [] } = useSamples();
   const [research, setResearch] = useState<string | null>(null);
   const [trial, setTrial] = useState({ note: "", result: "" }), [trialTried, setTrialTried] = useState(false);
   const [noTrial, setNoTrial] = useState(false);
@@ -71,7 +71,10 @@ export function ProjectDetail({ file }: { file: Project }) {
   const editable = user.id === "chem" && file.status === "testing";
   const stage = file.status === "testing" ? (file.materials.length ? (file.trials.length ? 3 : 2) : 1) : file.status === "stopped" ? file.stage : 4;
   const chosen = file.materials.flatMap((id) => allMaterials.filter((m) => m.id === id));
+  // lab samples sit beside the catalogue; only the lab knows them, so only the lab sees them here
+  const chosenSamples = lab ? file.materials.flatMap((id) => allSamples.filter((s) => s.id === id)) : [];
   const toAdd = allMaterials.filter((m) => !file.materials.includes(m.id));
+  const samplesToAdd = allSamples.filter((s) => !file.materials.includes(s.id));
   const noteMissing = trialTried && !trial.note.trim();
   const backToTitle = () => title.current?.focus();
 
@@ -138,10 +141,24 @@ export function ProjectDetail({ file }: { file: Project }) {
               <FlaskConical aria-hidden className="size-3.5" /><bdi>{m.name}</bdi>
             </Link>
           ))}
-          {editable && toAdd.length ? (
+          {chosenSamples.map((s) => (
+            <Link key={s.id} to={`/raw/samples/${s.id}`} title={t("ls.one")}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed border-control bg-card px-3 text-[0.8125rem] font-medium outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50">
+              <TestTubes aria-hidden className="size-3.5" /><bdi>{s.name}</bdi><span className="sr-only"> · {t("ls.one")}</span>
+            </Link>
+          ))}
+          {editable && toAdd.length + samplesToAdd.length ? (
             <Select value="" onValueChange={(id) => { if (id) change((p) => (p.materials.includes(id) ? p : { ...p, materials: [...p.materials, id] })); }}>
               <SelectTrigger aria-label={t("dv.addMaterial")} className="max-w-full rounded-full border-control bg-card px-3"><SelectValue placeholder={t("dv.addMaterial")} /></SelectTrigger>
-              <SelectContent position="popper" align="start">{toAdd.map((m) => <SelectItem key={m.id} value={m.id}><bdi>{m.name}</bdi></SelectItem>)}</SelectContent>
+              <SelectContent position="popper" align="start">
+                {toAdd.map((m) => <SelectItem key={m.id} value={m.id}><bdi>{m.name}</bdi></SelectItem>)}
+                {samplesToAdd.length ? (
+                  <SelectGroup>
+                    <SelectLabel>{t("nav.samples")}</SelectLabel>
+                    {samplesToAdd.map((s) => <SelectItem key={s.id} value={s.id}><bdi>{s.name}</bdi></SelectItem>)}
+                  </SelectGroup>
+                ) : null}
+              </SelectContent>
             </Select>
           ) : null}
         </div>

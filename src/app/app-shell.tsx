@@ -1,5 +1,5 @@
 /* The frame inside a system: a rail with that system's pages, a top bar, and the page itself. */
-import { Archive, ArrowLeft, ChartColumn, FlaskConical, House, Inbox, Layers, Plus, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, ChartColumn, FlaskConical, House, Inbox, Layers, Plus, TestTubes, type LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
@@ -8,7 +8,7 @@ import { Alerts, LanguageMenu, SearchButton, UserMenu } from "@/app/chrome";
 import { useSession, type ModuleId } from "@/app/session";
 import { Count, Logo } from "@/components/lab";
 import { Button } from "@/components/ui/button";
-import { waitingCounts } from "@/domain/queues";
+import { seesResults, waitingCounts } from "@/domain/queues";
 import { useIsCompact, useIsNarrow, useIsPhone } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 
@@ -29,9 +29,9 @@ export function SimTag() {
 }
 
 /** An open record: on a small screen it fills the page, and the top bar leads back to its list. */
-const listOf = (path: string) => /^\/(raw\/(work|materials)|existing|new)\/[^/]+$/.exec(path) ? path.replace(/\/[^/]+$/, "") : null;
+const listOf = (path: string) => /^\/(raw\/(work|materials|samples)|existing|new)\/[^/]+$/.exec(path) ? path.replace(/\/[^/]+$/, "") : null;
 
-interface NavItem { to: string; icon: LucideIcon; label: string; end?: boolean; count?: number }
+interface NavItem { to: string; icon: LucideIcon; label: string; /** for the phone's tab bar, where a long name would be cut */ short?: string; end?: boolean; count?: number }
 const ring = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /** The pages of one system, for the person who is signed in. */
@@ -42,6 +42,8 @@ function useNavItems(module: ModuleId): NavItem[] {
   const items: NavItem[] = [{ to: "/", icon: House, label: t("nav.home"), end: true }];
   if (module === "raw") {
     items.push({ to: "/raw/work", icon: Inbox, label: t("nav.work"), count: todo });
+    // what reaches the lab directly, outside any delivery: the lab's own entry
+    if (seesResults(user.id)) items.push({ to: "/raw/samples", icon: TestTubes, label: t("nav.samples"), short: t("nav.samples.short") });
     if (user.id === "mgr") items.push({ to: "/raw/materials", icon: FlaskConical, label: t("nav.materials") });
     items.push({ to: "/raw/reports", icon: ChartColumn, label: t("nav.reports") });
   } else items.push({ to: module === "existing" ? "/existing" : "/new", icon: Layers, label: t("nav.files") });
@@ -54,19 +56,21 @@ const canRegister = (role: string, module: ModuleId) => (role === "wh" || role =
 export function PhoneTabs({ module = "raw" }: { module?: ModuleId }) {
   const { t } = useTranslation(), { user } = useSession(), { pathname } = useLocation();
   const items = useNavItems(module);
+  // the lab manager has six pages: the names get a little smaller so that all six stay readable
+  const many = items.length > 5;
   return (
-    <nav aria-label={t("nav.main")} className="relative flex flex-none items-stretch border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)]">
+    <nav aria-label={t("nav.main")} className={cn("relative flex flex-none items-stretch border-t border-border bg-card pb-[env(safe-area-inset-bottom)]", many ? "px-0" : "px-1")}>
       {canRegister(user.id, module) && pathname === "/raw/work" ? (
         <Link to="/raw/work/new" aria-label={t("act.new")} title={t("act.new")} className={cn("absolute end-4 bottom-full mb-4 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_var(--primary)]", ring)}><Plus aria-hidden className="size-6" /></Link>
       ) : null}
       {items.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end}
-          className={({ isActive }) => cn("group relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] leading-tight font-medium text-ink-2", ring, isActive && "font-semibold text-primary-text")}>
+          className={({ isActive }) => cn("group relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl leading-tight font-medium text-ink-2", many ? "px-0 text-[10px] ltr:tracking-tight" : "px-1 text-[11px]", ring, isActive && "font-semibold text-primary-text")}>
           <span className="relative grid h-7 w-12 place-items-center rounded-full group-aria-[current=page]:bg-primary-soft">
             <n.icon aria-hidden className="size-5" />
             {n.count ? <span className="absolute -end-1.5 -top-1"><Count alert={user.id === "mgr"}>{n.count}</Count></span> : null}
           </span>
-          <span className="max-w-full truncate">{n.label}</span>
+          <span className="max-w-full truncate">{n.short ?? n.label}</span>
         </NavLink>
       ))}
     </nav>
@@ -92,7 +96,7 @@ export function AppShell() {
   return (
     <div className="flex h-full flex-col md:grid md:grid-cols-[84px_minmax(0,1fr)] xl:grid-cols-[236px_minmax(0,1fr)]">
       {phone ? null : (
-        <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto px-2 py-4 xl:px-3.5 xl:py-5">
+        <aside className="flex min-h-0 flex-col gap-5 overflow-y-auto px-1.5 py-4 xl:px-3.5 xl:py-5">
           <Link to="/" aria-label={t("nav.home")} title={t("nav.home")} className={cn("mx-auto rounded-xl max-xl:hidden", ring)}><Logo /></Link>
           {registers ? (
             <Button asChild className="h-13 rounded-full text-base shadow-[0_6px_16px_-8px_var(--primary)] max-xl:mx-auto max-xl:size-12 max-xl:p-0">
@@ -102,8 +106,10 @@ export function AppShell() {
           <nav aria-label={t("nav.main")} className="flex flex-col gap-1">
             {items.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
-                className={({ isActive }) => cn("relative flex min-h-11 items-center gap-3 rounded-full px-4 font-medium text-ink-2 hover:bg-card max-xl:flex-col max-xl:justify-center max-xl:gap-0.5 max-xl:rounded-2xl max-xl:px-1 max-xl:py-2 max-xl:text-[11px] max-xl:leading-tight", ring, isActive && "bg-card font-semibold text-primary-text shadow-panel")}>
-                <n.icon aria-hidden className="size-5" /><span className="min-w-0 flex-1 truncate max-xl:max-w-full max-xl:flex-none">{n.label}</span>
+                className={({ isActive }) => cn("relative flex min-h-11 items-center gap-3 rounded-full px-4 font-medium text-ink-2 hover:bg-card max-xl:flex-col max-xl:justify-center max-xl:gap-0.5 max-xl:rounded-2xl max-xl:px-0.5 max-xl:py-2 max-xl:text-[11px] max-xl:leading-tight", ring, isActive && "bg-card font-semibold text-primary-text shadow-panel")}>
+                <n.icon aria-hidden className="size-5" />
+                {/* the narrow rail of a tablet takes the short name, like the phone's tabs */}
+                <span className="min-w-0 flex-1 truncate max-xl:max-w-full max-xl:flex-none">{compact && n.short ? n.short : n.label}</span>
                 {n.count ? <span className="max-xl:absolute max-xl:end-2.5 max-xl:top-1"><Count alert={user.id === "mgr"}>{n.count}</Count></span> : null}
               </NavLink>
             ))}

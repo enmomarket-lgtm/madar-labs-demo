@@ -160,8 +160,6 @@ export interface Receipt {
   coa: string;
   createdAt: number;
   registeredBy: string;
-  /** A bulk delivery, or a small sample (often brought straight to the lab). Missing on older records: a delivery. */
-  kind?: "delivery" | "sample";
   /** Where the material will be used: a product, or a factory, lab or warehouse, possibly in another country. */
   application?: string;
   /** The extra trials the material needed on the day of registration. Missing on older records: the material is asked. */
@@ -176,6 +174,22 @@ export interface Receipt {
   release: Release | null;
   doneAt: number | null;
   log: LogEntry[];
+}
+
+export type SamplePurpose = "new" | "existing" | "later";
+
+/** A lab sample: a material that reached the lab directly, outside any delivery. It is recorded and kept, never judged. */
+export interface LabSample {
+  id: string;
+  name: string;
+  /** Who gave it or where it came from, as typed. Not checked against the approved suppliers. */
+  source: string;
+  qty: string;
+  unit: string;
+  purpose: SamplePurpose;
+  note: string;
+  createdAt: number;
+  by: string;
 }
 
 export type ReceiptState =
@@ -266,6 +280,7 @@ export interface Project {
   createdAt: number;
   brief: string;
   research: string;
+  /** Materials of the catalogue and lab samples, by id. */
   materials: string[];
   trials: ProjectTrial[];
   decision?: FileDecision;
@@ -275,8 +290,10 @@ export interface Database {
   suppliers: Supplier[];
   materials: Material[];
   receipts: Receipt[];
+  samples: LabSample[];
   developments: Development[];
   projects: Project[];
   notifications: Notice[];
   nextReceipt: number;
+  nextSample: number;
 }

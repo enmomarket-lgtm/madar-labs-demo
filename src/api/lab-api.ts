@@ -3,7 +3,7 @@
  * Today `createMockApi` implements it in the browser. A real back end replaces that one file;
  * the screens and the rules do not change. Every call names who acts, as a signed-in session would.
  */
-import type { Development, ExtraTrials, Material, Notice, Person, Project, Receipt, ReceiptState, RoleId, Supplier } from "@/domain/types";
+import type { Development, ExtraTrials, LabSample, Material, Notice, Person, Project, Receipt, ReceiptState, RoleId, SamplePurpose, Supplier } from "@/domain/types";
 
 export interface RegisterInput {
   materialId: string;
@@ -16,8 +16,16 @@ export interface RegisterInput {
   expDate: string;
   obs: string;
   coa: string;
-  kind: "delivery" | "sample";
   application: string;
+}
+
+export interface SampleInput {
+  name: string;
+  source: string;
+  qty: string;
+  unit: string;
+  purpose: SamplePurpose;
+  note: string;
 }
 
 export interface QcInput {
@@ -56,7 +64,7 @@ export interface LabApi {
   addSupplier(actor: Person, name: string): Promise<Supplier>;
 
   listReceipts(): Promise<Receipt[]>;
-  /** Stage 1: the warehouse for deliveries, the lab manager for samples that reach the lab directly. */
+  /** Stage 1: a delivery, by the warehouse or the lab manager. */
   registerReceipt(actor: Person, input: RegisterInput): Promise<Receipt>;
   /** Stage 2, quality officer. */
   checkQuality(actor: Person, id: string, input: QcInput): Promise<Receipt>;
@@ -74,6 +82,13 @@ export interface LabApi {
   undo(actor: Person, id: string): Promise<Receipt>;
   /** Only the person who did the step can take it back, and only until the decision is passed on. */
   canUndo(actor: Person, id: string): Promise<boolean>;
+
+  /** The lab only: the warehouse and the quality officer have no part in lab samples, and are not sent them. */
+  listSamples(actor: Person): Promise<LabSample[]>;
+  /** The lab only. A sample that reached it directly is recorded in one step: no check, no decision, nobody is told. */
+  addSample(actor: Person, input: SampleInput): Promise<LabSample>;
+  /** The lab can change what a sample is for, and its note. Only what is sent changes. */
+  saveSample(actor: Person, id: string, patch: Partial<Pick<SampleInput, "purpose" | "note">>): Promise<LabSample>;
 
   listNotices(to: RoleId): Promise<Notice[]>;
   markNoticeRead(id: string): Promise<void>;
