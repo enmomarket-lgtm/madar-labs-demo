@@ -3,6 +3,7 @@ import { Ban, Check, RotateCcw, Square, TriangleAlert, X, type LucideIcon } from
 import { useRef, useState, type ComponentProps, type FormEvent, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { ApiError } from "@/api/lab-api";
 import { paneBar, paneBody } from "@/app/app-shell";
 import { Banner, Code } from "@/components/lab";
 import { Tracker, type TrackerStep } from "@/components/tracker";
@@ -34,7 +35,7 @@ export function fileSteps(labels: string[], current: number, status: DevStatus):
 }
 
 interface Saver<T> {
-  mutate: (value: T, options?: { onSuccess?: () => void; onError?: () => void; onSettled?: () => void }) => void;
+  mutate: (value: T, options?: { onSuccess?: () => void; onError?: (error: Error) => void; onSettled?: () => void }) => void;
 }
 /**
  * Saves a change to the open file. A second change made before the first answer comes back
@@ -48,7 +49,12 @@ export function useCommit<T>(file: T, save: Saver<T>) {
     sent.current = next;
     save.mutate(next, {
       onSuccess: done,
-      onError: () => toast.error(t("dvx.saveErr")),
+      onError: (e) => {
+        const conflict = e instanceof ApiError && e.code === "conflict";
+        // built on what the colleague replaced: the next change starts from the file as it now is
+        if (conflict) sent.current = null;
+        toast.error(t(conflict ? "dvx.conflict" : "dvx.saveErr"), { id: "file-save" });
+      },
       onSettled: () => { if (sent.current === next) sent.current = null; },
     });
   };

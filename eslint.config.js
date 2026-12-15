@@ -5,7 +5,7 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "playwright-report", "test-results", "src/components/ui/**"] },
+  { ignores: ["dist", "server/dist", "server/public", "coverage", "playwright-report", "test-results", "src/components/ui/**"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended, jsxA11y.flatConfigs.recommended],
@@ -20,5 +20,5 @@ export default tseslint.config(
       "jsx-a11y/label-has-associated-control": ["error", { depth: 4 }],
     },
   },
-  { files: ["scripts/**", "*.config.{js,ts}"], languageOptions: { globals: globals.node } },
+  { files: ["scripts/**", "server/**", "*.config.{js,ts}"], languageOptions: { globals: globals.node } },
 );

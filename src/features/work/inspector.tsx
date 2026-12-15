@@ -1,6 +1,7 @@
 /* Details on demand: everything known about a receipt, earlier rounds, and who did what.
    A side panel on a wide screen; on a phone the same two parts are tabs of the open receipt. */
 import { X } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSuppliers } from "@/api/hooks";
 import { useSession } from "@/app/session";
@@ -8,20 +9,22 @@ import { Code } from "@/components/lab";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { seesResults } from "@/domain/queues";
+import { useFailedName } from "@/components/deviations";
 import { awaitsRelease } from "@/domain/rules";
 import type { Receipt } from "@/domain/types";
 import { formatStamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Certificate } from "./detail-parts";
 
 /** Everything that was registered about a receipt. */
 export function ReceiptFacts({ receipt: r }: { receipt: Receipt }) {
   const { t } = useTranslation();
   const { data: suppliers = [] } = useSuppliers();
-  const rows: [string, string | number][] = [
-    ["s.received", formatStamp(r.createdAt)], ["s.registeredBy", r.registeredBy], ["s.app", r.application ?? ""], ["w.supplier", suppliers.find((s) => s.id === r.supplierId)?.name ?? ""], ["w.lot", r.lot], ["w.qty", `${r.qty} ${r.unit}`],
+  const rows: [string, ReactNode][] = [
+    ["s.received", formatStamp(r.createdAt)], ["s.registeredBy", r.registeredBy], ["s.kind", t(r.kind === "sample" ? "n.kind.sample" : "n.kind.delivery")], ["s.app", r.application ?? ""], ["w.supplier", suppliers.find((s) => s.id === r.supplierId)?.name ?? ""], ["w.lot", r.lot], ["w.qty", `${r.qty} ${r.unit}`],
     ["s.order", r.order], ["s.prod", r.prodDate], ["s.exp", r.expDate],
     ["s.qc", r.qc ? (r.qc.result === "ok" ? t("k.ok") : t("k.remarks") + (r.qc.notes ? " · " + r.qc.notes : "")) : ""],
-    ["s.samples", r.samples || ""], ["s.sampler", r.sampler], ["s.given", r.assigned?.to.join(", ") ?? ""], ["s.chemist", r.chemist], ["s.coa", r.coa || t("s.none")], ["s.obs", r.obs],
+    ["s.samples", r.samples || ""], ["s.sampler", r.sampler], ["s.given", r.assigned?.to.join(", ") ?? ""], ["s.chemist", r.chemist], ["s.coa", <Certificate key="coa" receipt={r} />], ["s.obs", r.obs],
   ];
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2">
@@ -32,7 +35,7 @@ export function ReceiptFacts({ receipt: r }: { receipt: Receipt }) {
 
 /** Earlier rounds, for the lab, and who did what. */
 export function ReceiptLog({ receipt: r }: { receipt: Receipt }) {
-  const { t } = useTranslation(), { user } = useSession();
+  const { t } = useTranslation(), { user } = useSession(), failedName = useFailedName();
   const lab = seesResults(user.id);
   // Outside the lab the record shows the stages and the decision, never what failed, what was corrected or why,
   // and the decision itself only once it has been passed on.
@@ -40,7 +43,8 @@ export function ReceiptLog({ receipt: r }: { receipt: Receipt }) {
   const final = ["log.accepted", "log.decision.concession", "log.decision.reject"];
   const waiting = awaitsRelease(r);
   const log = r.log.filter((l) => lab || (!hidden.includes(l.key) && !(waiting && final.includes(l.key)))).slice().reverse();
-  const reason = (key: string) => lab || !key.startsWith("log.decision");
+  // Purchasing answers the supplier, so it reads the reason of a concession or a rejection
+  const reason = (key: string) => lab || user.id === "pur" || !key.startsWith("log.decision");
   return (
     <>
           {r.rounds.length && lab ? (
@@ -49,7 +53,7 @@ export function ReceiptLog({ receipt: r }: { receipt: Receipt }) {
               <ol className="flex flex-col gap-2">
                 {r.rounds.map((x, i) => (
                   <li key={x.at}><b className="num">{i + 1}.</b> {t("w.round." + x.kind)} · {formatStamp(x.at)}
-                    <span className="block text-ink-2">{x.failed.map((name) => { const test = r.tests.find((y) => y.name === name); return <bdi key={name} className="me-3">{name}: {test ? x.results[test.id]?.lab : ""}</bdi>; })}</span>
+                    <span className="block text-ink-2">{x.failed.map((name) => { const test = r.tests.find((y) => y.name === name); return <bdi key={name} className="me-3">{test ? <>{name}: {x.results[test.id]?.lab}</> : failedName(name)}</bdi>; })}</span>
                   </li>
                 ))}
               </ol>

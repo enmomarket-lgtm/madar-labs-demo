@@ -1,10 +1,11 @@
-/* The pieces of the frame that appear on every page: alerts, language and theme, the demo user, search. */
-import { Bell, Check, ClipboardCheck, FileText, FlaskConical, Globe, Layers, Moon, RotateCw, Search, Sun, TestTube, TriangleAlert, User, Users } from "lucide-react";
-import { useMemo, useState } from "react";
+/* The pieces of the frame that appear on every page: alerts, language and theme, the person, search. */
+import { Bell, Check, ClipboardCheck, FileText, FlaskConical, Globe, Layers, Moon, RotateCw, Search, Send, Sun, TestTube, TriangleAlert, User, Users } from "lucide-react";
+import { lazy, Suspense, useMemo, useState, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
-import { useMarkNoticeRead, useMaterials, useNotices, useReceipts, useSuppliers } from "@/api/hooks";
+import { LIVE } from "@/api/client";
+import { useArchive, useMarkNoticeRead, useMaterials, useNotices, useReceipts } from "@/api/hooks";
 import { PEOPLE, ROLE_ORDER } from "@/api/seed";
 import { useSession, type ModuleId } from "@/app/session";
 import { Code, PersonAvatar } from "@/components/lab";
@@ -12,18 +13,21 @@ import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { buildQueues, sortQueue } from "@/domain/queues";
-import { evaluate } from "@/domain/rules";
+import { blankFilter, DEFAULT_SORT, KINDS } from "@/domain/archive";
+import { buildQueues, modulesFor, sortQueue } from "@/domain/queues";
 import type { NoticeKind, RoleId } from "@/domain/types";
 import { LANGS, type Lang } from "@/i18n";
-import { formatStamp, normalize } from "@/lib/format";
+import { formatStamp } from "@/lib/format";
+import { useDebounced } from "@/lib/use-debounced";
 import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 
 export const MODULE_HOME: Record<ModuleId, string> = { raw: "/raw/work", existing: "/existing", new: "/new" };
 const roundBtn = "size-10 rounded-full bg-card text-ink-2 shadow-panel hover:bg-card hover:text-foreground max-md:size-11";
 
-const NOTICE_ICON: Record<NoticeKind, typeof Bell> = { fail: TriangleAlert, remarks: TriangleAlert, corrected: Check, accepted: Check, check: ClipboardCheck, distribute: Users, assigned: TestTube, resample: RotateCw, retest: RotateCw };
+const NOTICE_ICON: Record<NoticeKind, typeof Bell> = { fail: TriangleAlert, remarks: TriangleAlert, corrected: Check, accepted: Check, check: ClipboardCheck, distribute: Users, assigned: TestTube, resample: RotateCw, retest: RotateCw, informed: Send };
+// with a server, the menu under the name is the account's own: loaded apart, the demo never needs it
+const AccountMenu = lazy(() => import("@/features/account/account-menu").then((m) => ({ default: m.AccountMenu })));
 
 export function Alerts() {
   const { t } = useTranslation(), navigate = useNavigate();
@@ -45,15 +49,18 @@ export function Alerts() {
           <ul className="max-h-80 overflow-auto p-1.5">
             {notices.slice(0, 6).map((n) => {
               const Icon = NOTICE_ICON[n.kind], r = receipts.find((x) => x.id === n.rid);
-              const good = n.kind === "corrected" || n.kind === "accepted", bad = n.kind === "fail" || n.kind === "remarks";
-              const key = n.kind === "fail" && n.args.test === "trials" ? "alerts.failTrials" : "alerts." + n.kind;
+              // the warehouse and Purchasing are told the outcome itself: accepted, accepted with a concession, or rejected
+              const outcome = n.kind === "informed" ? String(n.args.value) : "";
+              const good = n.kind === "corrected" || n.kind === "accepted" || (!!outcome && outcome !== "rejected"), bad = n.kind === "fail" || n.kind === "remarks" || outcome === "rejected";
+              const key = outcome ? "alerts.informed." + outcome : n.kind === "fail" && n.args.test === "trials" ? "alerts.failTrials" : "alerts." + n.kind;
               return (
                 <li key={n.id}>
                   <button type="button" className="flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-start hover:bg-muted" onClick={() => { read.mutate(n.id); setOpen(false); void navigate(`/raw/work/${n.rid}`); }}>
                     <Icon aria-hidden className={cn("mt-0.5 size-4.5 shrink-0", good ? "text-ok" : bad ? "text-bad" : "text-primary-text")} />
                     <span className="min-w-0 flex-1">
-                      <b className="block font-semibold"><bdi>{r ? r.name : n.rid}</bdi></b>
+                      <b className="block font-semibold"><bdi>{r?.name ?? n.name ?? n.rid}</bdi></b>
                       <span>{t(key, n.args)}</span>
+                      {n.args.why ? <span className="block text-ink-2"><bdi>{n.args.why}</bdi></span> : null}
                       <small className="block text-xs text-muted-foreground"><Code>{n.rid}</Code> · {formatStamp(n.t)}</small>
                     </span>
                   </button>
@@ -114,18 +121,26 @@ function useSwitchUser() {
   };
 }
 
-/** Demo only: in the product each person signs in with their own account. */
-export function UserMenu({ side = "top", compact, settings, className }: { side?: "top" | "bottom"; /** the picture only, for narrow bars */ compact?: boolean; /** language and theme too, where the bar has no room for their own button */ settings?: boolean; className?: string }) {
+type MenuProps = { side?: "top" | "bottom"; /** the picture only, for narrow bars */ compact?: boolean; /** language and theme too, where the bar has no room for their own button */ settings?: boolean; className?: string };
+
+/** The person, as the button that opens their menu. */
+function PersonButton({ compact, className, ...props }: { compact?: boolean } & ComponentProps<"button">) {
+  const { t } = useTranslation(), { user } = useSession();
+  return (
+    <button type="button" {...props} className={cn("flex items-center gap-2.5 rounded-full bg-card text-start shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/50", compact ? "size-10 justify-center max-md:size-11" : "py-2 ps-2.5 pe-4", className)}>
+      <PersonAvatar initials={user.initials} />
+      <span className={compact ? "sr-only" : "min-w-0 flex-1 leading-tight"}><bdi className="block truncate font-medium">{user.name}</bdi><span className="block truncate text-xs text-muted-foreground">{t("role." + user.role)}</span></span>
+    </button>
+  );
+}
+
+/** Demo only: one of six invented people, changed from this menu. */
+function DemoUserMenu({ side = "top", compact, settings, className }: MenuProps) {
   const { t } = useTranslation(), { user } = useSession(), switchUser = useSwitchUser();
   const choose = (id: string) => switchUser(id as RoleId);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" title={t("user.switch")} className={cn("flex items-center gap-2.5 rounded-full bg-card text-start shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/50", compact ? "size-10 justify-center max-md:size-11" : "py-2 ps-2.5 pe-4", className)}>
-          <PersonAvatar initials={user.initials} />
-          <span className={compact ? "sr-only" : "min-w-0 flex-1 leading-tight"}><bdi className="block font-medium">{user.name}</bdi><span className="block text-xs text-muted-foreground">{t("role." + user.role)}</span></span>
-        </button>
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger asChild><PersonButton compact={compact} className={className} title={t("user.switch")} /></DropdownMenuTrigger>
       <DropdownMenuContent side={side} align={compact ? "end" : "start"} className="max-h-[min(34rem,var(--radix-dropdown-menu-content-available-height))] min-w-64 overflow-y-auto">
         <DropdownMenuLabel>{t("user.switch")}</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={user.id} onValueChange={choose}>
@@ -144,21 +159,34 @@ export function UserMenu({ side = "top", compact, settings, className }: { side?
   );
 }
 
+/** The person using the product. With a server: their account, password and the way out. In the demo: a way to become someone else. */
+export function UserMenu(props: MenuProps) {
+  const { t } = useTranslation();
+  if (!LIVE) return <DemoUserMenu {...props} />;
+  const button = <PersonButton compact={props.compact} className={props.className} />;
+  return (
+    <Suspense fallback={button}>
+      <AccountMenu side={props.side} align={props.compact ? "end" : "start"} trigger={button}>
+        {props.settings ? <><DropdownMenuSeparator /><DropdownMenuLabel>{t("top.lang")}</DropdownMenuLabel><Settings /></> : null}
+      </AccountMenu>
+    </Suspense>
+  );
+}
+
 export function SearchButton() {
   const { t } = useTranslation(), navigate = useNavigate();
   const { user, lang, setLang } = useSession(), switchUser = useSwitchUser();
   const [open, setOpen] = useState(false), [q, setQ] = useState("");
-  const { data: receipts = [] } = useReceipts(), { data: materials = [] } = useMaterials(), { data: suppliers = [] } = useSuppliers();
+  const { data: materials = [] } = useMaterials();
   const go = (run: () => void) => { setOpen(false); setQ(""); run(); };
-  const hits = useMemo(() => {
-    const n = normalize(q.trim());
-    if (!n) return [];
-    const sup = (id: string) => suppliers.find((s) => s.id === id)?.name ?? "";
-    return receipts.filter((r) => normalize(`${r.id} ${r.name} ${r.lot} ${sup(r.supplierId)}`).includes(n)).slice(0, 6).map((r) => ({ r, sub: `${r.id} · ${r.lot} · ${sup(r.supplierId)} · ${t("state." + evaluate(r).state)}` }));
-  }, [q, receipts, suppliers, t]);
+  // Every receipt can be found here, however old: the question goes to where the records are kept, once the person pauses.
+  const asked = useDebounced(q.trim(), LIVE ? 200 : 0);
+  const question = useMemo(() => ({ filter: { ...blankFilter(), module: "raw" as const, q: asked }, since: 0, sort: DEFAULT_SORT, kinds: [...KINDS], limit: 6 }), [asked]);
+  const found = useArchive(question, open && !!asked);
+  const hits = useMemo(() => (asked && q.trim() ? found.data?.rows ?? [] : []).flatMap((r) => (r.kind === "raw" ? [{ r, sub: `${r.id} · ${r.lot} · ${r.supplier} · ${t("state." + r.state)}` }] : [])), [asked, q, found.data, t]);
   const pages: { id: string; icon: typeof Bell; label: string; to: string }[] = [
     { id: "home", icon: Layers, label: t("nav.home"), to: "/" },
-    ...(["raw", "existing", "new"] as const).map((m) => ({ id: m, icon: m === "raw" ? FlaskConical : Layers, label: t("mod." + m), to: MODULE_HOME[m] })),
+    ...modulesFor(user.id).map((m) => ({ id: m, icon: m === "raw" ? FlaskConical : Layers, label: t("mod." + m), to: MODULE_HOME[m] })),
     { id: "reports", icon: FileText, label: t("nav.reports"), to: "/raw/reports" },
     { id: "archive", icon: FileText, label: t("nav.register"), to: "/archive" },
   ];
@@ -191,7 +219,7 @@ export function SearchButton() {
           ) : null}
           <CommandGroup heading={t("pl.actions")}>
             {pages.map((p) => <CommandItem key={p.id} value={p.label} onSelect={() => go(() => void navigate(p.to))}><p.icon aria-hidden />{t("pl.goto", { page: p.label })}</CommandItem>)}
-            {ROLE_ORDER.filter((id) => id !== user.id).map((id) => <CommandItem key={id} value={`${PEOPLE[id].name} ${t("role." + PEOPLE[id].role)}`} onSelect={() => go(() => switchUser(id))}><User aria-hidden />{t("pl.as", { name: PEOPLE[id].name, role: t("role." + PEOPLE[id].role) })}</CommandItem>)}
+            {LIVE ? null : ROLE_ORDER.filter((id) => id !== user.id).map((id) => <CommandItem key={id} value={`${PEOPLE[id].name} ${t("role." + PEOPLE[id].role)}`} onSelect={() => go(() => switchUser(id))}><User aria-hidden />{t("pl.as", { name: PEOPLE[id].name, role: t("role." + PEOPLE[id].role) })}</CommandItem>)}
             {LANGS.filter((l) => l.id !== lang).map((l) => <CommandItem key={l.id} value={l.label} onSelect={() => go(() => setLang(l.id))}><Globe aria-hidden />{t("pl.lang", { l: l.label })}</CommandItem>)}
           </CommandGroup>
         </CommandList>

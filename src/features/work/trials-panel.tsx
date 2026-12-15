@@ -2,8 +2,7 @@
 import { Plus } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useSaveTrials } from "@/api/hooks";
-import { DEPARTMENTS } from "@/api/seed";
+import { useLookups, useSaveTrials } from "@/api/hooks";
 import { Field, FieldMessage, NativeSelect } from "@/components/field";
 import { Section } from "@/components/lab";
 import { Segmented } from "@/components/segmented";
@@ -69,6 +68,8 @@ interface Props {
 
 export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: Props) {
   const { t } = useTranslation(), now = useNow(60_000);
+  const { data: lookups } = useLookups();
+  const departments = lookups?.departments ?? [];
   const miss = (k: string) => missing.includes(k);
   const p = x.prod, s = x.stab;
   const setProd = (patch: Partial<ProductionTrial>, keep = true) => { if (p) onChange({ ...x, prod: { ...p, ...patch } }, keep); };
@@ -139,11 +140,10 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
           <div className="grid grid-cols-2 gap-x-4 gap-y-3.5">
             {editable ? (
               <>
+                {/* the known departments are offered, and a new one can be typed: with a server the list fills itself */}
                 <Field id="p-dept" label={t("x.dept")} error={miss("dept") ? t("x.required") : ""}>
-                  <NativeSelect id="p-dept" value={p.dept} aria-invalid={miss("dept") || undefined} onChange={(e) => setProd({ dept: e.target.value })}>
-                    <option value="">{t("w.choose")}</option>
-                    {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
-                  </NativeSelect>
+                  <Input id="p-dept" list="p-dept-known" dir="auto" autoComplete="off" value={p.dept} aria-invalid={miss("dept") || undefined} onChange={(e) => setProd({ dept: e.target.value })} />
+                  <datalist id="p-dept-known">{departments.map((d) => <option key={d} value={d} />)}</datalist>
                 </Field>
                 <Field id="p-qty" label={t("x.qtySent")} error={miss("qty") ? t("x.required") : ""}>
                   <Input id="p-qty" dir="auto" className={input} placeholder="50 kg" value={p.qty} aria-invalid={miss("qty") || undefined} onChange={(e) => setProd({ qty: e.target.value }, false)} onBlur={onSave} />

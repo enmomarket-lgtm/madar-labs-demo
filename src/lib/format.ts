@@ -13,5 +13,4 @@ export const formatStamp = (t: number) => `${formatDayMonth(t)} ${formatTime(t)}
 export const formatWhen = (t: number) => (new Date(t).toDateString() === new Date().toDateString() ? formatTime(t) : formatDayMonth(t));
 
 export const initialsOf = (name: string) => name.replace(/[^A-Z]/g, "").slice(0, 2) || name.slice(0, 2).toUpperCase();
-/** Case- and accent-insensitive text for searching. */
-export const normalize = (s: string) => s.replace(/\u00a0/g, " ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+export { normalize } from "@/domain/text";

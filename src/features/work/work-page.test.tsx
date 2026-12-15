@@ -121,6 +121,26 @@ describe("outside the lab", () => {
     view.unmount();
   });
 
+  it("gives Purchasing two lists and the reason of a rejection; the warehouse gets the decision alone", async () => {
+    const pur = await renderApp("/raw/work", { user: "pur" });
+    expect(await screen.findByRole("radio", { name: /In progress/ })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /To do/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /New receipt/ })).not.toBeInTheDocument();
+    const rejected = (await api.listReceipts()).find((r) => r.decision?.kind === "reject" && evaluate(r).state === "rejected")!;
+    pur.unmount();
+
+    const again = await renderApp(`/raw/work/${rejected.id}`, { user: "pur" });
+    expect(await title("Shipment rejected")).toBeInTheDocument();
+    expect(screen.getAllByText(rejected.decision!.why).length).toBeGreaterThan(0);
+    // the results stay in the lab
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    again.unmount();
+
+    await renderApp(`/raw/work/${rejected.id}`, { user: "wh" });
+    expect(await title("Shipment rejected")).toBeInTheDocument();
+    expect(screen.queryByText(rejected.decision!.why)).not.toBeInTheDocument();
+  });
+
   it("marks the points the lab has not confirmed, with the question number", async () => {
     const { user } = await renderApp("/raw/work", { user: "dep" });
     await user.click(await screen.findByRole("button", { name: /Our assumption.*Q-92/ }));
@@ -174,6 +194,16 @@ describe("stages before the bench", () => {
     expect(r?.assigned?.to).toEqual(["S. Fall"]);
   });
 
+  it("hand-over: the deputy gives a sample being tested to another chemist, results kept", async () => {
+    const { user } = await renderApp("/raw/work/R-0410", { user: "dep" });
+    await user.click(await screen.findByRole("button", { name: /Hand over/ }));
+    await user.click(await screen.findByRole("menuitem", { name: "S. Fall" }));
+    expect(await screen.findByText("R-0410 is now with S. Fall.")).toBeInTheDocument();
+    const r = (await api.listReceipts()).find((x) => x.id === "R-0410");
+    expect(r?.chemist).toBe("S. Fall");
+    expect(r?.log.at(-1)).toMatchObject({ key: "log.handedOver", args: { to: "S. Fall" } });
+  });
+
   it("distribution: the lab manager can give one sample to several chemists", async () => {
     const { user } = await renderApp("/raw/work/R-0414", { user: "mgr" });
     await user.click(await screen.findByRole("checkbox", { name: /S\. Fall/ }));
@@ -212,7 +242,7 @@ describe("stages before the bench", () => {
     for (const [test, value] of [["klett", "80"], ["ma", "97"], ["h2so4", "1"], ["hum", "0.5"], ["ndom", "1"]]) await api.setResult(fall, "R-0414", test, "lab", value);
     expect(evaluate((await api.listReceipts()).find((r) => r.id === "R-0414")!).state).toBe("decision");
     // the lab changed outside this screen, as it does when a colleague works at another desk
-    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v3" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v2" }));
     await user.click(screen.getByRole("radio", { name: /With the team/ }));
     expect(await within(await screen.findByRole("link", { name: /Acide sulfonique/ })).findByText("S. Fall")).toBeInTheDocument();
     // R-0411 also waits for the decision, and is his own: no name needed
@@ -233,6 +263,9 @@ describe("stages before the bench", () => {
   });
 });
 
+// the words of a sentence, without the marks that keep a number and its unit in one piece inside Arabic
+const said = (words: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent?.replace(/[\u2066-\u2069]/g, "") === words;
+
 describe("decision on a failure", () => {
   it("needs a choice, and a written reason to reject", async () => {
     const { user } = await renderApp("/raw/work", { user: "mgr" });
@@ -240,12 +273,17 @@ describe("decision on a failure", () => {
     await user.click(screen.getByRole("button", { name: "Confirm decision" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Choose one of the four decisions");
     await user.click(screen.getByRole("radio", { name: /Reject the shipment/ }));
+    // the size of what is refused is written beside the reason, and kept with it
+    expect(screen.getByText("The shipment is refused for:")).toBeInTheDocument();
+    expect(screen.getByText(said("0.3 % above the maximum of 0.5 % (60 %)"))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Reject the shipment" }));
     expect(await screen.findByText("Write the reason before confirming")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Reason"), "Humidité trop élevée");
     await user.click(screen.getByRole("button", { name: "Reject the shipment" }));
     expect(await title("Shipment rejected")).toBeInTheDocument();
     expect(screen.getByText("Humidité trop élevée")).toBeInTheDocument();
+    expect(screen.getByText("Outside the standard:")).toBeInTheDocument();
+    expect((await api.listReceipts()).find((x) => x.id === "R-0411")!.decision!.deviations).toEqual([{ test: "Humidité", unit: "%", value: "0.8", side: "max", limit: "0.5", by: 0.3, pct: 60 }]);
     // Purchasing gets the reason too, so the supplier can be told; the warehouse gets the decision only
     expect(screen.getByText("Purchasing · decision and its reason")).toBeInTheDocument();
     expect(screen.getByText("Warehouse · decision only")).toBeInTheDocument();
@@ -283,9 +321,8 @@ describe("register a delivery", () => {
     await user.type(screen.getByRole("combobox", { name: "Material name or code" }), "citri");
     await user.click(await screen.findByRole("option", { name: /Acide citrique monohydraté/ }));
     await user.click(await screen.findByRole("radio", { name: "Sahel Ingrédients" }));
-    // the form is for deliveries only; the warehouse is not sent to the lab samples
-    expect(screen.queryByRole("radio", { name: "Delivery" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /goes under Lab samples/ })).not.toBeInTheDocument();
+    // a delivery by default for the warehouse
+    expect(screen.getByRole("radio", { name: "Delivery" })).toBeChecked();
     // this material has been received before: the usual hint, not the first-receipt prompt
     expect(screen.getByText(/^The product or factory where the material will be used/)).toBeInTheDocument();
     await user.click(save);
@@ -298,21 +335,38 @@ describe("register a delivery", () => {
     expect(await screen.findByText("Waiting for the quality check")).toBeInTheDocument();
   });
 
-  it("the lab manager registers a delivery, with where it will be used; samples have their own entry", async () => {
+  it("does not turn a field red that was left before anything was typed, and does check what was typed", async () => {
+    const { user } = await renderApp("/raw/work/new", { user: "wh" });
+    await user.type(await screen.findByRole("combobox", { name: "Material name or code" }), "citri");
+    await user.click(await screen.findByRole("option", { name: /Acide citrique monohydraté/ }));
+    await user.click(await screen.findByRole("radio", { name: "Sahel Ingrédients" }));
+    // the form puts the caret in the quantity; the person changes their mind about the supplier first
+    const qty = screen.getByLabelText("Quantity");
+    await waitFor(() => expect(qty).toHaveFocus());
+    await user.click(screen.getByRole("radio", { name: "Atlas Chimie" }));
+    expect(screen.queryByText("Enter the quantity as a number")).not.toBeInTheDocument();
+    expect(qty).not.toHaveAttribute("aria-invalid");
+    // something that is not a quantity is said as soon as the field is left
+    await user.type(qty, "lots");
+    await user.tab();
+    expect(await screen.findByText("Enter the quantity as a number")).toBeInTheDocument();
+    expect(qty).toHaveAttribute("aria-invalid", "true");
+  });
+
+  it("the lab manager registers a sample that reached the lab, with where it will be used", async () => {
     const { user } = await renderApp("/raw/work/new", { user: "mgr" });
     await user.type(await screen.findByRole("combobox", { name: "Material name or code" }), "glyc");
     await user.click(await screen.findByRole("option", { name: /Glycérine/ }));
     await user.click(await screen.findByRole("radio", { name: "Sahel Ingrédients" }));
-    // the form is for deliveries: it no longer asks "delivery or sample", and points to the lab samples
-    expect(screen.queryByRole("radio", { name: "Sample" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /goes under Lab samples/ })).toHaveAttribute("href", "/raw/samples/new");
+    // a sample by default for the lab manager
+    expect(screen.getByRole("radio", { name: "Sample" })).toBeChecked();
     await user.type(screen.getByLabelText("Quantity"), "0,5");
     await user.type(screen.getByLabelText("Lot or batch number"), "ECH-2026-01");
     await user.type(screen.getByLabelText(/^Application/), "Usine du Mali");
     await user.click(screen.getByRole("button", { name: /Register · send to the quality check/ }));
     expect(await screen.findByText("R-0416 registered and sent to the quality check.")).toBeInTheDocument();
     const r = (await api.listReceipts()).find((x) => x.id === "R-0416");
-    expect(r).toMatchObject({ application: "Usine du Mali", registeredBy: "F. Haddad" });
+    expect(r).toMatchObject({ kind: "sample", application: "Usine du Mali", registeredBy: "F. Haddad" });
     expect(await screen.findByText("Usine du Mali")).toBeInTheDocument();
   });
 

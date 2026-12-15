@@ -11,7 +11,7 @@ import { useSession, type ModuleId } from "@/app/session";
 import { Code, Logo, ReceiptStatus } from "@/components/lab";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TestBar } from "@/components/test-bar";
-import { buildQueues, seesResults, shownState, sortQueue, waitingCounts } from "@/domain/queues";
+import { buildQueues, modulesFor, seesResults, shownState, sortQueue, waitingCounts } from "@/domain/queues";
 import { evaluate, isOpen } from "@/domain/rules";
 import type { Receipt } from "@/domain/types";
 import { useIsPhone } from "@/lib/use-screen";
@@ -97,7 +97,7 @@ export function HomePage() {
               {next ? <NextCard receipt={next} /> : loading && user.id !== "wh" ? <Skeleton aria-hidden className={nextBox} /> : null}
               <section className="flex flex-col gap-2.5">
                 <h2 className="px-1 text-[0.8125rem] font-semibold text-ink-2">{t("hm.systems")}</h2>
-                {(["raw", "existing", "new"] as const).map((mod) => (
+                {modulesFor(user.id).map((mod) => (
                   <Link key={mod} to={MODULE_HOME[mod]} id={`tile-${mod}`}
                     className={cn("flex items-center gap-3.5 rounded-2xl bg-card p-2.5 pe-3 shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/60", ART_COLOURS[mod])}>
                     <span aria-hidden className="block h-14 w-[4.5rem] flex-none overflow-hidden rounded-xl bg-(--art-bg)"><svg viewBox="0 0 320 200" focusable="false" className="block size-full">{ART[mod]}</svg></span>
@@ -114,8 +114,8 @@ export function HomePage() {
               <SimTag />
             </>
           ) : <>
-          <div className="grid gap-3 md:grid-cols-3 md:gap-4 lg:gap-5.5">
-            {(["raw", "existing", "new"] as const).map((mod, i) => (
+          <div className={cn("grid gap-3 md:gap-4 lg:gap-5.5", modulesFor(user.id).length > 1 ? "md:grid-cols-3" : "md:max-w-md")}>
+            {modulesFor(user.id).map((mod, i) => (
               <Link key={mod} to={MODULE_HOME[mod]} id={`tile-${mod}`}
                 className={cn("group animate-rise flex flex-col overflow-hidden rounded-[22px] bg-card shadow-[0_1px_2px_rgb(20_24_40/0.05),0_10px_26px_-14px_rgb(20_24_40/0.22)] outline-none transition-[translate,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_1px_2px_rgb(20_24_40/0.05),0_22px_40px_-18px_rgb(20_24_40/0.34)] focus-visible:ring-3 focus-visible:ring-ring/60", ART_COLOURS[mod], DELAY[i])}>
                 <span aria-hidden className="relative block aspect-16/10 overflow-hidden bg-(--art-bg) after:absolute after:inset-0 after:-translate-x-[120%] after:bg-[linear-gradient(105deg,transparent_40%,rgb(255_255_255/0.55)_50%,transparent_60%)] after:transition-transform after:duration-700 group-hover:after:translate-x-[120%]">

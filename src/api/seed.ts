@@ -1,5 +1,7 @@
 /** Invented demo data. Test names and standards follow the kinds of certificate the lab shared; every supplier, person, lot and result is made up. */
-import type { Database, Development, ExtraTrials, LabSample, LogEntry, Material, Person, Project, QcCheck, Receipt, ResultCell, RoleId, StabilityRow, Supplier, TestSpec } from "@/domain/types";
+// relative, not "@/": the server loads this file too, to fill a demo database
+import { deviation, deviations } from "../domain/rules";
+import type { Database, Development, ExtraTrials, LogEntry, Material, Person, Project, QcCheck, Receipt, ResultCell, RoleId, StabilityRow, Supplier, TestSpec } from "@/domain/types";
 
 const DAY = 864e5;
 
@@ -10,8 +12,9 @@ export const PEOPLE: Record<RoleId, Person> = {
   dep: { id: "dep", name: "O. Mansour", initials: "OM", role: "deputy" },
   chem: { id: "chem", name: "A. Diop", initials: "AD", role: "chemist" },
   mgr: { id: "mgr", name: "F. Haddad", initials: "FH", role: "manager" },
+  pur: { id: "pur", name: "R. Gueye", initials: "RG", role: "purchasing" },
 };
-export const ROLE_ORDER: RoleId[] = ["wh", "qc", "dep", "chem", "mgr"];
+export const ROLE_ORDER: RoleId[] = ["wh", "qc", "dep", "chem", "mgr", "pur"];
 export const CHEMISTS = ["A. Diop", "S. Fall", "N. Kane"];
 export const DEPARTMENTS = ["Atelier poudres", "Atelier liquides", "Atelier cosmétique"];
 const INSPECTORS = ["M. Ndiaye", "I. Sow", "K. Ba"];
@@ -23,7 +26,7 @@ const T = (id: string, name: string, unit: string, type: TestSpec["type"], a: nu
         : { id, name, unit, type, min: null, max: Number(a), text: "" };
 
 interface ReceiptSeed {
-  lot: string; qty: string; createdAt: number; unit?: string; application?: string; team?: string[]; order?: string; prodDate?: string; expDate?: string;
+  lot: string; qty: string; createdAt: number; unit?: string; kind?: Receipt["kind"]; application?: string; team?: string[]; order?: string; prodDate?: string; expDate?: string;
   samples?: number; sampler?: string; obs?: string; coa?: string; chemist?: string; lab?: string[]; sup?: string[];
   qc?: QcCheck | null; assigned?: Receipt["assigned"]; taken?: Receipt["taken"];
   extras?: ExtraTrials | null; decision?: Receipt["decision"]; release?: Receipt["release"]; doneAt?: number | null; more?: LogEntry[];
@@ -88,7 +91,7 @@ export function createSeed(now = Date.now()): Database {
       id: "R-0" + num, materialId: mid, name: m.name, supplierId: sup, tests, results,
       lot: o.lot, qty: o.qty, unit: o.unit ?? m.unit, order: o.order ?? "", prodDate: o.prodDate ?? "", expDate: o.expDate ?? "",
       samples: o.samples ?? 2, sampler: qc ? qc.by : "", obs: o.obs ?? "", coa: o.coa ?? "",
-      createdAt: c, registeredBy: "K. Sow", application: o.application ?? "", qc, assigned, taken, chemist: taken ? taken.by : "",
+      createdAt: c, registeredBy: "K. Sow", kind: o.kind ?? "delivery", application: o.application ?? "", qc, assigned, taken, chemist: taken ? taken.by : "",
       extras: o.extras ?? null, decision: o.decision ?? null,
       rounds: [], release: o.release ?? null, doneAt: o.doneAt ?? null, log: log.concat(o.more ?? []),
     };
@@ -126,6 +129,9 @@ export function createSeed(now = Date.now()): Database {
     return String(Number((t.min! + (t.max! - t.min!) * (0.2 + rnd() * 0.6)).toFixed(t.max! - t.min! < 0.05 ? 4 : 2)));
   };
   const beyond = (t: TestSpec) => (t.type === "text" ? "nok" : t.type === "min" ? String(Number((t.min! - Math.max(t.min! * 0.006, 0.2)).toFixed(2))) : String(Number((t.max! * 1.18).toPrecision(3))));
+  // a concession accepts a small excess, a few percent at most; a rejection is well beyond
+  const slightly = (t: TestSpec) => (t.type === "min" ? String(Number((t.min! - Math.max(t.min! * 0.004, 0.1)).toFixed(2))) : String(Number((t.max! * 1.03).toPrecision(4))));
+  const frPct = (x: number | null) => String(x ?? 0).replace(".", ",");
   const prefixes: Record<string, string> = { atlas: "AC", sahel: "SI", oceane: "OT", lumen: "LA", teranga: "TD", boreal: "BX" };
   let daysAgo = 2;
   for (let num = 408; num >= 366; num--) {
@@ -134,12 +140,27 @@ export function createSeed(now = Date.now()): Database {
     const roll = rnd();
     const outcome = num === 408 || roll < 0.8 ? "accepted" : roll < 0.9 ? "reject" : "concession";
     const sres = m.tests.map(within), lres = m.tests.map(within);
-    if (outcome !== "accepted") { const i = 1 + Math.floor(rnd() * (m.tests.length - 1)); lres[i] = beyond(m.tests[i]); }
+    let why = "Hors norme confirmé après contre-analyse.";
+    if (outcome !== "accepted") {
+      let i = 1 + Math.floor(rnd() * (m.tests.length - 1));
+      if (outcome === "reject") lres[i] = beyond(m.tests[i]);
+      else {
+        // a concession is on a measured value, accepted for a reason that says how far it is and on what evidence
+        const measured = m.tests.findIndex((x, k) => k >= i && x.type !== "text"), first = m.tests.findIndex((x) => x.type !== "text");
+        i = measured >= 0 ? measured : first >= 0 ? first : i;
+        lres[i] = m.tests[i].type === "text" ? "nok" : slightly(m.tests[i]);
+        const d = deviation(m.tests[i], lres[i]);
+        // the reason goes to Purchasing, who answers the supplier: it gives the size, and leaves the test to the lab
+        why = d?.pct != null
+          ? `Écart de ${frPct(d.pct)} % ${d.side === "min" ? "en dessous" : "au-dessus"} de la norme, confirmé par contre-analyse. Essai de fabrication conforme ; accord de la production pour ce lot.`
+          : "Aspect non conforme, confirmé par contre-analyse. Essai de fabrication conforme ; accord de la production pour ce lot.";
+      }
+    }
     const created = at(daysAgo, 8 + Math.floor(rnd() * 6), Math.floor(rnd() * 59));
     const closed = created + (1 + rnd() * 5) * 36e5;
     const chemist = rnd() < 0.6 ? "A. Diop" : "S. Fall";
-    const decision = outcome === "accepted" ? null : { kind: outcome, why: outcome === "reject" ? "Hors norme confirmé après contre-analyse." : "Écart faible, sans effet sur le produit fini.", by: "F. Haddad", at: closed } as const;
-    receipts.push(receipt(num, m.id, sup, {
+    const decision = outcome === "accepted" ? null : { kind: outcome, why, by: "F. Haddad", at: closed } as const;
+    const made = receipt(num, m.id, sup, {
       lot: `${prefixes[sup]}-${2600 + (num % 90)}-${String(10 + (num % 19))}`, qty: m.unit === "t" ? String(5 + Math.floor(rnd() * 90)) : thousands((2 + Math.floor(rnd() * 20)) * 500),
       order: "BC-" + (1000 + num + 190), prodDate: iso(-daysAgo - 40), expDate: iso(700 - daysAgo), createdAt: created, chemist, sampler: pick(INSPECTORS),
       sup: sres, lab: lres, decision, doneAt: closed, release: { at: closed, sent: true },
@@ -147,7 +168,10 @@ export function createSeed(now = Date.now()): Database {
       more: [ev(closed - 6e5, chemist, "log.entered"),
         decision ? ev(closed, "F. Haddad", "log.decision." + outcome, {}, outcome === "reject" ? "bad" : "ok") : ev(closed, "", "log.accepted", {}, "ok"),
         ev(closed + 1e4, "", "log.informed")],
-    }));
+    });
+    // kept with the decision, as the server does
+    if (made.decision) made.decision = { ...made.decision, deviations: deviations(made) };
+    receipts.push(made);
     daysAgo += rnd() < 0.35 ? 0 : 1 + (rnd() < 0.3 ? 1 : 0);
   }
 
@@ -166,7 +190,7 @@ export function createSeed(now = Date.now()): Database {
   ];
   const projects: Project[] = [
     { id: "PRJ-007", name: "Gel douche au karité", requester: "Direction marketing", owner: "A. Diop", status: "testing", stage: 3, createdAt: at(19, 9, 0), brief: "Gel douche doux, parfum léger, au beurre de karité, flacon 500 ml.",
-      research: "Tensioactifs doux envisagés ; stabilité du beurre de karité à vérifier.", materials: ["sles", "glyc", "lime", "ECH-012"],
+      research: "Tensioactifs doux envisagés ; stabilité du beurre de karité à vérifier.", materials: ["sles", "glyc", "lime"],
       trials: [{ code: "V00", note: "Base SLES + glycérine", result: "Séparation après 48 h" }, { code: "V01", note: "Ajout d'un solubilisant", result: "Stable à 7 jours" }] },
     { id: "PRJ-006", name: "Nettoyant sol au pin", requester: "Direction commerciale", owner: "S. Fall", status: "decision", stage: 4, createdAt: at(47, 9, 0), brief: "Nettoyant sol parfumé au pin, peu moussant.",
       research: "Base LABS neutralisée, peu de SLES.", materials: ["labs", "nacl"], trials: [{ code: "V00", note: "Base LABS", result: "Mousse trop forte" }, { code: "V01", note: "LABS −3 %", result: "Conforme au cahier des charges" }] },
@@ -174,15 +198,8 @@ export function createSeed(now = Date.now()): Database {
       research: "Procédé de coulée à chaud.", materials: ["glyc"], trials: [], decision: { kind: "stop", why: "Équipement de pressage non disponible cette année.", by: "F. Haddad", at: at(60, 15, 0) } },
   ];
 
-  // what reached the lab directly, outside any delivery: recorded, kept, and one of them already used in a new product
-  const samples: LabSample[] = [
-    { id: "ECH-012", name: "Beurre de karité brut", source: "Coopérative de Kédougou", qty: "2", unit: "kg", purpose: "new", note: "Couleur ivoire, odeur marquée. À essayer dans le gel douche.", createdAt: at(6, 11, 20), by: "A. Diop" },
-    { id: "ECH-011", name: "Parfum fleur d'oranger", source: "Lumen Arômes", qty: "250", unit: "g", purpose: "existing", note: "Pour le savon liquide mains.", createdAt: at(13, 15, 5), by: "F. Haddad" },
-    { id: "ECH-010", name: "Tensioactif APG (alkyl polyglucoside)", source: "", qty: "1", unit: "L", purpose: "later", note: "", createdAt: at(27, 9, 40), by: "S. Fall" },
-  ];
-
   return {
-    suppliers, materials, receipts, samples, developments, projects,
+    suppliers, materials, receipts, developments, projects,
     notifications: [
       { id: "n1", to: "mgr", kind: "fail", rid: "R-0411", t: at(0, 9, 40), read: false, args: { test: "Humidité", value: "0.8" } },
       { id: "n2", to: "qc", kind: "check", rid: "R-0415", t: at(0, 10, 20), read: false, args: {} },
@@ -190,6 +207,5 @@ export function createSeed(now = Date.now()): Database {
       { id: "n4", to: "chem", kind: "assigned", rid: "R-0413", t: at(0, 9, 55), read: false, args: {} },
     ],
     nextReceipt: 416,
-    nextSample: 13,
   };
 }

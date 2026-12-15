@@ -1,0 +1,45 @@
+/* Wording of the archive's files: the Excel export and the printed list. Only used with a server; in the demo both are announced as simulated. */
+import { registerStrings } from "@/i18n";
+
+registerStrings({
+  en: {
+    "g.file": "archive",
+    "g.col.details": "Details",
+    "g.exported_one": "1 row saved in {{file}}.",
+    "g.exported_other": "{{count}} rows saved in {{file}}.",
+    "g.exportCap": "The file holds the first {{n}} rows. Narrow the filters to get the rest.",
+    "g.exportFailed": "The file could not be made. Try again.",
+    "g.printHint": "To get a PDF, choose “Save as PDF” as the printer.",
+    "g.printedOn": "Printed on {{d}} by {{name}}",
+    "g.printFilters": "Filters: {{f}}",
+    "g.printAll": "All records",
+  },
+  fr: {
+    "g.file": "archive",
+    "g.col.details": "Détails",
+    "g.exported_one": "1 ligne enregistrée dans {{file}}.",
+    "g.exported_other": "{{count}} lignes enregistrées dans {{file}}.",
+    "g.exportCap": "Le fichier contient les {{n}} premières lignes. Affinez les filtres pour obtenir la suite.",
+    "g.exportFailed": "Le fichier n’a pas pu être créé. Réessayez.",
+    "g.printHint": "Pour obtenir un PDF, choisissez « Enregistrer au format PDF » comme imprimante.",
+    "g.printedOn": "Imprimé le {{d}} par {{name}}",
+    "g.printFilters": "Filtres : {{f}}",
+    "g.printAll": "Tous les dossiers",
+  },
+  ar: {
+    "g.file": "الأرشيف",
+    "g.col.details": "التفاصيل",
+    "g.exported_zero": "لم يُحفظ أي سطر في {{file}}.",
+    "g.exported_one": "حُفظ سطر واحد في {{file}}.",
+    "g.exported_two": "حُفظ سطران في {{file}}.",
+    "g.exported_few": "حُفظت {{count}} أسطر في {{file}}.",
+    "g.exported_many": "حُفظ {{count}} سطرًا في {{file}}.",
+    "g.exported_other": "حُفظ {{count}} سطر في {{file}}.",
+    "g.exportCap": "يحتوي الملف على أول {{n}} سطر. ضيّق عوامل التصفية للحصول على الباقي.",
+    "g.exportFailed": "تعذّر إنشاء الملف. حاول مرة أخرى.",
+    "g.printHint": "للحصول على ملف PDF، اختر «حفظ بتنسيق PDF» بدل الطابعة.",
+    "g.printedOn": "طُبع في {{d}} بواسطة {{name}}",
+    "g.printFilters": "عوامل التصفية: {{f}}",
+    "g.printAll": "كل السجلات",
+  },
+});

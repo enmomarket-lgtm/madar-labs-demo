@@ -20,6 +20,54 @@ describe("existing products", () => {
     expect(table.getByRole("textbox", { name: "SLES 70 %, version V02" })).toHaveValue("11");
   });
 
+  it("lets the lab manager open a file for a chemist, from the formula in production pasted as lines, and checks it adds up first", async () => {
+    const { user, router } = await renderApp("/existing", { user: "mgr" });
+    await user.click(await screen.findByRole("button", { name: "Open a file for a product" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Open a development file" }));
+    // nothing given: each field says so, and the first one gets the focus
+    await user.click(dialog.getByRole("button", { name: "Open the file" }));
+    expect(dialog.getByRole("textbox", { name: "Product" })).toHaveFocus();
+    expect(dialog.getByText("Choose the chemist in charge.")).toBeInTheDocument();
+    expect(dialog.getByText("Give the formula in production, one component a line.")).toBeInTheDocument();
+
+    await user.type(dialog.getByRole("textbox", { name: "Product" }), "Lessive liquide lavande");
+    await user.type(dialog.getByRole("textbox", { name: "Formula in production it starts from" }), "Lessive lavande, formule 2024");
+    expect(dialog.getByRole("radio", { name: /A\. Diop.*1 file in progress/ })).toBeInTheDocument();
+    await user.click(dialog.getByRole("radio", { name: /N\. Kane.*No file in progress/ }));
+    await user.type(dialog.getByRole("textbox", { name: "What the work is for" }), "Coût matière −5 %");
+    const formula = dialog.getByRole("textbox", { name: "Formula in production" });
+    await user.click(formula);
+    await user.paste("Eau déminéralisée\t70\nSLES 70 %\t12\nSavon 8\nParfum lavande 0,5 %\nDivers; 9");
+    expect(dialog.getByText("5 components read · total 99.5 %")).toBeInTheDocument();
+    await user.click(dialog.getByRole("textbox", { name: "Properties to compare" }));
+    await user.paste("pH 8,2\nAspect: limpide");
+    await user.click(dialog.getByRole("button", { name: "Open the file" }));
+    expect(dialog.getByText("The formula adds up to 99.5 %. It must be 100 %.")).toBeInTheDocument();
+    expect(formula).toHaveFocus();
+
+    await user.clear(formula);
+    await user.paste("Eau déminéralisée\t70,5\nSLES 70 %\t12\nSavon 8\nParfum lavande 0,5 %\nDivers; 9");
+    expect(dialog.getByText("5 components read · total 100 %")).toBeInTheDocument();
+    await user.click(dialog.getByRole("button", { name: "Open the file" }));
+    expect(await screen.findByRole("heading", { name: "Lessive liquide lavande" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/existing/DEV-015");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    const table = within(screen.getByRole("region", { name: "Compare versions" }));
+    expect(within(table.getAllByRole("row")[0]).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Component, %", "V00"]);
+    expect(totals()).toEqual(["100"]);
+    expect(within(table.getByRole("row", { name: /^pH/ })).getAllByRole("cell").map((c) => c.textContent)).toEqual(["8,2"]);
+    expect(screen.getByRole("link", { name: /Lessive liquide lavande.*N\. Kane.*1 version.*In progress/s })).toHaveAttribute("aria-current", "true");
+  });
+
+  it("shows the way to open a file to the lab manager and the deputy only", async () => {
+    const deputy = await renderApp("/existing", { user: "dep" });
+    expect(await screen.findByRole("button", { name: "Open a file for a product" })).toBeInTheDocument();
+    deputy.unmount();
+    await renderApp("/existing", { user: "chem" });
+    await screen.findAllByRole("heading", { name: "Liquide vaisselle citron" });
+    expect(screen.queryByRole("button", { name: "Open a file for a product" })).not.toBeInTheDocument();
+  });
+
   it("flags a total that is not 100 % and does not send the file", async () => {
     const { user } = await renderApp("/existing/DEV-014");
     const sles = await screen.findByRole("textbox", { name: "SLES 70 %, version V02" });
@@ -134,11 +182,9 @@ describe("new products", () => {
     expect(screen.queryByRole("group", { name: "Manager decision" })).not.toBeInTheDocument();
   });
 
-  it("keeps the warehouse out of creating and stopping", async () => {
-    await renderApp("/new/PRJ-007", { user: "wh" });
-    expect(await screen.findByRole("heading", { name: "Gel douche au karité" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "New product request" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Stop this project" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add trial" })).not.toBeInTheDocument();
+  it("leads the warehouse home: new-product files and formulas stay inside the lab", async () => {
+    const { router } = await renderApp("/new/PRJ-007", { user: "wh" });
+    await waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(screen.queryByRole("heading", { name: "Gel douche au karité" })).not.toBeInTheDocument();
   });
 });

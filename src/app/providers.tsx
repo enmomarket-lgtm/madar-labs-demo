@@ -1,6 +1,9 @@
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { meKey } from "@/api/auth";
+import { LIVE } from "@/api/client";
+import { HELD_BACK, SIGNED_OUT } from "@/api/http-api";
 import { SessionProvider, useSession } from "@/app/session";
 import { DirectionProvider } from "@/components/ui/direction";
 import { Toaster } from "@/components/ui/sonner";
@@ -21,15 +24,22 @@ function Chrome({ children }: { children: ReactNode }) {
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(() => new QueryClient({
-    defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false, retry: false } },
+    // with a server, coming back to the window is a good moment to look at the lab again
+    defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: LIVE, retry: false } },
     // any change that fails says so, whatever screen it came from
-    mutationCache: new MutationCache({ onError: () => { toast.error(i18n.t("toast.failed"), { id: "failed" }); } }),
+    // (a form that says what went wrong beside its own field asks for quiet)
+    mutationCache: new MutationCache({ onError: (_error, _sent, _context, mutation) => { if (!mutation.meta?.quiet) toast.error(i18n.t("toast.failed"), { id: "failed" }); } }),
   }));
   // the demo data changed in another tab (two people side by side): show it here too
   useEffect(() => {
     const changed = (e: StorageEvent) => { if (e.key?.startsWith("madar-labs-db")) void client.invalidateQueries(); };
+    // the session ended (a long silence, or the account was switched off): back to the sign-in page, with nothing of the lab left on screen
+    const out = () => { client.removeQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] }); client.setQueryData(meKey, null); };
+    const ask = () => void client.invalidateQueries({ queryKey: meKey });
     window.addEventListener("storage", changed);
-    return () => window.removeEventListener("storage", changed);
+    window.addEventListener(SIGNED_OUT, out);
+    window.addEventListener(HELD_BACK, ask);
+    return () => { window.removeEventListener("storage", changed); window.removeEventListener(SIGNED_OUT, out); window.removeEventListener(HELD_BACK, ask); };
   }, [client]);
   return (
     <QueryClientProvider client={client}>

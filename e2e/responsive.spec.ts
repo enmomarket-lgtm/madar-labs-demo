@@ -71,10 +71,13 @@ test.describe("on a phone", () => {
     await start(page, "/raw/work/R-0411", "mgr");
     const box = await bar.getByRole("button", { name: "Confirm decision" }).boundingBox();
     expect(box && box.width > SIZES.phone.width * 0.85).toBe(true);
-    // a receipt in extra trials, seen by someone who cannot finish them: the bar says where it stands
+    // a receipt in extra trials, seen by the manager, who cannot finish them: the bar says where it stands,
+    // and offers only to hand the sample to another chemist, inside the screen
     await page.goto("/raw/work/R-0409");
     await expect(bar.getByText("Extra trials")).toBeVisible();
-    await expect(bar.getByRole("button")).toHaveCount(0);
+    await expect(bar.getByRole("button")).toHaveCount(1);
+    const hand = await bar.getByRole("button", { name: /Hand over/ }).boundingBox();
+    expect(hand && hand.x >= 0 && hand.x + hand.width <= SIZES.phone.width).toBe(true);
     // a closed record, in French: two buttons, both whole
     await page.goto("/raw/work/R-0408");
     await page.getByTitle("Switch demo user").click();
