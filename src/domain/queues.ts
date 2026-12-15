@@ -5,8 +5,8 @@ import type { Development, Project, Receipt, ReceiptState, RoleId } from "./type
 export type QueueTab = "todo" | "other" | "done";
 export type Queues = Record<QueueTab, Receipt[]>;
 
-/** The warehouse has nothing waiting for it after registering, so it gets two lists instead of three. */
-export const queueTabs = (role: RoleId): QueueTab[] => (role === "wh" ? ["other", "done"] : ["todo", "other", "done"]);
+/** The warehouse has nothing waiting for it after registering, and Purchasing only reads, so they get two lists instead of three. */
+export const queueTabs = (role: RoleId): QueueTab[] => (role === "wh" || role === "pur" ? ["other", "done"] : ["todo", "other", "done"]);
 
 export function buildQueues(receipts: Receipt[], role: RoleId, me: string): Queues {
   const st = (r: Receipt) => evaluate(r).state;
@@ -15,9 +15,10 @@ export function buildQueues(receipts: Receipt[], role: RoleId, me: string): Queu
   const closed = (r: Receipt) => !open(r) && !finishing(r);
   /** Given to me and not taken yet, or taken by me. */
   const mine = (r: Receipt) => (r.taken ? r.chemist === me : !!r.assigned?.to.includes(me));
-  const done = receipts.filter(closed).sort((a, b) => (b.doneAt ?? b.createdAt) - (a.doneAt ?? a.createdAt)).slice(0, 8);
+  const done = receipts.filter(closed).sort((a, b) => (b.doneAt ?? b.createdAt) - (a.doneAt ?? a.createdAt)).slice(0, role === "pur" ? 60 : 8); // Purchasing reads decisions, so its list of them is longer
   let todo: Receipt[] = [];
-  if (role === "mgr") todo = receipts.filter((r) => st(r) === "decision" || (finishing(r) && !!r.decision));
+  // the manager distributes too (V3, p. 3): a sample nobody has given out yet waits on both lists
+  if (role === "mgr") todo = receipts.filter((r) => st(r) === "decision" || st(r) === "distribute" || (finishing(r) && !!r.decision));
   if (role === "qc") todo = receipts.filter((r) => st(r) === "check");
   if (role === "dep") todo = receipts.filter((r) => st(r) === "distribute");
   if (role === "chem") {
@@ -47,11 +48,14 @@ export interface WaitingCounts {
 export function waitingCounts(role: RoleId, me: string, receipts: Receipt[], developments: Development[], projects: Project[]): WaitingCounts {
   const dev = (list: { status: string; owner: string }[]) =>
     list.filter((x) => (role === "mgr" ? x.status === "decision" : role === "chem" ? x.status === "testing" && x.owner === me : false)).length;
-  return { raw: role === "wh" ? 0 : buildQueues(receipts, role, me).todo.length, existing: dev(developments), new: dev(projects) };
+  return { raw: role === "wh" || role === "pur" ? 0 : buildQueues(receipts, role, me).todo.length, existing: dev(developments), new: dev(projects) };
 }
 
 /** Test results stay inside the lab: the warehouse and the quality officer see the decision only. */
 export const seesResults = (role: RoleId) => role === "chem" || role === "dep" || role === "mgr";
+
+/** The systems a role works in. Formulas and new-product files stay inside the lab, as the server sends them. */
+export const modulesFor = (role: RoleId): ("raw" | "existing" | "new")[] => (seesResults(role) ? ["raw", "existing", "new"] : ["raw"]);
 
 /**
  * The state as this person sees it. Outside the lab nothing says that a test failed or that trials run,

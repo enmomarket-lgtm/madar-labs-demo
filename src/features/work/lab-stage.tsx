@@ -1,20 +1,23 @@
 /* Inside the lab: entering results, extra trials, waiting for the manager, and the final result. */
-import { ArrowRight, Check, Clock, FileText, Hourglass, LoaderCircle, RotateCcw, RotateCw, Send, TriangleAlert } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Clock, FileText, Hourglass, LoaderCircle, RotateCcw, RotateCw, Send, TriangleAlert, UserRoundPen } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { toast } from "sonner";
-import { useCanUndo, useFinishTrials, useUndo } from "@/api/hooks";
+import { useCanUndo, useFinishTrials, useHandOver, useLookups, useUndo } from "@/api/hooks";
 import { useSession } from "@/app/session";
 import { Assume } from "@/components/assume";
+import { DeviationList } from "@/components/deviations";
 import { Banner, ReceiptStatus } from "@/components/lab";
 import { TestBar } from "@/components/test-bar";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { sortQueue, type Queues } from "@/domain/queues";
-import { evaluate, failedTests, isLocked, isOpen, trialsMissing } from "@/domain/rules";
+import { LIVE } from "@/api/client";
+import { deviationsOf, evaluate, failedTests, isLocked, isOpen, stabilityEnd, trialsMissing, trialsTooEarly } from "@/domain/rules";
 import type { Evaluation, Receipt } from "@/domain/types";
 import { announce } from "@/lib/announce";
-import { formatStamp, formatTime } from "@/lib/format";
+import { formatDate, formatStamp, formatTime } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import { Bar, barButtons, Body, mainButton, sideButton } from "./detail-parts";
@@ -22,7 +25,7 @@ import { TestsPanel } from "./tests-table";
 import { TrialsPanel, useTrialsDraft } from "./trials-panel";
 
 /** The closing card: the result, who decided, and who is told. */
-export function Finale({ receipt: r, ev, lab }: { receipt: Receipt; ev: Evaluation; lab: boolean }) {
+export function Finale({ receipt: r, ev, lab, reason = lab }: { receipt: Receipt; ev: Evaluation; lab: boolean; /** the reason of the decision too: the lab, and Purchasing, who answers the supplier */ reason?: boolean }) {
   const { t } = useTranslation();
   const bad = ev.state === "rejected", pending = !!r.release && !r.release.sent;
   const Mark = pending ? LoaderCircle : Send;
@@ -36,8 +39,12 @@ export function Finale({ receipt: r, ev, lab }: { receipt: Receipt; ev: Evaluati
       <div className="min-w-0 flex-1">
         <h2 className={cn("text-lg font-bold", bad ? "text-bad" : "text-ok")}>{t("f." + ev.state)}</h2>
         {r.decision ? (
-          <p>{lab ? <><bdi>{r.decision.why}</bdi><br /></> : null}<span className="text-ink-2">{t("f.by", { by: r.decision.by, at: formatStamp(r.decision.at) })}</span></p>
-        ) : <p>{t("f.acceptedText", { n: ev.total })}</p>}
+          <>
+            <p>{reason && r.decision.why ? <><bdi>{r.decision.why}</bdi><br /></> : null}<span className="text-ink-2">{t("f.by", { by: r.decision.by, at: formatStamp(r.decision.at) })}</span></p>
+            {/* the lab reads the reason beside the size of what it accepted or refused */}
+            {lab && deviationsOf(r).length ? <div className="mt-2 text-sm"><p className="font-semibold">{t("f.dev")}</p><DeviationList items={deviationsOf(r)} /></div> : null}
+          </>
+        ) : <p>{lab ? t("f.acceptedText", { n: ev.total }) : t("f.acceptedOut")}</p>}
         <ul aria-label={`${t("f.wh")}, ${t("f.pu")}`} className="mt-2.5 flex flex-wrap items-center gap-2 text-[0.8125rem]">
           <li className={told}><Mark aria-hidden className={cn("size-3.5", pending && "animate-spin")} />{t("f.wh")} · {t("f.only")}</li>
           <li className={told}><Mark aria-hidden className={cn("size-3.5", pending && "animate-spin")} />{t("f.pu")} · {r.decision ? t("f.withWhy") : t("f.only")}</li>
@@ -45,6 +52,29 @@ export function Finale({ receipt: r, ev, lab }: { receipt: Receipt; ev: Evaluati
         </ul>
       </div>
     </div>
+  );
+}
+
+/**
+ * The lab manager or the deputy gives a sample being tested to another chemist: the one who took it is away, or has left.
+ * Whatever was entered stays; the log says who handed it over, from whom, to whom.
+ */
+function HandOver({ receipt: r }: { receipt: Receipt }) {
+  const { t } = useTranslation(), handOver = useHandOver();
+  const { data: lookups } = useLookups();
+  const others = (lookups?.chemists ?? []).filter((name) => name !== r.chemist);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="outline" className={sideButton + " ms-auto"} disabled={!others.length || handOver.isPending}><UserRoundPen aria-hidden />{t("w.handOver")}<ChevronDown aria-hidden className="text-muted-foreground" /></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-56">
+        <DropdownMenuLabel className="text-muted-foreground">{t("w.handOverTo")}</DropdownMenuLabel>
+        {others.map((name) => (
+          <DropdownMenuItem key={name} className="py-1.5" onSelect={() => handOver.mutate({ id: r.id, chemist: name }, { onSuccess: () => toast(t("w.handedOver", { id: r.id, name }), { id: "hand-over" }) })}><bdi>{name}</bdi></DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -61,12 +91,18 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
   const mine = user.id === "chem" && r.chemist === user.name;
   const editable = mine && !isLocked(r) && (st === "testing" || st === "decision" || (st === "accepted" && !!r.release));
   const pending = closed && !!r.release && !r.release.sent;
+  // a sample whose chemist is away does not wait for them
+  const canHandOver = (user.id === "mgr" || user.id === "dep") && !!r.taken && !isLocked(r) && (st === "testing" || st === "trials");
 
   const trials = useTrialsDraft(r), finish = useFinishTrials(), undo = useUndo();
   const { data: canUndo } = useCanUndo(r.id);
   const [saves, setSaves] = useState(0), [triedTrials, setTriedTrials] = useState(false);
   const now = useNow(1000, pending);
   const missing = triedTrials && trials.extras ? trialsMissing({ extras: trials.extras }) : [];
+  // the stability test runs its whole length before the trials are finished, unless it has already failed; the demo lets them be finished early
+  const clock = useNow(60_000, st === "trials");
+  const early = st === "trials" && trialsTooEarly(trials.extras ?? r.extras, clock), waitStab = early && LIVE;
+  const stabEnd = stabilityEnd(trials.extras ?? r.extras);
 
   const finishTrials = () => {
     const x = trials.extras;
@@ -92,7 +128,7 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
   const last = r.rounds[r.rounds.length - 1];
   if (last && st === "testing") body.push(<Banner key="round" icon={RotateCw} tone="warn" title={t("w.round." + last.kind)}>{t("w.roundText", { n: r.rounds.length + 1, by: last.by })}</Banner>);
   if (st === "decision") body.push(<Banner key="withmgr" icon={Clock} tone="warn" title={t("w.withMgr")}>{t("w.withMgrText")} {editable ? t("w.failFix") : ""}</Banner>);
-  if (st === "trials") body.push(<Banner key="trialsb" icon={Hourglass} tone="trial" title={<span className="inline-flex items-center gap-1.5">{t("x.banner")}<Assume id="trials" /></span>}>{t("x.bannerText")} {t("x.early")}</Banner>);
+  if (st === "trials") body.push(<Banner key="trialsb" icon={Hourglass} tone="trial" title={<span className="inline-flex items-center gap-1.5">{t("x.banner")}<Assume id="trials" /></span>}>{t("x.bannerText")} {early ? (LIVE ? t("x.until", { d: stabEnd ? formatDate(stabEnd) : "" }) : t("x.early")) : null}</Banner>);
   const trialsPanel = (canEdit: boolean) => (trials.extras ? <TrialsPanel key="trials" extras={trials.extras} editable={canEdit} missing={missing} onChange={trials.change} onSave={() => void trials.flush()} /> : null);
   if (closed) body.push(<Finale key="finale" receipt={r} ev={ev} lab />, <TestsPanel key="tests" receipt={r} editable={editable} onSaved={() => setSaves((n) => n + 1)} />, trialsPanel(false));
   else if (st === "trials") body.push(trialsPanel(mine), <TestsPanel key="fold" receipt={r} folded />);
@@ -126,6 +162,7 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
     <>
       <TestBar receipt={r} />
       <div><div className="text-base font-semibold">{t("w.beingTested", { who: r.chemist })}</div><span className="text-xs text-muted-foreground">{t("w.entered", { n: ev.filled, m: ev.total })}</span></div>
+      {canHandOver ? <HandOver receipt={r} /> : null}
     </>
   );
   else if (st === "decision") bar = <><ReceiptStatus state="decision" pill /><span className="text-muted-foreground">{t("w.withMgr")}</span></>;
@@ -134,7 +171,8 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
       {/* on a phone the chemist's button takes the bar; for anyone else the status is all the bar has to say */}
       <span className={cn("contents", mine && "max-md:hidden")}><ReceiptStatus state="trials" pill /></span>
       {missing.length ? <span role="alert" className="flex items-center gap-1 text-[0.8125rem] font-medium text-bad"><TriangleAlert aria-hidden className="size-3.5" />{t("x.missing")}</span> : null}
-      {mine ? <Button type="button" className={mainButton + " ms-auto"} disabled={finish.isPending} onClick={finishTrials}>{t("x.finish")}</Button> : null}
+      {mine ? <Button type="button" className={mainButton + " ms-auto"} disabled={finish.isPending || waitStab} onClick={finishTrials}>{t("x.finish")}</Button> : null}
+      {canHandOver ? <HandOver receipt={r} /> : null}
     </>
   );
   else {

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
-import { useReceipts, useUndo } from "@/api/hooks";
+import { useReceipt, useReceipts, useUndo } from "@/api/hooks";
 import { SplitLayout } from "@/app/app-shell";
 import { useSession } from "@/app/session";
 import { EmptyState } from "@/components/lab";
@@ -43,11 +43,12 @@ function WorkScreen() {
   // where the list and the record do not fit side by side, the list comes first and nothing opens by itself
   const narrow = useIsNarrow();
   const receipts = useMemo(() => data ?? [], [data]);
-  // deliveries are registered by the warehouse, and the lab manager can register one too
+  // deliveries are registered by the warehouse; a sample that reaches the lab directly, by the lab manager
   const tabs = queueTabs(user.id), wh = user.id === "wh" || user.id === "mgr";
   const queues = useMemo(() => buildQueues(receipts, user.id, user.name), [receipts, user.id, user.name]);
   const registering = id === "new";
-  const receipt = id && !registering ? receipts.find((r) => r.id === id) : undefined;
+  // the open record comes from the list, or is asked for by itself when it is older than the list (opened from the archive or an old alert)
+  const { receipt, looking } = useReceipt(id && !registering ? id : undefined);
 
   // the list follows the open receipt, until the person picks another list themselves
   const key = `${id ?? ""}:${receipt ? evaluate(receipt).state : ""}`;
@@ -64,7 +65,7 @@ function WorkScreen() {
   }
   if (registering && !wh) return <Navigate to="/raw/work" replace />;
   // a link to a record that is not there: with the list hidden, "pick one from the list" would lead nowhere
-  if (narrow && id && !registering && isSuccess && !receipt) return <Navigate to="/raw/work" replace />;
+  if (narrow && id && !registering && isSuccess && !looking && !receipt) return <Navigate to="/raw/work" replace />;
 
   /** A stage is finished: the item leaves this person's list, the next one opens, and the step can be undone. */
   const stageDone = (message: string, doneId: string) => {
@@ -82,7 +83,7 @@ function WorkScreen() {
     <SplitLayout listLabel={t("nav.work")} list={list} open={!!id}>
       {registering ? <ReceiveForm />
         : receipt ? <ReceiptDetail key={receipt.id} receipt={receipt} queues={queues} onStageDone={stageDone} />
-          : isSuccess ? (
+          : isSuccess && !looking ? (
             <EmptyState icon={Inbox} title={todo ? t("w.pick") : t("q.allDone")} text={todo ? t("w.pickText") : t(`q.empty.todo.${user.id}`)}>
               <Summary receipts={receipts} />
               {wh ? <Button asChild className="h-10 rounded-full px-5"><Link to="/raw/work/new"><Plus aria-hidden />{t("act.new")}</Link></Button> : null}

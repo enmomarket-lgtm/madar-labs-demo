@@ -12,8 +12,8 @@ export default defineConfig({
   timeout: 60_000,
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   projects: [
-    // locally the installed Edge is used, so no browser download is needed; CI installs Chromium
-    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, channel: process.env.CI ? undefined : "msedge" } },
+    // locally an installed browser is used, so no browser download is needed (Edge, or PW_CHANNEL=chrome); CI installs Chromium
+    { name: "desktop", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 }, channel: process.env.CI ? undefined : (process.env.PW_CHANNEL ?? "msedge") } },
   ],
   webServer: { command: `npm run preview -- --port ${port} --strictPort`, url: `http://localhost:${port}`, reuseExistingServer: !process.env.CI },
 });

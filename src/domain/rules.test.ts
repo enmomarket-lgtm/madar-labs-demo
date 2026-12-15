@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evaluate, formulaTotal, judge, looksLikeSlip, margin, markDuplicates, parseDate, parseTestLine, parseValue, ruler, trialsMissing } from "./rules";
+import { deviation, deviations, deviationsOf, evaluate, formulaTotal, judge, looksLikeSlip, margin, markDuplicates, parseDate, parseFormulaLines, parsePropertyLines, parseTestLine, parseValue, ruler, trialsMissing } from "./rules";
 import type { ParsedLine } from "./rules";
 import type { Receipt, TestSpec } from "./types";
 
@@ -13,6 +13,10 @@ describe("typed results", () => {
   it("accepts a comma or a point, and below/above marks", () => {
     expect(parseValue("1,5")?.n).toBe(1.5);
     expect(parseValue(" 20 000 ")?.n).toBe(20000);
+    // typed on an Arabic keyboard
+    expect(parseValue("٠٫٨")?.n).toBe(0.8);
+    expect(parseValue("۱۲,۵")?.n).toBe(12.5);
+    expect(parseValue("< ٠٫١")).toEqual({ op: "<", n: 0.1, decimals: 1 });
     expect(parseValue("<0.1")).toMatchObject({ op: "<", n: 0.1 });
     for (const bad of ["abc", "", "1.2.3", "5%", "<"]) expect(parseValue(bad), bad).toBeNull();
   });
@@ -60,6 +64,36 @@ describe("typed results", () => {
   it("flags a far-off value as a likely slip, not a small excess", () => {
     expect(looksLikeSlip(max, "18")).toBe(true);
     expect(looksLikeSlip(max, "1.8")).toBe(false);
+  });
+});
+
+describe("how far a result is outside its standard", () => {
+  const density = spec({ name: "Densité à 20 °C", unit: "g/cm³", type: "range", min: 1.26, max: 1.264 });
+
+  it("gives the limit crossed, the distance in the unit and as a share of the limit", () => {
+    // the case of the review: 1.49 against a maximum of 1.264 is not a small deviation
+    expect(deviation(density, "1.49")).toEqual({ test: "Densité à 20 °C", unit: "g/cm³", value: "1.49", side: "max", limit: "1.264", by: 0.226, pct: 17.9 });
+    expect(deviation(range, "9,5")).toBeNull(); // on the limit: it conforms
+    expect(deviation(range, "10")).toMatchObject({ side: "max", limit: "9.5", by: 0.5, pct: 5.3 });
+    expect(deviation(range, "6.4")).toMatchObject({ side: "min", limit: "6.5", by: 0.1, pct: 1.5 });
+    expect(deviation(min, "99.1")).toMatchObject({ side: "min", by: 0.4, pct: 0.4 });
+    expect(deviation(min, "<99")).toMatchObject({ side: "min", value: "<99", by: 0.5 });
+    expect(deviation(spec({ type: "max", max: 0 }), "0.2")).toMatchObject({ by: 0.2, pct: null });
+  });
+
+  it("names what was expected for a test judged by its description, and nothing for a result that conforms", () => {
+    expect(deviation(spec({ name: "Aspect", type: "text", text: "Liquide limpide" }), "nok")).toEqual({ test: "Aspect", unit: "", value: "nok", side: "text", limit: "Liquide limpide", by: null, pct: null });
+    expect(deviation(max, "1.2")).toBeNull();
+    expect(deviation(max, "")).toBeNull();
+    expect(deviation(text, "ok")).toBeNull();
+  });
+
+  it("lists every result outside the standard, and prefers what a decision kept", () => {
+    const r = { tests: [density, { ...max, id: "m" }], results: { t: { lab: "1.49", sup: "", corrected: [] }, m: { lab: "1.2", sup: "", corrected: [] } }, decision: null };
+    expect(deviations(r).map((d) => d.test)).toEqual(["Densité à 20 °C"]);
+    expect(deviationsOf(r)).toEqual(deviations(r));
+    const kept = { ...r, decision: { kind: "concession" as const, why: "x", by: "F", at: 0, deviations: [] } };
+    expect(deviationsOf(kept)).toEqual([]);
   });
 });
 
@@ -137,5 +171,38 @@ describe("the state of a receipt follows its data", () => {
     expect(evaluate(r).state).toBe("testing");
     r.results.a.lab = "1";
     expect(evaluate(r).state).toBe("accepted");
+  });
+});
+
+describe("numbers of records", () => {
+  it("sort as numbers: R-9999 before R-10000", async () => {
+    const { numKey } = await import("./archive");
+    expect(["R-10000", "R-0412", "R-9999"].sort((a, b) => numKey(a).localeCompare(numKey(b), "fr"))).toEqual(["R-0412", "R-9999", "R-10000"]);
+  });
+});
+
+describe("a formula typed or pasted as lines", () => {
+  it("reads a component and its share from a typed line, a spreadsheet's two cells, or a line with a semicolon", () => {
+    const { rows, bad } = parseFormulaLines("Eau déminéralisée 76,4\nSLES 70 %\t8\nAcide sulfonique (LABS); 10 %\n\n  Soude 50 % (neutralisation)   4.8 \nParfum citron vert 0,5%\nConservateur 0.3");
+    expect(bad).toEqual([]);
+    expect(rows).toEqual([
+      { name: "Eau déminéralisée", value: 76.4 }, { name: "SLES 70 %", value: 8 }, { name: "Acide sulfonique (LABS)", value: 10 },
+      { name: "Soude 50 % (neutralisation)", value: 4.8 }, { name: "Parfum citron vert", value: 0.5 }, { name: "Conservateur", value: 0.3 },
+    ]);
+    expect(formulaTotal({ parts: Object.fromEntries(rows.map((r) => [r.name, r.value])) })).toBe(100);
+  });
+
+  it("sets apart a line without a share, a share above 100, and a component given twice", () => {
+    const { rows, bad } = parseFormulaLines("Eau 60\nParfum\nSoude; 140\nEAU 40\nSel; beaucoup");
+    expect(rows).toEqual([{ name: "Eau", value: 60 }]);
+    expect(bad).toEqual(["Parfum", "Soude; 140", "EAU 40", "Sel; beaucoup"]);
+  });
+
+  it("reads the properties to compare, with or without the value of the formula in production", () => {
+    const { rows, bad } = parsePropertyLines("pH 7,4\nViscosité (mPa·s)\t820\nAspect: Limpide, jaune\nHauteur de mousse (mm)\npH; 7");
+    expect(rows).toEqual([
+      { name: "pH", value: "7,4" }, { name: "Viscosité (mPa·s)", value: "820" }, { name: "Aspect", value: "Limpide, jaune" }, { name: "Hauteur de mousse (mm)", value: "" },
+    ]);
+    expect(bad).toEqual(["pH; 7"]);
   });
 });

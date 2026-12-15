@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
+import { LIVE } from "@/api/client";
 import { useCreateMaterial, useMaterials, useSaveMaterial, useSuppliers } from "@/api/hooks";
 import { listCard, SplitLayout } from "@/app/app-shell";
 import { useSession } from "@/app/session";
@@ -18,7 +19,8 @@ import { normalize } from "@/lib/format";
 import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 import { MaterialDetail, type ChangeMaterial } from "./material-detail";
-import { IMPORT_FILE, IMPORT_PREVIEW, IMPORT_ROWS, importInto, isReady } from "./model";
+import { FileImportDialog } from "./file-import";
+import { IMPORT_FILE, IMPORT_PREVIEW, IMPORT_ROWS, importInto, isReady, linesByMaterial, type ImportRow } from "./model";
 
 export function MaterialsPage() {
   const { t } = useTranslation(), { user } = useSession();
@@ -63,6 +65,14 @@ function ManagerView() {
     toast(t("imp.done"));
   };
 
+  /** The rows of a real file that were understood: each material gets the tests it does not have yet. */
+  const importFile = (rows: ImportRow[]) => {
+    const lines = linesByMaterial(rows);
+    lines.forEach((typed, mid) => change(mid, (m) => importInto(m, typed)));
+    const ready = rows.filter((r) => r.check === "ok").length;
+    toast(t("imp.doneN", { rows: ready, materials: lines.size, left: rows.length - ready }), { id: "import" });
+  };
+
   return (
     <SplitLayout listLabel={t("m.list")} open={!!id} list={<>
       <div className="flex flex-none flex-col gap-3 px-3.5 pt-4 pb-2 max-md:px-0.5 max-md:pt-1 max-md:pb-3">
@@ -88,7 +98,7 @@ function ManagerView() {
       ) : isPending ? null : narrow && id ? <Navigate to="/raw/materials" replace /> : (
         <EmptyState icon={FlaskConical} title={t("title.materials")} text={t("m.autosave")} />
       )}
-      <ImportDialog open={importing} onOpenChange={setImporting} onImport={runImport} />
+      {LIVE ? <FileImportDialog open={importing} onOpenChange={setImporting} materials={materials} onImport={importFile} /> : <ImportDialog open={importing} onOpenChange={setImporting} onImport={runImport} />}
     </SplitLayout>
   );
 }

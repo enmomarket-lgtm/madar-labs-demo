@@ -1,4 +1,7 @@
-/** Saved archive filters. They belong to this browser, not to the lab's data: nothing here goes through the API. */
+/**
+ * Saved archive filters. They stay in this browser, not in the lab's data: nothing here goes through the API.
+ * Each person has their own list, so on a computer the lab shares, one person's filters are not the next one's.
+ */
 import { blankFilter, readFilter, type Filter } from "./archive-rows";
 
 export interface SavedFilter {
@@ -9,7 +12,9 @@ export interface SavedFilter {
   f: Filter;
 }
 
-const KEY = "madar-labs-archive-filters-v1";
+const KEY = "madar-labs-archive-filters-v2";
+/** The account with a server; the role in the demo, where one browser plays every role. */
+const keyOf = (who: string) => `${KEY}:${who}`;
 
 const starters = (): SavedFilter[] => [
   { key: "g.seedDecision", f: { ...blankFilter(), state: "decision" } },
@@ -22,9 +27,9 @@ const isSaved = (x: unknown): x is SavedFilter => {
   return !!s.f && typeof s.f === "object" && (typeof s.key === "string" || typeof s.name === "string");
 };
 
-export function loadSavedFilters(): SavedFilter[] {
+export function loadSavedFilters(who: string): SavedFilter[] {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(keyOf(who));
     if (raw === null) return starters();
     const list: unknown = JSON.parse(raw);
     if (!Array.isArray(list)) return starters();
@@ -35,6 +40,6 @@ export function loadSavedFilters(): SavedFilter[] {
   }
 }
 
-export function storeSavedFilters(list: SavedFilter[]): void {
-  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch { /* private mode or full storage: kept for this visit only */ }
+export function storeSavedFilters(who: string, list: SavedFilter[]): void {
+  try { localStorage.setItem(keyOf(who), JSON.stringify(list)); } catch { /* private mode or full storage: kept for this visit only */ }
 }

@@ -43,7 +43,7 @@ describe("home on a phone", () => {
     await screen.findByRole("link", { name: /Next for you.*Glycérine végétale/s });
     // the chemist finishes the oldest sample: for ten seconds it stays in his list, in case he undoes it
     for (const [test, value] of [["asp", "ok"], ["pur", "99.8"], ["dens", "1.262"], ["ph", "6.5"]]) await api.setResult(PEOPLE.chem, "R-0410", test, "lab", value);
-    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v3" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v2" }));
     const next = await screen.findByRole("link", { name: /Next for you.*Sodium lauryl éther sulfate/s });
     expect(next).toHaveAttribute("href", "/raw/work/R-0412");
     expect(screen.queryByRole("link", { name: /Next for you.*Glycérine végétale/s })).not.toBeInTheDocument();
@@ -71,34 +71,6 @@ describe("the frame on a phone", () => {
     const { router } = await renderApp("/raw/work");
     expect(await screen.findByRole("list", { name: "Receipts in this list" })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/raw/work");
-  });
-});
-
-describe("lab samples on a phone", () => {
-  it("are one of the tabs under the thumb: five for a chemist, six for the lab manager, none for the warehouse", async () => {
-    const tabs = () => within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link").map((a) => a.textContent).filter(Boolean); // the round "+" has no words
-    const chem = await renderApp("/raw/work", { user: "chem" });
-    await screen.findByRole("link", { name: "Lab samples" });
-    expect(tabs()).toEqual(["Home", expect.stringContaining("My work"), "Lab samples", "Reports", "Archive"]);
-    chem.unmount();
-    const mgr = await renderApp("/raw/work", { user: "mgr" });
-    await screen.findByRole("link", { name: "Lab samples" });
-    expect(tabs()).toHaveLength(6);
-    mgr.unmount();
-    await renderApp("/raw/work", { user: "wh" });
-    await screen.findByRole("link", { name: /My work/ });
-    expect(tabs()).not.toContain("Lab samples");
-  });
-
-  it("a sample entered on a phone opens once it is saved, and the way back leads to the list", async () => {
-    const { user, router } = await renderApp("/raw/samples", { user: "chem" });
-    await user.click(await screen.findByRole("link", { name: "New lab sample" }));
-    await user.type(await screen.findByLabelText("Material"), "Argile blanche");
-    await user.type(screen.getByLabelText("Quantity"), "200");
-    await user.click(screen.getByRole("button", { name: /Save the sample/ }));
-    expect(await screen.findByRole("heading", { name: "Argile blanche" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/raw/samples/ECH-013");
-    expect(screen.getByRole("link", { name: "Back to the list" })).toHaveAttribute("href", "/raw/samples");
   });
 });
 

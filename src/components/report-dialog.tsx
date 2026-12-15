@@ -3,12 +3,14 @@ import { Printer, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { LIVE } from "@/api/client";
 import { useSuppliers } from "@/api/hooks";
+import { usePrinter } from "@/components/print-out";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { evaluate, judge, ruleText } from "@/domain/rules";
-import type { Receipt, TestSpec } from "@/domain/types";
+import { deviationsOf, evaluate, judge, ruleText, TRIAL_PROD, TRIAL_STAB } from "@/domain/rules";
+import type { Deviation, Receipt, TestSpec } from "@/domain/types";
 import { formatDate } from "@/lib/format";
 
 const frVerdict = (v: boolean | null) => (v === true ? "✓ Conforme" : v === false ? "✕ Non conforme" : "");
@@ -16,6 +18,15 @@ const frChoice = (v: string) => (v === "ok" ? "✓ Conforme" : v === "nok" ? "�
 const frValue = (test: TestSpec, v: string) => (test.type === "text" ? (v === "ok" ? "Conforme" : v === "nok" ? "Non conforme" : "") : v);
 const frRule = (test: TestSpec) => ruleText(test, { min: "min", max: "max" });
 const frCond: Record<string, string> = { oven: "Étuve", fridge: "Réfrigérateur", sun: "Soleil", sunlight: "Lumière du jour", uv: "UV" };
+const frNum = (x: number | string) => String(x).replace(".", ",");
+/** "Densité à 20 °C = 1,49 g/cm³ pour un maximum de 1,264 g/cm³, soit +0,226 g/cm³ (+17,9 %)" */
+const frDeviation = (d: Deviation) => {
+  if (d.side === "text") return `${d.test} : non conforme (attendu : ${d.limit || "—"})`;
+  const u = d.unit ? " " + d.unit : "", sign = d.side === "max" ? "+" : "−";
+  return `${d.test} = ${frNum(d.value)}${u} pour un ${d.side === "max" ? "maximum" : "minimum"} de ${frNum(d.limit)}${u}, soit ${sign}${frNum(d.by ?? 0)}${u}${d.pct == null ? "" : ` (${sign}${frNum(d.pct)} %)`}`;
+};
+// the printed report is in French, as the lab's paper forms are; a failed extra trial is named as on them
+const frFailed = (name: string) => (name === TRIAL_PROD ? "Essai en production" : name === TRIAL_STAB ? "Test de stabilité" : name);
 const frDecision: Record<string, string> = { reject: "Livraison refusée", concession: "Acceptée avec dérogation", resample: "Nouvel échantillon demandé", retest: "Nouvelle analyse demandée" };
 
 const cell = "border border-[#9aa1b0] px-2 py-1 text-start align-top";
@@ -36,7 +47,7 @@ function ReportDocument({ receipt: r, supplier }: { receipt: Receipt; supplier: 
   // until the result is passed on, the analysis "left" when the last thing was written on the record
   const analysed = r.doneAt ?? Math.max(r.createdAt, ...r.log.map((l) => l.t));
   return (
-    <article lang="fr" dir="ltr" className="mx-auto flex w-full max-w-[760px] min-w-[640px] flex-col gap-3.5 bg-white p-7 text-[12.5px] leading-snug text-[#12151d] shadow-panel">
+    <article lang="fr" dir="ltr" className="mx-auto flex w-full max-w-[760px] min-w-[640px] flex-col gap-3.5 bg-white p-7 text-[12.5px] leading-snug text-[#12151d] shadow-panel print:max-w-none print:min-w-0 print:p-0 print:shadow-none">
       <div className="grid grid-cols-[1fr_2fr_1fr] border border-[#9aa1b0] text-center [&>div]:grid [&>div]:place-items-center [&>div]:p-2 [&>div+div]:border-s [&>div+div]:border-[#9aa1b0]">
         <div><b>R&amp;D</b></div><div><b>{nc ? "RAPPORT DE NON-CONFORMITÉ" : "RAPPORT DES MATIÈRES PREMIÈRES"}</b></div><div><span>Réf. RD.ENR02<br />{r.id}</span></div>
       </div>
@@ -67,7 +78,9 @@ function ReportDocument({ receipt: r, supplier }: { receipt: Receipt; supplier: 
       ) : null}
       <div>Observation générale : <b>{general}</b>
         {r.decision ? <><br />Décision de {r.decision.by}, le {formatDate(r.decision.at)} : {r.decision.why}</> : null}
-        {r.rounds.length ? <><br />Séries précédentes : {r.rounds.map((x, i) => `${i + 1}. ${frDecision[x.kind]} (${x.failed.join(", ")})`).join(" ; ")}</> : null}
+        {/* the reason is printed beside the size of what it accepted or refused, worked out by the system */}
+        {r.decision && deviationsOf(r).length ? <><br />Écart à la norme : {deviationsOf(r).map(frDeviation).join(" ; ")}</> : null}
+        {r.rounds.length ? <><br />Séries précédentes : {r.rounds.map((x, i) => `${i + 1}. ${frDecision[x.kind]} (${x.failed.map(frFailed).join(", ")})`).join(" ; ")}</> : null}
       </div>
       <div className="grid grid-cols-2 gap-6 pt-6"><div>Chimiste : <b>{r.chemist}</b></div><div>Responsable R&amp;D : {r.decision ? <b>{r.decision.by}</b> : null}</div></div>
     </article>
@@ -82,10 +95,12 @@ function Preparing({ label }: { label: string }) {
 export function ReportDialog({ receipt: r, open, onOpenChange }: { receipt: Receipt; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { t } = useTranslation();
   const { data: suppliers = [] } = useSuppliers();
-  const [ready, setReady] = useState(false);
+  // in the demo a short wait stands in for the server building the document
+  const [ready, setReady] = useState(LIVE);
   const title = t(read(r).nc ? "rp.ncTitle" : "rp.title");
-  // a short wait stands in for the server building the document
   useEffect(() => { const id = window.setTimeout(() => setReady(true), 420); return () => window.clearTimeout(id); }, []);
+  const [paper, print] = usePrinter();
+  const supplier = suppliers.find((x) => x.id === r.supplierId)?.name ?? "";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent showCloseButton={false} className="flex max-h-[calc(100dvh-3rem)] flex-col gap-0 overflow-hidden p-0 max-sm:max-h-[calc(100dvh-1rem)] max-sm:max-w-[calc(100%-1rem)] sm:max-w-[860px]">
@@ -95,9 +110,10 @@ export function ReportDialog({ receipt: r, open, onOpenChange }: { receipt: Rece
         </div>
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling region must be reachable by keyboard */}
         <div tabIndex={0} role="region" aria-label={title} className="min-h-0 flex-1 overflow-auto bg-muted p-3 outline-none sm:p-5 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
-          {ready ? <ReportDocument receipt={r} supplier={suppliers.find((x) => x.id === r.supplierId)?.name ?? ""} /> : <Preparing label={t("rp.preparing")} />}
+          {ready ? <ReportDocument receipt={r} supplier={supplier} /> : <Preparing label={t("rp.preparing")} />}
         </div>
-        <div className="flex justify-end border-t px-5 py-3"><Button type="button" className="h-10 rounded-full px-5" onClick={() => toast(t("rp.printSim"), { id: "print" })}><Printer aria-hidden />{t("rp.print")}</Button></div>
+        <div className="flex justify-end border-t px-5 py-3"><Button type="button" className="h-10 rounded-full px-5" disabled={!ready} onClick={() => (LIVE ? print(<ReportDocument receipt={r} supplier={supplier} />) : toast(t("rp.printSim"), { id: "print" }))}><Printer aria-hidden />{t("rp.print")}</Button></div>
+        {paper}
       </DialogContent>
     </Dialog>
   );

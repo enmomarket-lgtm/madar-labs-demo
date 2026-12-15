@@ -31,6 +31,8 @@ const Toaster = ({ theme = "light", ...props }: ToasterProps) => {
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
           "--border-radius": "var(--radius)",
+          // the app's own typeface, not the library's "system font": iPhone Safari drew Arabic there as empty boxes in the trial
+          fontFamily: "var(--font-sans)",
         } as React.CSSProperties
       }
       toastOptions={{

@@ -1,12 +1,14 @@
 /* Pieces every stage of the open receipt is built from. */
-import { Clock } from "lucide-react";
+import { Clock, Paperclip } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { fileHref } from "@/api/hooks";
 import { paneBar, paneBody } from "@/app/app-shell";
 import { Banner, Section } from "@/components/lab";
 import type { Receipt } from "@/domain/types";
 import { formatStamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import "./strings";
 
 /** The scrolling part of the open receipt. */
 export const Body = ({ children }: { children: ReactNode }) => (
@@ -41,13 +43,21 @@ export function ChoiceCard({ name, id, value, checked, onChange, visual, title, 
   );
 }
 
+/** The supplier's certificate: its name, and a link to the file itself where one is kept. */
+export function Certificate({ receipt: r }: { receipt: Receipt }) {
+  const { t } = useTranslation(), href = fileHref(r.coaFile);
+  if (!r.coa) return <>{t("s.none")}</>;
+  if (!href) return <bdi>{r.coa}</bdi>;
+  return <a href={href} target="_blank" rel="noreferrer" title={t("s.coaOpen", { name: r.coa })} className="inline-flex max-w-full items-center gap-1.5 rounded-sm text-primary-text underline underline-offset-2 outline-none hover:no-underline focus-visible:ring-3 focus-visible:ring-ring/50"><Paperclip aria-hidden className="size-3.5 shrink-0" /><bdi className="min-w-0 break-words">{r.coa}</bdi></a>;
+}
+
 /** What was registered, and what the quality officer added. */
 export function ShipmentPanel({ receipt: r }: { receipt: Receipt }) {
   const { t } = useTranslation();
-  const rows: [string, string | number][] = [
-    ["s.received", formatStamp(r.createdAt)], ["s.registeredBy", r.registeredBy], ["s.app", r.application ?? ""], ["s.order", r.order], ["s.prod", r.prodDate], ["s.exp", r.expDate], ["s.coa", r.coa || t("s.none")],
-    ...(r.qc ? ([["s.samples", r.samples], ["s.sampler", r.sampler]] as [string, string | number][]) : []),
-    ...(r.obs ? ([["s.obs", r.obs]] as [string, string][]) : []),
+  const rows: [string, ReactNode][] = [
+    ["s.received", formatStamp(r.createdAt)], ["s.registeredBy", r.registeredBy], ["s.kind", t(r.kind === "sample" ? "n.kind.sample" : "n.kind.delivery")], ["s.app", r.application ?? ""], ["s.order", r.order], ["s.prod", r.prodDate], ["s.exp", r.expDate], ["s.coa", <Certificate key="coa" receipt={r} />],
+    ...(r.qc ? ([["s.samples", r.samples], ["s.sampler", r.sampler]] as [string, ReactNode][]) : []),
+    ...(r.obs ? ([["s.obs", r.obs]] as [string, ReactNode][]) : []),
   ];
   return (
     <Section title={t("w.shipment")}>

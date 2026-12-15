@@ -6,3 +6,14 @@ playwright-report
 .vite
 *.local
 .DS_Store
+# settings of one machine (docker compose); the examples and .env.live are kept
+.env
+
+# database copies made by the backup service
+backups/
+
+# local tooling
+.claude/
+
+# pictures and files kept from a test run on one machine
+test-evidence/

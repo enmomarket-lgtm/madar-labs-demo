@@ -19,6 +19,7 @@ import type { Development, Project } from "@/domain/types";
 import { formatDayMonth, normalize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ExistingDetail } from "./existing-detail";
+import { OpenFile } from "./open-file";
 import { btn, Field, Modal } from "./parts";
 import { ProjectDetail } from "./project-detail";
 import "./strings";
@@ -80,6 +81,8 @@ function Files({ kind }: { kind: Kind }) {
       <div className="flex flex-none flex-col gap-2.5 px-3.5 pt-4 pb-2 max-md:px-0.5 max-md:pt-1 max-md:pb-3">
         <span className="inline-flex items-center gap-1.5 self-start rounded-full border px-2 py-0.5 text-xs whitespace-nowrap text-muted-foreground"><Info aria-hidden className="size-3.5" />{t("dv.concept")}</span>
         {kind === "new" && seesResults(user.id) ? <NewRequest onOpened={(pid) => void navigate(`/new/${pid}`)} /> : null}
+        {/* the lab manager or the deputy hand work out: they open a file and name the chemist in charge */}
+        {kind === "existing" && (user.id === "mgr" || user.id === "dep") ? <OpenFile onOpened={(fid) => void navigate(`/existing/${fid}`)} /> : null}
         <Input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("dv.find")} aria-label={t("dv.find")} className="h-9 rounded-full border-control px-4 max-md:h-11 max-md:bg-card" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 max-md:px-0.5 max-md:pb-6">
@@ -117,6 +120,9 @@ function Files({ kind }: { kind: Kind }) {
 }
 
 export function DevelopmentPage({ kind }: { kind: Kind }) {
+  const { user } = useSession();
+  // formulas and new-product files stay inside the lab: an old link or a typed address leads home
+  if (!seesResults(user.id)) return <Navigate to="/" replace />;
   // the two systems share this page; each keeps its own search
   return <Files key={kind} kind={kind} />;
 }

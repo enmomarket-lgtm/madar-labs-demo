@@ -14,7 +14,7 @@ describe("archive", () => {
     expect(within(rowOf("R-0413")).getByText("A. Diop, S. Fall")).toBeInTheDocument();
     // a chemist who has only been given a sample, and has never taken one, can be chosen in the filter too
     await api.assignSample(PEOPLE.dep, "R-0414", ["N. Kane"]);
-    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v3" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v2" }));
     await user.click(screen.getByRole("combobox", { name: "Chemist" }));
     expect(await screen.findByRole("option", { name: "N. Kane" })).toBeInTheDocument();
     await user.keyboard("{Escape}");
@@ -23,9 +23,10 @@ describe("archive", () => {
     expect(screen.getByText("R-0413")).toBeInTheDocument();
   });
 
-  it("says how long records are kept, and marks it as a proposal", async () => {
+  it("says closed records cannot be changed, and marks how long they are kept as a proposal", async () => {
     await renderApp("/archive", { user: "mgr" });
-    expect(await screen.findByText(/kept with no time limit/)).toBeInTheDocument();
+    expect(await screen.findByText(/Closed records cannot be changed, and nothing is deleted/)).toBeInTheDocument();
+    expect(screen.queryByText(/no time limit/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Q-94/ })).toBeInTheDocument();
   });
 
@@ -96,11 +97,13 @@ describe("archive", () => {
     await user.click(screen.getByRole("button", { name: "Save this filter" }));
     expect(await screen.findByText("Filter saved in this browser")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New products" })).toBeInTheDocument();
-    expect(localStorage.getItem("madar-labs-archive-filters-v1")).toContain('"module":"new"');
+    expect(localStorage.getItem("madar-labs-archive-filters-v2:mgr")).toContain('"module":"new"');
+    // the next person at this computer has their own list
+    expect(localStorage.getItem("madar-labs-archive-filters-v2:chem")).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Remove saved filter New products" }));
     expect(screen.queryByRole("button", { name: "New products" })).not.toBeInTheDocument();
-    expect(localStorage.getItem("madar-labs-archive-filters-v1")).not.toContain('"module":"new"');
+    expect(localStorage.getItem("madar-labs-archive-filters-v2:mgr")).not.toContain('"module":"new"');
   });
 
   it("says so when nothing matches, and clears the filters", async () => {
@@ -123,5 +126,12 @@ describe("archive", () => {
     expect(await screen.findByText(/1 record ·/)).toBeInTheDocument();
     expect(within(rowOf("R-0411")).getByText("Needs decision")).toBeInTheDocument();
     expect(screen.queryByText(/Humidité/)).not.toBeInTheDocument();
+    // one system outside the lab: nothing to choose, and no formula or new-product file in the list
+    expect(screen.queryByRole("radio", { name: "Existing products" })).not.toBeInTheDocument();
+  });
+
+  it("lists no formula or new-product file outside the lab", async () => {
+    await renderApp("/archive?q=PRJ", { user: "pur" });
+    expect(await screen.findByText("No record matches")).toBeInTheDocument();
   });
 });

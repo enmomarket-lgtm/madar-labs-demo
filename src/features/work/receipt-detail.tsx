@@ -50,7 +50,7 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
   else if (!lab) stage = (
     // outside the lab: the decision only, never the results
     <>
-      <Body>{lead}{isOpen(seen) ? <WaitBanner title={t("lab.inLab")} text={t("lab.inLabText")} /> : <Finale receipt={r} ev={ev} lab={false} />}<ShipmentPanel receipt={r} /></Body>
+      <Body>{lead}{isOpen(seen) ? <WaitBanner title={t("lab.inLab")} text={t("lab.inLabText")} /> : <Finale receipt={r} ev={ev} lab={false} reason={role === "pur"} />}<ShipmentPanel receipt={r} /></Body>
       <Bar><ReceiptStatus state={seen} pill /><span className="text-muted-foreground">{isOpen(seen) ? t("lab.inLabText") : t("f.sent", { t: formatStamp(r.doneAt ?? r.createdAt) })}</span></Bar>
     </>
   );
@@ -69,6 +69,7 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <ReceiptStatus state={seen} pill />
+          {r.kind === "sample" ? <span className="rounded-full bg-secondary px-2.5 py-0.5 text-[0.8125rem] font-medium text-ink-2">{t("n.kind.sample")}</span> : null}
           {/* a closed record has the report as its main button, at the bottom */}
           {reportButton && isOpen(st) ? <span className="ms-auto">{reportButton}</span> : null}
         </div>

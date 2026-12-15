@@ -182,3 +182,15 @@
     *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
   }
 }
+
+/* Printing (components/print-out.tsx): only the paper that was sent to the printer, black on white whatever the theme. */
+#print-root { display: none; }
+@media print {
+  html.printing, html.printing body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  html.printing body > *:not(#print-root) { display: none !important; }
+  html.printing #print-root { display: block; background: #fff; color: #12151d; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  html.printing #print-root table { break-inside: auto; }
+  html.printing #print-root tr { break-inside: avoid; }
+  html.printing #print-root thead { display: table-header-group; }
+  @page { margin: 14mm; }
+}

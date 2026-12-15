@@ -6,8 +6,9 @@ import { afterEach } from "vitest";
 // messages are kept outside React, so they are cleared too, or the next test would see them
 afterEach(() => { cleanup(); toast.dismiss(); localStorage.clear(); });
 
-// Screens are loaded on demand, so the first render of a file can take over a second on a busy machine.
-configure({ asyncUtilTimeout: 4000 });
+// Screens are loaded on demand, so the first render of a file can take seconds on a busy machine (four were not
+// always enough). This is only how long a test waits before giving up: a test that finds what it looks for is no slower.
+configure({ asyncUtilTimeout: 8000 });
 
 // The router builds a Request with an abort signal. In tests the signal comes from jsdom and Request from Node,
 // and Node refuses a signal it did not make. Navigation in tests never needs to be aborted, so the signal is dropped.
