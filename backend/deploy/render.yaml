@@ -1,11 +1,14 @@
-# A trial of the whole product on Render (render.com): the server with its screens, and a PostgreSQL database.
+# A working trial of the whole product on Render's free plan (render.com): the server with its screens, and a PostgreSQL
+# database. It starts empty, with one administrator, who creates the other accounts: what is entered there is real.
 # In the Render dashboard: New > Blueprint, choose this repository and branch, set "Blueprint Path" to
-# backend/deploy/render.yaml, and enter DEMO_PASSWORD when asked.
-# The site is then on https://<name>.onrender.com, filled with the demo's invented lab. See backend/docs/DEPLOY.md.
+# backend/deploy/render.yaml, and enter ADMIN_PASSWORD when asked. See backend/docs/DEPLOY.md, "A trial on Render".
 #
-# This file describes a TRIAL. For the lab's own records use backend/docs/DEPLOY.md ("On the lab's server"), or on Render:
-# paid plans for both parts (the free database is deleted after 30 days and has no backups), no DEMO_* settings,
-# and ADMIN_USERNAME + ADMIN_PASSWORD for the first administrator.
+# What the free plan does not give (render.com/docs/free), and what this file does about it:
+# - the database is deleted 30 days after it was made (14 more days to move to a paid plan), and has no backups;
+# - the site sleeps after about 15 minutes without a visit, and the next visit waits about a minute;
+# - no e-mail: free services cannot reach the ports of a mail server (25, 465, 587), so alerts are in the bell only;
+# - 512 MB of memory and a tenth of a processor: the password check is made lighter (SCRYPT_LOG_N below).
+# For the lab's own records: backend/docs/DEPLOY.md ("On the lab's server"), or paid plans for both parts here.
 services:
   - type: web
     name: madar-labs
@@ -28,17 +31,25 @@ services:
         value: "true"
       - key: TRUST_PROXY
         value: "true"
-      # while the database holds nothing at all, the demo's lab and its eight accounts are loaded. Nothing is ever erased.
-      - key: DEMO_ON_EMPTY
-        value: "true"
-      # the password of the demo accounts (12 characters or more): asked for in the dashboard, never written in this file
-      - key: DEMO_PASSWORD
+      # the first administrator, made at the first start while there is no account yet. The password (12 characters or
+      # more) is asked for in the dashboard, never written in this file; it works for three days and is replaced at the
+      # first sign-in, with an authenticator app set up at the same time (TWO_FACTOR, administrators by default).
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_NAME
+        value: Administrator
+      - key: ADMIN_PASSWORD
         sync: false
       # seals the authenticator keys of two-step sign-in: a random value Render makes once and keeps
       - key: SECRET_KEY
         generateValue: true
-      # Alerts by e-mail are off in this trial. To send them, add SMTP_URL, MAIL_FROM and PUBLIC_URL (this site's own
-      # https address) under the service's Environment in the dashboard: backend/docs/DEPLOY.md, "Alerts by e-mail".
+      # the server works as madar_app, which cannot change the schema nor erase the audit trail; Render makes the password
+      - key: APP_DB_PASSWORD
+        generateValue: true
+      # 2^15: 32 MB and a quarter of the time of the full check, so that four sign-ins at once fit in 512 MB.
+      # On a paid plan remove it (2^17, 128 MB each): every password is hashed again at the next sign-in of its owner.
+      - key: SCRYPT_LOG_N
+        value: 15
 
 databases:
   - name: madar-labs-db

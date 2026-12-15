@@ -182,14 +182,16 @@ On a host with no command line, set `DEMO_ON_EMPTY=true` and `DEMO_PASSWORD` ins
 
 ## A trial on the internet (Render)
 
-`backend/deploy/render.yaml` describes the whole product for [Render](https://render.com): the Docker image as a web service, a PostgreSQL database reachable only from it, https, and the demo loaded into the empty database.
+`backend/deploy/render.yaml` describes the whole product on Render's free plan: the Docker image as a web service, a PostgreSQL database reachable only from it, https, the restricted database role, and an empty database with one administrator. What is entered there is real: no invented data.
 
 1. Push the branch to GitHub.
-2. In the Render dashboard: **New → Blueprint**, choose the repository and the branch, set **Blueprint Path** to `backend/deploy/render.yaml`, and enter `DEMO_PASSWORD` (at least 12 characters) when asked.
-3. A few minutes later the site is on `https://<name>.onrender.com`; `/api/health` answers `{"ok":true}`. Sign in with one of the demo accounts.
-4. Check it from a developer machine: `LIVE_URL=https://<name>.onrender.com LIVE_PASSWORD=<that password> npm run e2e:live`
+2. In the Render dashboard: **New → Blueprint**, choose the repository and the branch, set **Blueprint Path** to `backend/deploy/render.yaml`, and enter `ADMIN_PASSWORD` (at least 12 characters) when asked. Render makes `SECRET_KEY` and the restricted role's password itself.
+3. A few minutes later the site is on `https://<name>.onrender.com`; `/api/health` answers `{"ok":true}`. Sign in as `admin`: the screen asks for a new password and sets up the authenticator app. Then create the lab's accounts under **Accounts**, and remove `ADMIN_PASSWORD` from the service's **Environment** (it is no longer used once an account exists).
+4. On the lab's domain, in Cloudflare (Render's guide: [Configuring Cloudflare DNS](https://render.com/docs/configure-cloudflare-dns)): in Render, **Settings → Custom Domains → Add**, e.g. `labo.<domain>`. In Cloudflare, **SSL/TLS → Overview: Full**, then **DNS → Add record**: CNAME, name `labo`, target `<name>.onrender.com`, proxy status **DNS only**. Once Render shows the certificate as issued, the record may be switched to **Proxied**.
 
-What the free plan means: the service sleeps after fifteen minutes without a visit and takes about a minute to wake; the free database is deleted thirty days after it was made and has no backups. It is a trial, not a place for the lab's records. For those, use paid plans there (and Render's own database backups), or the lab's server as described above.
+What the free plan means: the service sleeps after fifteen minutes without a visit and takes about a minute to wake (open the site a minute before showing it); the free database is deleted thirty days after it was made (fourteen more days to move it to a paid plan) and has no backups; free services cannot reach a mail server, so alerts stay in the bell; with 512 MB of memory and a tenth of a processor, the password check is lighter (`SCRYPT_LOG_N=15`). It is a trial, not a place for the lab's records. For those, use paid plans there (and Render's own database backups), or the lab's server as described above.
+
+To show the demo's invented lab there instead, replace the three `ADMIN_*` settings with `DEMO_ON_EMPTY=true` and a `DEMO_PASSWORD` of 12 characters or more, before the first start. Check either one from a developer machine with `LIVE_URL=https://<address> LIVE_PASSWORD=<that password> npm run e2e:live` (its checks use the demo's accounts).
 
 The server sends its pages and answers already compressed (brotli or gzip), so a proxy in front needs no compression of its own. Behind any such host or proxy: `COOKIE_SECURE=true` and `TRUST_PROXY=true`, and the proxy must pass `/api/events` on line by line (the live updates are one long answer). Render, Caddy and Traefik do; nginx is told to by the server itself (`X-Accel-Buffering: no`), but its `proxy_read_timeout` must stay above 30 seconds, which is the default. The screens trust that link only while its signs of life arrive (one as it opens, then one every 25 seconds); behind a proxy that holds them back, or without the link, they ask again by themselves and follow each other within fifteen seconds.
 
