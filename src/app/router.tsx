@@ -11,6 +11,7 @@ const ReportsPage = lazy(() => import("@/features/reports/reports-page").then((m
 const ArchivePage = lazy(() => import("@/features/archive/archive-page").then((m) => ({ default: m.ArchivePage })));
 const AccountsPage = lazy(() => import("@/features/account/accounts-page").then((m) => ({ default: m.AccountsPage })));
 const DevelopmentPage = lazy(() => import("@/features/development/development-page").then((m) => ({ default: m.DevelopmentPage })));
+const LabelsPage = lazy(() => import("@/features/labels/labels-page").then((m) => ({ default: m.LabelsPage })));
 
 /** One address per screen, so any record can be linked, reloaded or shared. */
 export const routes = [
@@ -25,6 +26,7 @@ export const routes = [
       { path: "/existing/:id?", element: <DevelopmentPage kind="existing" /> },
       { path: "/new/:id?", element: <DevelopmentPage kind="new" /> },
       { path: "/archive", element: <ArchivePage /> },
+      { path: "/labels", element: <LabelsPage /> },
       // accounts exist only with a server
       ...(LIVE ? [{ path: "/accounts", element: <AccountsPage /> }] : []),
     ],

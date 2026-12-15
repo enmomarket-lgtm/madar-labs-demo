@@ -17,4 +17,5 @@ export const SCREENS: [name: string, path: string, user: Role][] = [
   ["archive", "/archive", "mgr"],
   ["existing products", "/existing", "chem"],
   ["new products", "/new", "mgr"],
+  ["bag labels", "/labels", "wh"],
 ];

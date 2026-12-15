@@ -1,5 +1,5 @@
 /* The pieces of the frame that appear on every page: alerts, language and theme, the person, search. */
-import { Bell, Check, ClipboardCheck, FileText, FlaskConical, Globe, Layers, Moon, RotateCw, Search, Send, Sun, TestTube, TriangleAlert, User, Users } from "lucide-react";
+import { Bell, Check, ClipboardCheck, FileText, FlaskConical, Globe, Layers, Moon, RotateCw, Search, Send, Sun, Tag, TestTube, TriangleAlert, User, Users } from "lucide-react";
 import { lazy, Suspense, useMemo, useState, type ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
@@ -189,6 +189,7 @@ export function SearchButton() {
     ...modulesFor(user.id).map((m) => ({ id: m, icon: m === "raw" ? FlaskConical : Layers, label: t("mod." + m), to: MODULE_HOME[m] })),
     { id: "reports", icon: FileText, label: t("nav.reports"), to: "/raw/reports" },
     { id: "archive", icon: FileText, label: t("nav.register"), to: "/archive" },
+    { id: "labels", icon: Tag, label: t("nav.labels"), to: "/labels" },
   ];
   return (
     <>

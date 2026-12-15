@@ -130,5 +130,23 @@
     "en": "Our proposal: the archive has no time limit. Records stay on your own servers and are never deleted. If the lab wants a period (for example three or five years), it can be set. To confirm.",
     "fr": "Notre proposition : l’archive n’a pas de durée limite. Les dossiers restent sur vos serveurs et ne sont jamais supprimés. Si le labo veut une durée (par exemple trois ou cinq ans), elle peut être fixée. À confirmer.",
     "ar": "اقتراحنا: الأرشيف بلا مدة محددة. السجلات تبقى على خوادمكم ولا تُحذف. وإن أراد المختبر مدة (مثلاً ثلاث أو خمس سنوات) أمكن ضبطها. يحتاج تأكيداً."
+  },
+  "labelFlexUnit": {
+    "q": "Q-95",
+    "en": "The flex size keeps the unit written on your paper form, “13 M.L”. If M.L means millimetres, the label can say “13 mm”. To confirm.",
+    "fr": "La taille flex garde l’unité écrite sur votre formulaire papier, « 13 M.L ». Si M.L signifie millimètres, l’étiquette peut indiquer « 13 mm ». À confirmer.",
+    "ar": "مقاس الفليكس يبقى بالوحدة المكتوبة على نموذجكم الورقي «13 M.L». إن كانت M.L تعني ميليمتر يمكن أن يكتب الملصق «13 mm». يحتاج تأكيداً."
+  },
+  "labelMoisture": {
+    "q": "Q-96",
+    "en": "Moisture is printed as a percentage (%). Your paper form gives no unit for it. To confirm.",
+    "fr": "L’humidité est imprimée en pourcentage (%). Votre formulaire papier ne donne pas d’unité. À confirmer.",
+    "ar": "تُطبع الرطوبة كنسبة مئوية (%). نموذجكم الورقي لا يذكر وحدة لها. يحتاج تأكيداً."
+  },
+  "labelKept": {
+    "q": "Q-97",
+    "en": "Our proposal: anyone signed in can print bag labels, and a label is printed from this page without being saved. If each bag should be recorded in the system (to find its label again, or count a batch's bags and weight), the server can keep them. To confirm.",
+    "fr": "Notre proposition : toute personne connectée peut imprimer des étiquettes, et une étiquette est imprimée depuis cette page sans être enregistrée. Si chaque sac doit être enregistré dans le système (pour retrouver son étiquette, ou compter les sacs et le poids d’un lot), le serveur peut les garder. À confirmer.",
+    "ar": "اقتراحنا: يستطيع كل من سجّل الدخول طباعة ملصقات الأكياس، ويُطبع الملصق من هذه الصفحة دون أن يُحفظ. وإن وجب تسجيل كل كيس في النظام (لإيجاد ملصقه لاحقاً، أو لعدّ أكياس الدفعة ووزنها) أمكن للخادم حفظها. يحتاج تأكيداً."
   }
 }

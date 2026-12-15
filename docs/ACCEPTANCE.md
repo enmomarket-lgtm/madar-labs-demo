@@ -28,7 +28,7 @@ Written on 12 December 2026, before the change. Source: six voice notes from the
 17. **Application.** An optional field at registration: the product or factory where the material will be used, possibly in another country. On the first receipt of a material the form asks for it by name. It shows on the record and the archive search finds it.
 18. **Purchasing gets the reason.** For a concession or a rejection, Purchasing is told the decision and its reason. The warehouse is told the decision only and never sees the reason on its screens.
 19. **The archive keeps every record and deletes nothing.** How long records must be kept is the lab's decision (Q-94); until then nothing is deleted, and the archive promises no period.
-20. **Every point above that the lab has not confirmed word for word** carries a "≈" with its question number (Q-85, Q-91 to Q-94).
+20. **Every point above that the lab has not confirmed word for word** carries a "≈" with its question number (Q-85, Q-91 to Q-97).
 
 ## Screen sizes (12 December)
 
@@ -83,6 +83,7 @@ Each point is checked by the server's tests (`npm run server:test`) and, where a
 48. **Saved archive filters belong to the person,** so on a computer the lab shares one person's filters are not the next one's.
 49. **A file for an existing product is opened by the lab manager or the deputy** (14 December), who name the chemist in charge, as they do for samples. The form takes the formula in production, typed or pasted from a spreadsheet, and the properties to compare; it reads each line back, and refuses a formula that does not add up to 100 % or a chemist outside the team. That formula is V00 and is never changed; the chemist's changes are new versions beside it. The chemist sees the file on their home page.
 50. **A formula keeps the order it was written in:** components in the order they are added, properties as the lab lists them (the database used to sort them by length).
+51. **The label of a finished-product bag is printed from the product** (15 December, from the client's paper form "SER-PET LINE"). It has the form's eleven lines in the form's order, always in English; the batch, the bag and the weight in large type, the shift, the grade and the washing as marks, the units printed (kg, %). A line left empty prints empty, to be written by hand. A QR code repeats what is printed once the batch and the bag are given. Two labels on an A4 sheet with a line to cut, or one on A5. "Next bag" adds one to the bag number and clears its grade, weight and moisture. The labels are not kept in the product yet (Q-97); the unit of the flex size and of the moisture are to confirm (Q-95, Q-96).
 
 ## Not in this trial
 

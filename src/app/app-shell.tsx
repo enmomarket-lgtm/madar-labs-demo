@@ -1,5 +1,5 @@
 /* The frame inside a system: a rail with that system's pages, a top bar, and the page itself. */
-import { Archive, ArrowLeft, ChartColumn, FlaskConical, House, Inbox, Layers, Plus, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, ChartColumn, FlaskConical, House, Inbox, Layers, Plus, Tag, type LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
@@ -34,7 +34,8 @@ export function SimTag() {
 /** An open record: on a small screen it fills the page, and the top bar leads back to its list. */
 const listOf = (path: string) => /^\/(raw\/(work|materials)|existing|new)\/[^/]+$/.exec(path) ? path.replace(/\/[^/]+$/, "") : null;
 
-interface NavItem { to: string; icon: LucideIcon; label: string; end?: boolean; count?: number }
+/** `rail`: in the side rail only. A phone's tabs are full; it reaches the page from the home page and from search. */
+interface NavItem { to: string; icon: LucideIcon; label: string; end?: boolean; count?: number; rail?: boolean }
 const ring = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /** The pages of one system, for the person who is signed in. */
@@ -49,6 +50,8 @@ function useNavItems(module: ModuleId): NavItem[] {
     items.push({ to: "/raw/reports", icon: ChartColumn, label: t("nav.reports") });
   } else items.push({ to: module === "existing" ? "/existing" : "/new", icon: Layers, label: t("nav.files") });
   items.push({ to: "/archive", icon: Archive, label: t("nav.register") });
+  // the labels of finished-product bags are printed at a desk, next to a printer
+  items.push({ to: "/labels", icon: Tag, label: t("nav.labels"), rail: true });
   return items;
 }
 const canRegister = (role: string, module: ModuleId) => (role === "wh" || role === "mgr") && module === "raw";
@@ -56,7 +59,7 @@ const canRegister = (role: string, module: ModuleId) => (role === "wh" || role =
 /** A phone: the pages sit under the thumb, on the home screen too. Registering starts from a round button on the work list. */
 export function PhoneTabs({ module = "raw" }: { module?: ModuleId }) {
   const { t } = useTranslation(), { user } = useSession(), { pathname } = useLocation();
-  const items = useNavItems(module);
+  const items = useNavItems(module).filter((n) => !n.rail);
   return (
     <nav aria-label={t("nav.main")} className="relative flex flex-none items-stretch border-t border-border bg-card px-1 pb-[env(safe-area-inset-bottom)]">
       {canRegister(user.id, module) && pathname === "/raw/work" ? (

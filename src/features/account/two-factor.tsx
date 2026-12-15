@@ -1,13 +1,13 @@
 /* Two-step sign-in: setting up an authenticator app, keeping its recovery codes, replacing the phone, switching it off.
    Only with a server. The same set-up serves the page an administrator cannot pass without it, and the menu's dialog. */
 import { Check, Copy, Download, ExternalLink, KeyRound, RefreshCw, ShieldCheck, ShieldOff, Smartphone } from "lucide-react";
-import { useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { encode } from "uqr";
 import { useConfirmIdentity, useNewRecoveryCodes, useSetMe, useTwoFactorConfirm, useTwoFactorOff, useTwoFactorStart, type Proof } from "@/api/auth";
 import { useSession } from "@/app/session";
 import { Field } from "@/components/field";
+import { QrCode } from "@/components/qr-code";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { Person } from "@/domain/types";
@@ -130,26 +130,6 @@ export function RecoveryCodes({ codes, username, onKept }: { codes: string[]; us
  * Setting up the app, from the password to the recovery codes. `replacing`: the app is on, and a new phone takes its place
  * (the old one's code is asked too). `onDone` receives the person as the server now sees them, once the codes are kept.
  */
-/**
- * The app's address (key included) as a QR code, drawn on this page: the key is never sent anywhere to have a picture
- * made of it. Black on white whatever the theme, with the quiet margin of four squares the standard asks, so any phone
- * camera reads it.
- */
-function QrCode({ text, label }: { text: string; label: string }) {
-  const { size, path } = useMemo(() => {
-    const { data, size } = encode(text, { ecc: "M", border: 4 });
-    let path = "";
-    data.forEach((row, y) => row.forEach((dark, x) => { if (dark) path += `M${x} ${y}h1v1h-1z`; }));
-    return { size, path };
-  }, [text]);
-  return (
-    <svg role="img" aria-label={label} viewBox={`0 0 ${size} ${size}`} shapeRendering="crispEdges" className="size-52 self-center rounded-xl border border-line" data-qr>
-      <rect width={size} height={size} fill="#fff" />
-      <path d={path} fill="#000" />
-    </svg>
-  );
-}
-
 export function SetUpApp({ user, replacing, onDone, extra }: { user: Person; replacing: boolean; onDone: (user: Person) => void; extra?: ReactNode }) {
   const { t } = useTranslation();
   const start = useTwoFactorStart(), confirm = useTwoFactorConfirm();
@@ -171,7 +151,9 @@ export function SetUpApp({ user, replacing, onDone, extra }: { user: Person; rep
       <p className="text-[0.875rem] text-ink-2">{t("acc.tf.apps")}</p>
       <div className="flex flex-col gap-2">
         <p className="text-[0.875rem] font-medium">{t("acc.tf.step1")}</p>
-        <QrCode text={start.data.uri} label={t("acc.tf.qr")} />
+        {/* the app's address, key included, drawn on this page (the key is never sent anywhere to have a picture made of it),
+            black on white whatever the theme, with the quiet margin of four squares the standard asks, so any phone camera reads it */}
+        <QrCode text={start.data.uri} label={t("acc.tf.qr")} className="size-52 self-center rounded-xl border border-line" />
         <p className="text-[0.8125rem] text-ink-2">{t("acc.tf.orKey")}</p>
         <p dir="ltr" className="rounded-2xl border border-line bg-card px-4 py-3 text-center font-mono text-[1rem] font-semibold tracking-wide break-all select-all" data-key>{start.data.key}</p>
         <div className="flex flex-wrap gap-2">

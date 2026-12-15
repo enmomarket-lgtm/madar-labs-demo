@@ -1,6 +1,6 @@
 /* Home: the first thing anyone sees. Three pictures, one per system, each saying what waits for you.
    On a phone, what waits comes first as one card, and the systems are short rows under it. */
-import { Archive, ArrowRight, ChevronRight } from "lucide-react";
+import { Archive, ArrowRight, ChevronRight, Tag } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -111,6 +111,8 @@ export function HomePage() {
                   </Link>
                 ))}
               </section>
+              {/* the tabs hold the pages of a system; the bag labels are reached from here */}
+              <Link to="/labels" className="inline-flex h-11 items-center gap-2 self-start rounded-full px-3 font-medium text-primary-text outline-none hover:bg-primary-soft focus-visible:ring-3 focus-visible:ring-ring/50"><Tag aria-hidden className="size-4" />{t("hm.labels")}</Link>
               <SimTag />
             </>
           ) : <>
@@ -135,6 +137,7 @@ export function HomePage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link to="/archive" className="inline-flex h-9 items-center gap-2 rounded-full px-3 font-medium text-primary-text outline-none hover:bg-primary-soft focus-visible:ring-3 focus-visible:ring-ring/50"><Archive aria-hidden className="size-4" />{t("hm.archive")}</Link>
+            <Link to="/labels" className="inline-flex h-9 items-center gap-2 rounded-full px-3 font-medium text-primary-text outline-none hover:bg-primary-soft focus-visible:ring-3 focus-visible:ring-ring/50"><Tag aria-hidden className="size-4" />{t("hm.labels")}</Link>
             <span className="flex-1" /><SimTag />
           </div>
           </>}
