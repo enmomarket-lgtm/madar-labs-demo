@@ -1,17 +1,24 @@
 #!/usr/bin/env bash
-# The product on the lab's own server, behind a Cloudflare Tunnel (docs/DEPLOY.md). Run on the server, in the product's folder.
+# The product on the lab's own server, behind a Cloudflare Tunnel (backend/docs/DEPLOY.md). Run on the server, in the product's folder.
 #
-#   bash ops/server.sh install <address>   once: writes .env, starts everything, waits until the site answers
-#                                           <address> is where people will open it, for example labo.example.com
-#   bash ops/server.sh update               after new code arrived (ops/ship.sh does this): a backup first, then the new version
-#   bash ops/server.sh rollback             back to the version before the last update (the database stays as it is)
+#   bash backend/deploy/ops/server.sh install <address>   once: writes .env, starts everything, waits until the site answers
+#                                                          <address> is where people will open it, for example labo.example.com
+#   bash backend/deploy/ops/server.sh update               after new code arrived (ship.sh does this): a backup, then the new version
+#   bash backend/deploy/ops/server.sh rollback             back to the version before the last update (the database stays as it is)
 #
 # The site listens on this server only (127.0.0.1); the tunnel brings it to the internet over https.
 # Settings that would open it otherwise are refused (see check_settings).
 set -euo pipefail
 # .env holds the database passwords and the key of two-step sign-in: every file written here is for this server's owner only
 umask 077
+# everything happens in backend/deploy, beside docker-compose.yml and its .env; the product's folder is two levels up
 cd "$(dirname "$0")/.."
+ROOT="$(cd ../.. && pwd)"
+
+# An installation made before the backend had a folder of its own kept .env and the backups at the top: they move here
+# once, so its passwords and its database are found again.
+[[ -f .env || ! -f "$ROOT/.env" ]] || { mv "$ROOT/.env" .env; echo "Moved .env from $ROOT to $(pwd)."; }
+[[ -e backups || ! -d "$ROOT/backups" ]] || { mv "$ROOT/backups" backups; echo "Moved backups/ from $ROOT to $(pwd)."; }
 
 usage() { sed -n '4,7p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
@@ -31,7 +38,7 @@ value_of() { sed -n "s/^$1=//p" .env | tail -1 | sed "s/^['\"]//; s/['\"]\$//"; 
 # authenticator keys. Never replaced once set: a new SECRET_KEY would make every authenticator app unreadable.
 ensure_secrets() {
   [[ -n "$(value_of APP_DB_PASSWORD)" ]] || { set_key APP_DB_PASSWORD "$(openssl rand -hex 24)"; echo "APP_DB_PASSWORD made: the server works as a role that cannot erase the audit trail."; }
-  [[ -n "$(value_of SECRET_KEY)" ]] || { set_key SECRET_KEY "$(openssl rand -hex 32)"; echo "SECRET_KEY made: keep a copy of .env apart from the backups (docs/DEPLOY.md)."; }
+  [[ -n "$(value_of SECRET_KEY)" ]] || { set_key SECRET_KEY "$(openssl rand -hex 32)"; echo "SECRET_KEY made: keep a copy of .env apart from the backups (backend/docs/DEPLOY.md)."; }
   chmod 600 .env
 }
 
@@ -59,14 +66,14 @@ wait_ready() {
     if curl -fsS "http://127.0.0.1:$port/api/health" >/dev/null 2>&1; then echo "The site answers on this server, port $port."; return 0; fi
     sleep 2
   done
-  echo "The site did not answer within three minutes. See: docker compose logs app" >&2
+  echo "The site did not answer within three minutes. See, in $(pwd): docker compose logs app" >&2
   return 1
 }
 
 accounts() { docker compose exec -T db psql -U madar -d madar -tAc "select count(*) from users" 2>/dev/null | tr -d '[:space:]'; }
 
 need_docker() {
-  docker compose version >/dev/null 2>&1 || { echo "Docker with its compose plugin is needed first (docs/DEPLOY.md)." >&2; exit 1; }
+  docker compose version >/dev/null 2>&1 || { echo "Docker with its compose plugin is needed first (backend/docs/DEPLOY.md)." >&2; exit 1; }
 }
 
 install() {
@@ -112,10 +119,10 @@ install() {
   fi
   cat <<EOF
 
-Installed. Next, in docs/DEPLOY.md:
+Installed. Next, in backend/docs/DEPLOY.md:
   1. the Cloudflare Tunnel: https://$address to http://localhost:$(port_of_env)
   2. sign in at https://$address as "$(sed -n 's/^ADMIN_USERNAME=//p' .env)" and choose your own password
-  3. e-mail alerts: SMTP_URL and MAIL_FROM in .env, then: docker compose up -d
+  3. e-mail alerts: SMTP_URL and MAIL_FROM in $(pwd)/.env, then, in that folder: docker compose up -d
 EOF
 }
 
@@ -132,16 +139,16 @@ backup_now() {
 }
 
 update() {
-  [[ -f .env ]] || { echo "Not installed yet: bash ops/server.sh install <address>" >&2; exit 1; }
+  [[ -f .env ]] || { echo "Not installed yet: bash backend/deploy/ops/server.sh install <address>" >&2; exit 1; }
   need_docker
   # building a new version and a new backup both need room; a full disk stops the database itself
   if (( $(free_mb) < 2048 )); then
-    echo "Less than 2 GB free on this disk ($(free_mb) MB). Make room first (old copies in backups/, docker image prune) and try again." >&2
+    echo "Less than 2 GB free on this disk ($(free_mb) MB). Make room first (old copies in $(pwd)/backups, docker image prune) and try again." >&2
     exit 1
   fi
   check_settings
   # a copy of the database first: a new version may change its tables, and this copy is the way back. No copy, no update.
-  backup_now || { echo "The backup failed, so nothing was updated. See: docker compose logs backup" >&2; exit 1; }
+  backup_now || { echo "The backup failed, so nothing was updated. See, in $(pwd): docker compose logs backup" >&2; exit 1; }
   ensure_secrets
   # the database's image gets its security fixes (same major version), and the product is built on a fresh base image
   docker compose pull db backup
@@ -153,16 +160,23 @@ update() {
   (( $(free_mb) < 5120 )) && echo "Note: less than 5 GB free on this disk ($(free_mb) MB)." || true
 }
 
-# The code of the version before the last update, which ops/ship.sh keeps on this server. The database is not touched:
-# to bring its records back too, put back the copy made just before the update (docs/DEPLOY.md, Backups).
+# The code of the version before the last update, which ship.sh keeps on this server. The database is not touched:
+# to bring its records back too, put back the copy made just before the update (backend/docs/DEPLOY.md, Backups).
 rollback() {
   [[ -f .env ]] || { echo "Not installed yet." >&2; exit 1; }
   need_docker
-  local repo; repo="$(pwd).git"
+  # ship.sh keeps the code's history beside the product's folder: /opt/madar-labs.git for /opt/madar-labs
+  local repo; repo="$ROOT.git"
   git --git-dir="$repo" rev-parse -q --verify refs/heads/live-prev >/dev/null \
-    || { echo "No earlier version is kept here (one is kept from the second update sent by ops/ship.sh on)." >&2; exit 1; }
-  git --git-dir="$repo" --work-tree="$(pwd)" reset -q --hard live-prev
+    || { echo "No earlier version is kept here (one is kept from the second update sent by ship.sh on)." >&2; exit 1; }
+  git --git-dir="$repo" --work-tree="$ROOT" reset -q --hard live-prev
   echo "Back to $(git --git-dir="$repo" log -1 --format='%h %s' live-prev)"
+  # a version from before the backend had a folder of its own runs from the top of the product's folder
+  if [[ ! -f docker-compose.yml && -f "$ROOT/docker-compose.yml" ]]; then
+    mv .env "$ROOT/.env"; [[ ! -d backups || -e "$ROOT/backups" ]] || mv backups "$ROOT/backups"
+    cd "$ROOT"
+    echo "That version keeps .env at the top of $ROOT: moved back there."
+  fi
   check_settings
   docker compose up -d --build
   wait_ready

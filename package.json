@@ -11,16 +11,16 @@
     "dev": "vite",
     "dev:live": "vite --mode live",
     "build": "tsc --noEmit && vite build && node scripts/spa-fallback.mjs",
-    "build:live": "tsc --noEmit && vite build --mode live --outDir server/public --emptyOutDir && node scripts/compress.mjs server/public",
+    "build:live": "tsc --noEmit && vite build --mode live --outDir backend/public --emptyOutDir && node backend/scripts/compress.mjs backend/public",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "e2e:live": "playwright test -c playwright.live.config.ts",
+    "e2e:live": "playwright test -c backend/e2e-live/playwright.config.ts",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
-    "server:dev": "npm --prefix server run dev",
-    "server:test": "npm --prefix server test"
+    "backend:dev": "npm --prefix backend run dev",
+    "backend:test": "npm --prefix backend test"
   },
   "dependencies": {
     "@fontsource-variable/cairo": "^5.3.0",

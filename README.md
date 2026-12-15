@@ -5,7 +5,9 @@ The lab system: receiving and quality control of raw materials, plus an early co
 It runs in two ways, from the same screens:
 
 - **The demo** (`npm run dev`): no server. All suppliers, people, lots and results are invented and live in the browser. This is what GitHub Pages publishes, to test the interactions with the client.
-- **The product** (`server/`): accounts with passwords, the records in PostgreSQL, and a server that decides who may do and see what. Installing it on a machine of the lab: [docs/DEPLOY.md](docs/DEPLOY.md).
+- **The product** (`backend/`): accounts with passwords, the records in PostgreSQL, and a server that decides who may do and see what. Installing it on a machine of the lab: [backend/docs/DEPLOY.md](backend/docs/DEPLOY.md).
+
+The screens are at the top of the repository (`src/`, `e2e/`); everything of the server is in one folder, `backend/`: its code, database, tests, Docker files, install scripts and guides.
 
 ## Run the demo
 
@@ -24,23 +26,23 @@ Needs PostgreSQL 14 or newer, with an empty database.
 
 ```bash
 npm install
-npm --prefix server install
-cp server/.env.example server/.env     # then set DATABASE_URL, and DEMO_PASSWORD (12 characters or more) in it
-npm --prefix server run seed:demo      # optional: the demo's invented lab, with one account per role
-npm run server:dev                     # the server, http://127.0.0.1:8787
+npm --prefix backend install
+cp backend/.env.example backend/.env   # then set DATABASE_URL, and DEMO_PASSWORD (12 characters or more) in it
+npm --prefix backend run seed:demo     # optional: the demo's invented lab, with one account per role
+npm run backend:dev                    # the server, http://127.0.0.1:8787
 npm run dev:live                       # the screens, http://localhost:5173, talking to that server
 ```
 
-Without `seed:demo` the database starts empty and the server creates the first administrator from `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `server/.env`. With it, the accounts are `ksow` (warehouse), `mndiaye` (quality), `omansour` (deputy), `adiop`, `sfall`, `nkane` (chemists), `fhaddad` (lab manager, administrator) and `rgueye` (Purchasing); their password is the `DEMO_PASSWORD` of `server/.env`.
+Without `seed:demo` the database starts empty and the server creates the first administrator from `ADMIN_USERNAME` and `ADMIN_PASSWORD` in `backend/.env`. With it, the accounts are `ksow` (warehouse), `mndiaye` (quality), `omansour` (deputy), `adiop`, `sfall`, `nkane` (chemists), `fhaddad` (lab manager, administrator) and `rgueye` (Purchasing); their password is the `DEMO_PASSWORD` of `backend/.env`.
 
-`npm run build:live` builds the screens into `server/public`, with a compressed copy beside each file; `npm --prefix server run build && npm --prefix server start` then serves the whole product from one address, which is what the Docker image does.
+`npm run build:live` builds the screens into `backend/public`, with a compressed copy beside each file; `npm --prefix backend run build && npm --prefix backend start` then serves the whole product from one address, which is what the Docker image does.
 
 ## Check it
 
 ```bash
 npm run check      # lint, type check, unit and component tests, production build
 npm run e2e        # workflows and accessibility in a real browser (run `npm run build` first)
-npm run server:test  # the server against a real PostgreSQL: set TEST_DATABASE_URL to a database made for tests (it is emptied)
+npm run backend:test # the server against a real PostgreSQL: set TEST_DATABASE_URL to a database made for tests (it is emptied)
 npm run e2e:live   # a running system through the browser: sign-in, a certificate file, live updates, Excel, printing
 ```
 
@@ -55,10 +57,10 @@ npm run e2e:live   # a running system through the browser: sign-in, a certificat
 | `src/app` | Session (person, language, theme), router, the frame around every page. |
 | `src/components` | Shared building blocks. `ui/` is shadcn/ui. |
 | `src/features` | One folder per screen: `home`, `work`, `materials`, `reports`, `archive`, `development`, and `account` (sign-in, passwords, the accounts page; only with a server). |
-| `server` | The server: Fastify and PostgreSQL. `src/receipts.ts` holds every step of a receipt, `src/present.ts` what each role is sent, `src/auth.ts` sign-in and sessions, `src/mail.ts` the alerts sent by e-mail, `migrations/` the database schema, `test/` its tests. It imports the rules of `src/domain`, so the screens and the server judge a result with the same code. |
+| `backend` | The server: Fastify and PostgreSQL, a package of its own. `src/receipts.ts` holds every step of a receipt, `src/present.ts` what each role is sent, `src/auth.ts` sign-in and sessions, `src/mail.ts` the alerts sent by e-mail, `migrations/` the database schema, `test/` its tests. It imports the rules of `src/domain`, so the screens and the server judge a result with the same code. `deploy/`: the Docker image, `docker-compose.yml`, the install and backup scripts (`ops/`) and the Render trial. `e2e-live/`: browser checks of a running system. `docs/`: [installing the product](backend/docs/DEPLOY.md) and the [security review](backend/docs/SECURITY-REVIEW.md). |
 | `src/i18n` | Arabic, French and English wording. |
 | `e2e` | Browser tests. |
-| `docs` | [Acceptance criteria](docs/ACCEPTANCE.md), [conventions](docs/CONVENTIONS.md), [installing the product](docs/DEPLOY.md). |
+| `docs` | [Acceptance criteria](docs/ACCEPTANCE.md), [conventions](docs/CONVENTIONS.md). |
 
 Stack: React 19, TypeScript (strict), Vite, Tailwind CSS 4, shadcn/ui on Radix, React Router, TanStack Query, i18next, Vitest, Playwright with axe. Server: Node, Fastify 5, PostgreSQL, Vitest.
 
@@ -75,12 +77,12 @@ Stack: React 19, TypeScript (strict), Vite, Tailwind CSS 4, shadcn/ui on Radix, 
 - **Files.** The supplier's certificate is a real file (PDF, JPEG or PNG, up to 10 MB), checked by its content, kept in the database with the receipt and opened from it by anyone who may see the receipt.
 - **Excel and PDF.** The archive is exported to a real `.xlsx` (text only: no cell is a formula). The standards are imported from an `.xlsx`, checked row by row before anything is saved. Reports, the archive list and the lab's forms print through the browser, which is also how a PDF is saved.
 - **Live updates.** A step saved by one person reaches the other open screens at once (PostgreSQL `LISTEN/NOTIFY`, sent to the browsers as server-sent events); the screens trust that link only while its signs of life arrive, so if it drops, or a proxy holds it back, they ask again every fifteen seconds instead.
-- **Alerts by e-mail.** Once the server is given a mail server (`SMTP_URL`, `MAIL_FROM`), every alert of the bell is also sent to the people it is for, at the address the administrator put on their account, in their own language, with a link to the record. A letter waits a minute before it leaves, so a typing mistake put right at once is never sent; one the mail server refuses is tried again for a day. Each person can switch their own off. See [docs/DEPLOY.md](docs/DEPLOY.md).
-- **Backups.** With Docker Compose a `backup` service writes a dated copy of the database every day and `ops/restore.sh` puts one back: see [docs/DEPLOY.md](docs/DEPLOY.md).
+- **Alerts by e-mail.** Once the server is given a mail server (`SMTP_URL`, `MAIL_FROM`), every alert of the bell is also sent to the people it is for, at the address the administrator put on their account, in their own language, with a link to the record. A letter waits a minute before it leaves, so a typing mistake put right at once is never sent; one the mail server refuses is tried again for a day. Each person can switch their own off. See [backend/docs/DEPLOY.md](backend/docs/DEPLOY.md).
+- **Backups.** With Docker Compose a `backup` service writes a dated copy of the database every day and `backend/deploy/ops/restore.sh` puts one back: see [backend/docs/DEPLOY.md](backend/docs/DEPLOY.md).
 
 ## Still the installer's job
 
-The chosen host is a rented server (a Hostinger VPS) behind a Cloudflare Tunnel on the lab's domain: `ops/ship.sh` sends the code to it and `ops/server.sh` installs or updates it there, step by step in [docs/DEPLOY.md](docs/DEPLOY.md). The lab still provides the server, the domain on Cloudflare and a mailbox for the alerts; copying the backups to another machine and monitoring remain to set up. A trial on the internet is described there too (`render.yaml`).
+The chosen host is a rented server (a Hostinger VPS) behind a Cloudflare Tunnel on the lab's domain: `backend/deploy/ops/ship.sh` sends the code to it and `backend/deploy/ops/server.sh` installs or updates it there, step by step in [backend/docs/DEPLOY.md](backend/docs/DEPLOY.md). The lab still provides the server, the domain on Cloudflare and a mailbox for the alerts; copying the backups to another machine and monitoring remain to set up. A trial on the internet is described there too (`backend/deploy/render.yaml`).
 
 ## Publishing
 

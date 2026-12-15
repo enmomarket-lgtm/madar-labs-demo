@@ -13,7 +13,7 @@ const root = mkdtempSync(join(tmpdir(), "madar-web-"));
 mkdirSync(join(root, "assets"));
 writeFileSync(join(root, "index.html"), "<!doctype html><title>Madar Labs</title>");
 writeFileSync(join(root, "assets", "app-abc123.js"), "console.log(1)");
-// a file of some size, with the compressed copies the build leaves beside it (scripts/compress.mjs)
+// a file of some size, with the compressed copies the build leaves beside it (backend/scripts/compress.mjs)
 const BIG = "console.log('the screens of the lab');\n".repeat(400);
 writeFileSync(join(root, "assets", "big-def456.js"), BIG);
 writeFileSync(join(root, "assets", "big-def456.js.br"), brotliCompressSync(Buffer.from(BIG)));

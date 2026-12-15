@@ -77,9 +77,9 @@ async function main() {
     if (process.env.NODE_ENV === "production" && !has("force")) throw new Error("seed-demo is for trying the product, not for the live system.");
     const password = process.env.DEMO_PASSWORD ?? "";
     const problem = passwordProblem(password);
-    if (problem) throw new Error(`Set DEMO_PASSWORD in server/.env first. ${problem}`);
+    if (problem) throw new Error(`Set DEMO_PASSWORD in backend/.env first. ${problem}`);
     const out = await seedDemo(db, { now: Date.now(), password });
-    console.log(`Demo loaded: ${out.receipts} receipts. Accounts (password: the DEMO_PASSWORD of server/.env): ${out.accounts.join(", ")}`);
+    console.log(`Demo loaded: ${out.receipts} receipts. Accounts (password: the DEMO_PASSWORD of backend/.env): ${out.accounts.join(", ")}`);
   } else if (command === "reindex") {
     // the archive's search lines are written again from the records themselves: after a restore, or if a search looks wrong
     await migrate(db);

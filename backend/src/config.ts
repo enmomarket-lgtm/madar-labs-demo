@@ -1,4 +1,4 @@
-/** Settings come from the environment (and from server/.env when it exists). */
+/** Settings come from the environment (and from backend/.env when it exists). */
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { secretFrom } from "./totp";

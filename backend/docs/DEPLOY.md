@@ -6,13 +6,14 @@ One machine runs everything: the database (PostgreSQL) and the server, which als
 
 ## With Docker (recommended)
 
-Needs a machine with Docker Engine and the Compose plugin. On a server reached through a tunnel, `bash ops/server.sh install <address>` does all of this by itself (see the last sections). By hand:
+Needs a machine with Docker Engine and the Compose plugin. Everything for Docker is in `backend/deploy`: `docker-compose.yml`, the image, its `.env`, and the scripts in `ops`. **Every `docker compose` command of this guide is run in that folder.** On a server reached through a tunnel, `bash backend/deploy/ops/server.sh install <address>` does all of this by itself (see the last sections). By hand, from the top of the repository:
 
 ```bash
+cd backend/deploy
 cp .env.example .env && chmod 600 .env
 ```
 
-Open `.env` and set:
+Open `backend/deploy/.env` and set:
 
 - `POSTGRES_PASSWORD` and `APP_DB_PASSWORD`: two database passwords, each `openssl rand -hex 24`. The first is the owner's, used at start to update the tables; the second is the role the server then works as (`madar_app`), which cannot change the tables' shape nor change or erase the audit trail.
 - `SECRET_KEY`: `openssl rand -hex 32`. It seals the authenticator keys of two-step sign-in in the database. Keep a copy of `.env` somewhere safe, **apart from the backups**: a backup without this key does not give away anyone's second step.
@@ -55,7 +56,7 @@ What the product does by itself, and what is left to the people who run it.
 - **Guessing.** Eight wrong passwords from one place lock that name there for fifteen minutes; twenty from anywhere lock it everywhere, except in the browsers where that person signed in before, so that nobody can lock a colleague out from outside. Five wrong codes in a day lock the second step until the next day or a reset. Every refusal is in the audit trail.
 - **Passwords.** At least 12 characters; the commonest passwords, simple runs (`123456789012`, `aaaaaaaaaaaa`), the product's name and the person's own name or username are refused. They are stored with scrypt, never readable.
 - **The audit trail.** The server works as the database role `madar_app` (with `APP_DB_PASSWORD`), which can add lines to `audit_log` and read them, never change, delete or empty them, and cannot change the tables. Only the owner (`POSTGRES_PASSWORD`) can, from the server's command line.
-- **Left to you:** keep the server's system up to date (`unattended-upgrades` on Ubuntu), keep `.env` readable by its owner only (`ops/server.sh` does), copy the backups off the server, and put Cloudflare Access in front of the address (below).
+- **Left to you:** keep the server's system up to date (`unattended-upgrades` on Ubuntu), keep `.env` readable by its owner only (`backend/deploy/ops/server.sh` does), copy the backups off the server, and put Cloudflare Access in front of the address (below).
 
 ## Backups
 
@@ -120,7 +121,7 @@ git pull
 docker compose pull db backup && docker compose build --pull && docker compose up -d
 ```
 
-The server brings the database up to date by itself when it starts (`server/migrations`). Take a backup first. `ops/server.sh update` does all of it, the backup included.
+The server brings the database up to date by itself when it starts (`backend/migrations`). Take a backup first. `backend/deploy/ops/server.sh update` does all of it, the backup included.
 
 ## Settings
 
@@ -175,16 +176,16 @@ Never on the installation the lab works in: this **erases every account and ever
 docker compose exec -e DEMO_PASSWORD=<12 characters or more, for the demo accounts> app node dist/cli.js seed-demo --force
 ```
 
-The accounts are listed in the [README](../README.md).
+The accounts are listed in the [README](../../README.md).
 
-On a host with no command line, set `DEMO_ON_EMPTY=true` and `DEMO_PASSWORD` instead: at start, a database that holds no account and no record at all receives the demo. It never erases anything, and does nothing once the database holds something. Do not set it on the lab's own installation: `ops/server.sh` refuses it there unless run with `MADAR_TRIAL=1`.
+On a host with no command line, set `DEMO_ON_EMPTY=true` and `DEMO_PASSWORD` instead: at start, a database that holds no account and no record at all receives the demo. It never erases anything, and does nothing once the database holds something. Do not set it on the lab's own installation: `backend/deploy/ops/server.sh` refuses it there unless run with `MADAR_TRIAL=1`.
 
 ## A trial on the internet (Render)
 
-`render.yaml` at the root describes the whole product for [Render](https://render.com): the Docker image as a web service, a PostgreSQL database reachable only from it, https, and the demo loaded into the empty database.
+`backend/deploy/render.yaml` describes the whole product for [Render](https://render.com): the Docker image as a web service, a PostgreSQL database reachable only from it, https, and the demo loaded into the empty database.
 
 1. Push the branch to GitHub.
-2. In the Render dashboard: **New → Blueprint**, choose the repository and the branch, and enter `DEMO_PASSWORD` (at least 12 characters) when asked.
+2. In the Render dashboard: **New → Blueprint**, choose the repository and the branch, set **Blueprint Path** to `backend/deploy/render.yaml`, and enter `DEMO_PASSWORD` (at least 12 characters) when asked.
 3. A few minutes later the site is on `https://<name>.onrender.com`; `/api/health` answers `{"ok":true}`. Sign in with one of the demo accounts.
 4. Check it from a developer machine: `LIVE_URL=https://<name>.onrender.com LIVE_PASSWORD=<that password> npm run e2e:live`
 
@@ -197,6 +198,7 @@ The server sends its pages and answers already compressed (brotli or gzip), so a
 To show the product to someone far away without any hosting account: run it with Docker on a machine, then open a [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/) to it.
 
 ```bash
+cd backend/deploy
 # in .env: TRUST_PROXY=true, and for a trial DEMO_ON_EMPTY=true with a DEMO_PASSWORD of your own (12 characters or more)
 docker compose up -d --build
 cloudflared tunnel --no-autoupdate --url http://localhost:8787    # prints https://<random words>.trycloudflare.com
@@ -206,7 +208,7 @@ The link is https, changes each time the tunnel starts, and works only while tha
 
 ## The lab's own host on the internet: a rented server behind a Cloudflare Tunnel
 
-The chosen setup for daily work: a rented Linux server (a Hostinger VPS, KVM 2) that runs the product with Docker exactly as above, reached through a Cloudflare Tunnel on the lab's own domain. The server opens no port to the internet for the product, and Cloudflare holds the https certificate. Two scripts do the work: `ops/ship.sh` sends the code from a developer's machine, and `ops/server.sh` installs or updates it on the server.
+The chosen setup for daily work: a rented Linux server (a Hostinger VPS, KVM 2) that runs the product with Docker exactly as above, reached through a Cloudflare Tunnel on the lab's own domain. The server opens no port to the internet for the product, and Cloudflare holds the https certificate. Two scripts do the work: `backend/deploy/ops/ship.sh` sends the code from a developer's machine, and `backend/deploy/ops/server.sh` installs or updates it on the server.
 
 ### What the lab provides
 
@@ -225,22 +227,22 @@ The chosen setup for daily work: a rented Linux server (a Hostinger VPS, KVM 2) 
      IdentityFile ~/.ssh/<the key given to Hostinger>
    ```
 
-2. Send the code: `bash ops/ship.sh madar-lab`. It goes to `/opt/madar-labs` on the server (another folder can follow the host's name). Only committed work travels.
-3. On the server, start it: `ssh madar-lab`, then `cd /opt/madar-labs && bash ops/server.sh install labo.<domain>`. It asks the first administrator's password without showing it, writes `.env` readable by its owner only (two database passwords and a `SECRET_KEY` of its own, https, and `PORT=127.0.0.1:8787` so that the site is reachable from the server itself only), starts everything, waits until the site answers, then removes that first password from `.env`. It refuses settings that would open the site beyond the server (`PORT` without `127.0.0.1:`, `COOKIE_SECURE=false`) unless run with `MADAR_LAN=1`, and the demo (`DEMO_ON_EMPTY`) unless run with `MADAR_TRIAL=1`. If port 8787 is already used on that server, it says so: run it again with `MADAR_PORT=<a free port>` in front, and use that port below.
+2. Send the code: `bash backend/deploy/ops/ship.sh madar-lab`. It goes to `/opt/madar-labs` on the server (another folder can follow the host's name). Only committed work travels.
+3. On the server, start it: `ssh madar-lab`, then `cd /opt/madar-labs && bash backend/deploy/ops/server.sh install labo.<domain>`. It asks the first administrator's password without showing it, writes `.env` readable by its owner only (two database passwords and a `SECRET_KEY` of its own, https, and `PORT=127.0.0.1:8787` so that the site is reachable from the server itself only), starts everything, waits until the site answers, then removes that first password from `.env`. It refuses settings that would open the site beyond the server (`PORT` without `127.0.0.1:`, `COOKIE_SECURE=false`) unless run with `MADAR_LAN=1`, and the demo (`DEMO_ON_EMPTY`) unless run with `MADAR_TRIAL=1`. If port 8787 is already used on that server, it says so: run it again with `MADAR_PORT=<a free port>` in front, and use that port below.
 4. The tunnel: in Cloudflare One, **Networks → Tunnels → Create a tunnel → Cloudflared**, choose Debian, and run on the server the commands it shows. The last one, `sudo cloudflared service install <token>`, keeps the tunnel running through restarts; the token is a secret, so it goes on the server only. Then, in the tunnel, **Routes → Add route → Published application**: the hostname `labo.<domain>`, and the service `http://localhost:8787`.
 5. Open `https://labo.<domain>`, sign in as `admin` with the first password, choose your own, and set up the authenticator app (keep the recovery codes on paper). Then make the accounts of the lab (Accounts, in the person's menu).
-6. E-mail alerts: in `/opt/madar-labs/.env`, `SMTP_URL` and `MAIL_FROM` (see "Alerts by e-mail"; Hostinger Email is `smtps://<mailbox>:<password>@smtp.hostinger.com:465`), then `docker compose up -d`.
+6. E-mail alerts: in `/opt/madar-labs/backend/deploy/.env`, `SMTP_URL` and `MAIL_FROM` (see "Alerts by e-mail"; Hostinger Email is `smtps://<mailbox>:<password>@smtp.hostinger.com:465`), then, in that folder, `docker compose up -d`.
 
 ### Updating
 
-From the developer's machine: `bash ops/ship.sh madar-lab`. It sends the last commit of the branch, once it is pushed to the shared repository (`ALLOW_UNPUSHED=1` sends it anyway), and on the server makes one more backup copy, refreshes the database image, builds the new version on a fresh base image, starts it and waits until the site answers. A file removed from the code is removed on the server too; `.env` and the backups stay as they are.
+From the developer's machine: `bash backend/deploy/ops/ship.sh madar-lab`. It sends the last commit of the branch, once it is pushed to the shared repository (`ALLOW_UNPUSHED=1` sends it anyway), and on the server makes one more backup copy, refreshes the database image, builds the new version on a fresh base image, starts it and waits until the site answers. A file removed from the code is removed on the server too; `.env` and the backups stay as they are.
 
 - **No copy, no update.** If the backup fails, or less than 2 GB is free on the disk, nothing is changed and the script says why. Images of earlier versions are removed after a good update.
-- **Going back.** The version that ran before is kept on the server. On the server: `cd /opt/madar-labs && bash ops/server.sh rollback`. That brings back the code, not the records: if the new version must be undone with what it recorded, also put back the copy made just before the update (see Backups).
+- **Going back.** The version that ran before is kept on the server. On the server: `cd /opt/madar-labs && bash backend/deploy/ops/server.sh rollback`. That brings back the code, not the records: if the new version must be undone with what it recorded, also put back the copy made just before the update (see Backups).
 
 ### Then
 
-- **Backups**: the host's own copies of the server are not enough (Hostinger's free one is weekly). Keep the product's daily copy, and copy the `backups` folder off the server every day, for example from a computer of the lab, onto an encrypted disk. Not as `root`: give that computer an account of its own on the server that can only read that folder, for example with `rrsync` (`command="rrsync -ro /opt/madar-labs/backups",restrict ssh-ed25519 …` in that account's `~/.ssh/authorized_keys`, and the folder readable by that account), then `rsync -a madar-backup@madar-lab:/ ~/madar-backups/`.
+- **Backups**: the host's own copies of the server are not enough (Hostinger's free one is weekly). Keep the product's daily copy, and copy the `backend/deploy/backups` folder off the server every day, for example from a computer of the lab, onto an encrypted disk. Not as `root`: give that computer an account of its own on the server that can only read that folder, for example with `rrsync` (`command="rrsync -ro /opt/madar-labs/backend/deploy/backups",restrict ssh-ed25519 …` in that account's `~/.ssh/authorized_keys`, and the folder readable by that account), then `rsync -a madar-backup@madar-lab:/ ~/madar-backups/`.
 - **Strongly advised**: Cloudflare Access in front of the address (free up to 50 people), so that only the lab's own e-mail addresses reach the sign-in page at all. Then nobody else on the internet can even try a password.
 - **The server itself**: SSH by key only (`PasswordAuthentication no`), the firewall open for SSH alone (`ufw allow OpenSSH && ufw enable`: the tunnel needs no open port), and security updates applied automatically (`unattended-upgrades`).
 - **Live updates**: through a quick tunnel they came up to fifteen seconds late. Through this tunnel, check it once with two people signed in: if one person's step shows on the other screen within a second, the tunnel passes them on as they come.
@@ -250,9 +252,9 @@ From the developer's machine: `bash ops/ship.sh madar-lab`. It sends the last co
 Needs Node 22 or newer and PostgreSQL 14 or newer with an empty database.
 
 ```bash
-npm ci && npm run build:live                 # the screens, into server/public
-cd server
-npm ci && npm run build                      # the server, into server/dist
+npm ci && npm run build:live                 # the screens, into backend/public
+cd backend
+npm ci && npm run build                      # the server, into backend/dist
 cp .env.example .env && chmod 600 .env      # set DATABASE_URL, ADMIN_PASSWORD (12+), SECRET_KEY; COOKIE_SECURE unset (https in front)
 NODE_ENV=production node dist/index.js
 ```

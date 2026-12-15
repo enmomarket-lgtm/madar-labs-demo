@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /*
  * The checks of a running system: the real server, its database, real files. They are not part of `npm run e2e`.
+ * From the top of the repository: npm run e2e:live
  *
  *   LIVE_URL       where the system answers (default: the local trial on port 8790)
  *   LIVE_PASSWORD  the password of the demo accounts (DEMO_PASSWORD of that server)
@@ -10,7 +11,7 @@ import { defineConfig, devices } from "@playwright/test";
  * never on the lab's real records.
  */
 export default defineConfig({
-  testDir: "e2e-live",
+  testDir: ".",
   // one screen after the other: the tests share one server and one database
   fullyParallel: false,
   workers: 1,

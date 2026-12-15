@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Sends the last commit of this branch to the lab's server, then updates the product there (docs/DEPLOY.md).
+# Sends the last commit of this branch to the lab's server, then updates the product there (backend/docs/DEPLOY.md).
 # Run on a developer's machine, from the repository:
 #
-#   bash ops/ship.sh <ssh host> [folder on the server]      the folder is /opt/madar-labs unless given
+#   bash backend/deploy/ops/ship.sh <ssh host> [folder on the server]      the folder is /opt/madar-labs unless given
 #
 # Only committed work travels, with git: a file removed here is removed there, and what was never committed
 # (.env with its passwords, the backups) stays where it is on both sides. The server needs git and Docker.
@@ -20,13 +20,14 @@ if [[ "${ALLOW_UNPUSHED:-}" != 1 && -z "$(git branch -r --contains HEAD 2>/dev/n
 fi
 
 ssh "$target" "command -v git >/dev/null && docker compose version >/dev/null" \
-  || { echo "The server needs git and Docker with its compose plugin first (docs/DEPLOY.md)." >&2; exit 1; }
+  || { echo "The server needs git and Docker with its compose plugin first (backend/docs/DEPLOY.md)." >&2; exit 1; }
 
 echo "Sending $(git rev-parse --abbrev-ref HEAD) at $(git log -1 --format='%h %s') to $target:$dir"
-# the version running until now is kept as live-prev, unless the same one is sent again: bash ops/server.sh rollback goes back to it
+# the version running until now is kept as live-prev, unless the same one is sent again: server.sh rollback goes back to it
 sha="$(git rev-parse HEAD)"
 ssh "$target" "git init -q --bare '$dir.git' && cur=\$(git --git-dir='$dir.git' rev-parse -q --verify refs/heads/live || true) &&
   if [ -n \"\$cur\" ] && [ \"\$cur\" != '$sha' ]; then git --git-dir='$dir.git' update-ref refs/heads/live-prev \"\$cur\"; fi"
 git push -q --force "$target:$dir.git" HEAD:refs/heads/live
 ssh "$target" "mkdir -p '$dir' && git --git-dir='$dir.git' --work-tree='$dir' reset -q --hard live && cd '$dir' &&
-  if [ -f .env ]; then bash ops/server.sh update; else echo 'Sent. Once, on the server: cd $dir && bash ops/server.sh install <address>'; fi"
+  if [ -f backend/deploy/.env ] || [ -f .env ]; then bash backend/deploy/ops/server.sh update;
+  else echo 'Sent. Once, on the server: cd $dir && bash backend/deploy/ops/server.sh install <address>'; fi"

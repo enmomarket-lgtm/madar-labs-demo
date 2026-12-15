@@ -1,8 +1,13 @@
 # The whole product on one machine: the database and the server (which also serves the screens).
+# In this folder (backend/deploy), where its .env is kept too:
 #   bash ops/server.sh install <address>    writes .env with passwords and keys of its own (or by hand: .env.example)
 #   docker compose up -d --build
-# The site is then on http://127.0.0.1:8787, on this machine only: a tunnel or a proxy brings it to people (docs/DEPLOY.md).
-# Every service keeps at most five log files of 10 MB: logs never fill the disk.
+# The site is then on http://127.0.0.1:8787, on this machine only: a tunnel or a proxy brings it to people
+# (backend/docs/DEPLOY.md). Every service keeps at most five log files of 10 MB: logs never fill the disk.
+
+# The same name wherever this folder is, so the database's volume is always found again (madar-labs_db)
+name: madar-labs
+
 x-logging: &logging
   driver: local
   options:
@@ -27,7 +32,10 @@ services:
       retries: 20
 
   app:
-    build: .
+    # built from the top of the repository: the image holds the screens too
+    build:
+      context: ../..
+      dockerfile: backend/deploy/Dockerfile
     restart: unless-stopped
     logging: *logging
     depends_on:
@@ -35,7 +43,7 @@ services:
         condition: service_healthy
     environment:
       # the owner of the schema, for its updates at start; the server then works as madar_app, which cannot change
-      # or erase the audit trail (docs/DEPLOY.md). Without APP_DB_PASSWORD it stays the owner, and says so in its log.
+      # or erase the audit trail (backend/docs/DEPLOY.md). Without APP_DB_PASSWORD it stays the owner, and says so in its log.
       DATABASE_URL: postgres://madar:${POSTGRES_PASSWORD}@db:5432/madar
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
       # seals the authenticator keys of two-step sign-in in the database. Kept here, never with the backups.
@@ -53,21 +61,21 @@ services:
       ADMIN_NAME: ${ADMIN_NAME:-Administrator}
       # read only while there is no account at all; without it the server starts and says in its log that nobody can sign in
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
-      # a trial only: an empty database receives the demo's invented lab (docs/DEPLOY.md). Leave both unset for the lab's own system.
+      # a trial only: an empty database receives the demo's invented lab (backend/docs/DEPLOY.md). Leave both unset for the lab's own system.
       DEMO_ON_EMPTY: ${DEMO_ON_EMPTY:-false}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
-      # alerts by e-mail: sent only when SMTP_URL and MAIL_FROM are both set (docs/DEPLOY.md, "Alerts by e-mail")
+      # alerts by e-mail: sent only when SMTP_URL and MAIL_FROM are both set (backend/docs/DEPLOY.md, "Alerts by e-mail")
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
       MAIL_DELAY_SECONDS: ${MAIL_DELAY_SECONDS:-60}
       MAIL_LANG: ${MAIL_LANG:-ar}
-    # on this machine only, unless PORT says otherwise on purpose (an address of the lab's network: docs/DEPLOY.md)
+    # on this machine only, unless PORT says otherwise on purpose (an address of the lab's network: backend/docs/DEPLOY.md)
     ports:
       - "${PORT:-127.0.0.1:8787}:8787"
 
   # A dated copy of the whole database every day, in ./backups on this machine. Copy that folder somewhere else too:
-  # a backup on the same disk as the database does not survive the disk. To put one back, see docs/DEPLOY.md.
+  # a backup on the same disk as the database does not survive the disk. To put one back, see backend/docs/DEPLOY.md.
   backup:
     image: postgres:16-alpine
     restart: unless-stopped

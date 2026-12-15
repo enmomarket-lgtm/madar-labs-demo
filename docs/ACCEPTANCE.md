@@ -64,11 +64,11 @@ Written before the change. The owner did not like the phone screens of 12 Decemb
 36. **Purchasing** signs in like everyone else, sees deliveries in progress and done, reads the decision and its reason, gets an alert when a decision is passed on, and can change nothing.
 37. **Nothing is lost on a restart:** records, the delay before a decision is passed on, undo, and alerts are in the database.
 
-Checked by `npm run server:test` (the server's rules, over HTTP, against PostgreSQL, including the screens' own client against the real server) and by `src/features/account/sign-in.test.tsx`.
+Checked by `npm run backend:test` (the server's rules, over HTTP, against PostgreSQL, including the screens' own client against the real server) and by `src/features/account/sign-in.test.tsx`.
 
 ## After the review of 14 December
 
-Each point is checked by the server's tests (`npm run server:test`) and, where a screen changed, by its component test.
+Each point is checked by the server's tests (`npm run backend:test`) and, where a screen changed, by its component test.
 
 38. **Sign-in resists guessing.** Wrong passwords are counted one at a time, so a burst cannot guess past the limit. The lock holds the name for the address that guessed it; someone guessing from elsewhere cannot lock a person out of their own computer. One address trying many names is stopped too.
 39. **A screen left open signs out.** Only a person's activity keeps a session alive, not the screen's own refreshing; the live updates end with the session.

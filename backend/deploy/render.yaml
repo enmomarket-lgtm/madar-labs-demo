@@ -1,15 +1,17 @@
 # A trial of the whole product on Render (render.com): the server with its screens, and a PostgreSQL database.
-# In the Render dashboard: New > Blueprint, choose this repository and branch, enter DEMO_PASSWORD when asked.
-# The site is then on https://<name>.onrender.com, filled with the demo's invented lab. See docs/DEPLOY.md.
+# In the Render dashboard: New > Blueprint, choose this repository and branch, set "Blueprint Path" to
+# backend/deploy/render.yaml, and enter DEMO_PASSWORD when asked.
+# The site is then on https://<name>.onrender.com, filled with the demo's invented lab. See backend/docs/DEPLOY.md.
 #
-# This file describes a TRIAL. For the lab's own records use docs/DEPLOY.md ("On the lab's server"), or on Render:
+# This file describes a TRIAL. For the lab's own records use backend/docs/DEPLOY.md ("On the lab's server"), or on Render:
 # paid plans for both parts (the free database is deleted after 30 days and has no backups), no DEMO_* settings,
 # and ADMIN_USERNAME + ADMIN_PASSWORD for the first administrator.
 services:
   - type: web
     name: madar-labs
     runtime: docker
-    dockerfilePath: ./Dockerfile
+    # paths from the top of the repository, which the image is built from (it holds the screens too)
+    dockerfilePath: ./backend/deploy/Dockerfile
     dockerContext: .
     plan: free
     region: frankfurt
@@ -36,7 +38,7 @@ services:
       - key: SECRET_KEY
         generateValue: true
       # Alerts by e-mail are off in this trial. To send them, add SMTP_URL, MAIL_FROM and PUBLIC_URL (this site's own
-      # https address) under the service's Environment in the dashboard: docs/DEPLOY.md, "Alerts by e-mail".
+      # https address) under the service's Environment in the dashboard: backend/docs/DEPLOY.md, "Alerts by e-mail".
 
 databases:
   - name: madar-labs-db

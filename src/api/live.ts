@@ -17,7 +17,7 @@ const AFFECTED: Record<string, string[]> = {
 /** Who is signed in is never asked again because of someone else's work. */
 const KEPT = "me";
 
-/** The server sends a sign of life every 25 s (server/src/events.ts). A stream that says nothing for longer than this tells us nothing. */
+/** The server sends a sign of life every 25 s (backend/src/events.ts). A stream that says nothing for longer than this tells us nothing. */
 const QUIET = 40_000;
 /** The first sign of life is sent as the stream opens. A proxy that holds the lines back lets the stream open, and then nothing comes. */
 const FIRST = 5_000;

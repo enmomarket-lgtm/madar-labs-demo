@@ -1,7 +1,7 @@
 /*
  * The running system, checked through the browser: sign-in, a real certificate file, screens that follow each other,
  * the Excel file, the printed paper, the Excel import and what Purchasing may see.
- * See playwright.live.config.ts for how to run it.
+ * See playwright.config.ts beside it for how to run it.
  */
 import { createHmac } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
-import { writeXlsx } from "../src/lib/xlsx";
+import { writeXlsx } from "../../src/lib/xlsx";
 
 const PASSWORD = process.env.LIVE_PASSWORD ?? "";
 const SHOTS = process.env.LIVE_SHOTS; // a folder: when given, a picture is kept of each screen checked

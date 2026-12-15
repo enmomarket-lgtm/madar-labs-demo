@@ -120,7 +120,7 @@ No checker can honestly promise "100 %". What this review can say is which holes
   - a list or object instead of text: 400;
   - a 10 kB password: 400, in 6 ms;
   - a 3 MB request: 413.
-- **Paths:** `/../etc/passwd`, `/.env`, `/.git/HEAD` and `/server/.env` give nothing away.
+- **Paths:** `/../etc/passwd`, `/.env`, `/.git/HEAD` and `/server/.env` (the server's folder was named `server` then; it is `backend` now, and only its `public` folder is ever served) give nothing away.
 - **Database:** every query is parameterised (no SQL injection).
 - **Cookies:**
   - `HttpOnly`, `Secure` and `SameSite`;

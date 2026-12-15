@@ -1,0 +1,28 @@
+# What the image is never given. Docker reads this file because it is named after the Dockerfile beside it; the
+# paths are from the top of the repository, which is what the image is built from.
+.git
+.github
+**/node_modules
+dist
+backend/dist
+backend/public
+coverage
+**/test-results
+playwright-report
+e2e
+docs
+backend/docs
+**/.env
+**/.env.*
+!**/.env.example
+# the screens' build settings (VITE_API=http): no secret in it
+!.env.live
+*.local
+*.pem
+*.key
+.claude
+test-evidence
+.DS_Store
+**/backups
+backend/deploy
+backend/e2e-live

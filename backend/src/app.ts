@@ -84,7 +84,7 @@ export async function buildApp(deps: Deps) {
   if (web) {
     await app.register(fastifyStatic, {
       root: config.webRoot, cacheControl: false,
-      // the build leaves a .br and a .gz beside each file worth it (scripts/compress.mjs); they are sent as they are
+      // the build leaves a .br and a .gz beside each file worth it (backend/scripts/compress.mjs); they are sent as they are
       preCompressed: true,
       // file names under /assets carry a fingerprint of their content, so they can be kept for good; the page itself is always asked for again
       setHeaders: (res, path) => { res.header("cache-control", path.includes("/assets/") ? "public, max-age=31536000, immutable" : "no-cache"); },

@@ -1,12 +1,12 @@
 // After the build for the server: leaves a .br and a .gz beside every file that gains from it, so the server sends
-// them as they are (server/src/app.ts, preCompressed) instead of compressing on every request, or not at all.
-//   node scripts/compress.mjs server/public
+// them as they are (backend/src/app.ts, preCompressed) instead of compressing on every request, or not at all.
+//   node backend/scripts/compress.mjs backend/public
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 
 const root = process.argv[2];
-if (!root) throw new Error("Usage: node scripts/compress.mjs <folder>");
+if (!root) throw new Error("Usage: node backend/scripts/compress.mjs <folder>");
 
 // text only: fonts and pictures are already compressed
 const WORTH = new Set([".js", ".css", ".html", ".svg", ".json", ".txt", ".map"]);
