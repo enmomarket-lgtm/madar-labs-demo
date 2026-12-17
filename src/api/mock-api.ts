@@ -1,7 +1,7 @@
 /** In-browser implementation of LabApi. It plays the part of the server: it checks who may do what, derives every verdict, and keeps the log. */
-import { evaluate, judge } from "@/domain/rules";
-import type { Database, LabSample, LogEntry, Material, Notice, NoticeKind, Person, Receipt, RoleId, SamplePurpose } from "@/domain/types";
-import { ApiError, type LabApi } from "./lab-api";
+import { analysts, answers, evaluate, failedTests, isLocked, isOpen, isUncoded, judge, matchExpected, testsReady, trialsPending, wantsNewSample, type Arrival, supplierOf } from "@/domain/rules";
+import type { Database, Expected, LogEntry, Material, MaterialChange, Notice, NoticeKind, Person, Receipt, RoleId, SamplePurpose, Supplier, TestSpec } from "@/domain/types";
+import { ApiError, type LabApi, type MaterialInit, type RegisterInput } from "./lab-api";
 import { CHEMISTS, createSeed, PEOPLE } from "./seed";
 
 type KeyValue = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -17,10 +17,14 @@ export interface MockOptions {
 }
 
 // the number changes whenever the stored shape does, so an older visit's data is never read as the new shape
-const KEY = "madar-labs-db-v3";
+const KEY = "madar-labs-db-v5";
 const LAB: RoleId[] = ["mgr", "dep", "chem"];
+/** Changes to the same test or name within this time are one change in the history: from the first value to the last. */
+const ONE_SITTING = 10 * 60_000;
 const PURPOSES: SamplePurpose[] = ["new", "existing", "later"];
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
+const emptyResults = (tests: TestSpec[]): Receipt["results"] => Object.fromEntries(tests.map((t) => [t.id, { lab: "", sup: "", corrected: [] }]));
+const isQuantity = (text: string) => /^\d[\d\s.,]*$/.test(text.trim());
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 10);
 const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const userIdOf = (name: string): RoleId | undefined => Object.values(PEOPLE).find((p) => p.name === name)?.id;
@@ -30,8 +34,9 @@ export function createMockApi(options: MockOptions = {}): LabApi {
   const { storage = null, latency = 0, now = () => Date.now(), releaseDelay = 10_000 } = options;
   const today = () => new Date(now()).toDateString();
   let db: Database = load();
-  /** What a step looked like before it was done, and who did it: only that person can take it back. */
-  const undoSnaps = new Map<string, { receipt: string; notices: string; by: string }>();
+  /** What a step looked like before it was done, and who did it: only that person can take it back. One step can touch several lots. */
+  interface Snap { before: string; notices: string; by: string; /** the records the step left behind */ touched: string[]; /** what the step changed beside the records */ restore?: () => void }
+  const undoSnaps = new Map<string, Snap>();
   // another tab changed the data (two people side by side): take its copy, so both see the same lab
   if (storage && typeof window !== "undefined") window.addEventListener("storage", (e) => { if (e.key === KEY) db = load(); });
 
@@ -54,9 +59,13 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     return r;
   };
   const only = (actor: Person, ...roles: RoleId[]) => { if (!roles.includes(actor.id)) throw new ApiError("forbidden", `${actor.role} may not do this`); };
-  /** Results belong to the chemist who took the sample, whoever it was first given to. */
-  const mine = (actor: Person, r: Receipt) => { only(actor, "chem"); if (r.chemist !== actor.name) throw new ApiError("forbidden", "Another chemist took this sample"); };
-  const isLocked = (r: Receipt) => !!r.decision || !!r.release?.sent;
+  const isLab = (actor: Person) => LAB.includes(actor.id);
+  const findFor = (actor: Person, id: string): Receipt => {
+    const r = find(id);
+    // outside the lab a sample does not exist
+    if (r.kind === "sample" && !isLab(actor)) throw new ApiError("forbidden", "Lab samples are for the lab only");
+    return r;
+  };
 
   const log = (r: Receipt, who: string, key: string, args: LogEntry["args"] = {}, tone: LogEntry["tone"] = "") => { r.log.push({ id: uid("l"), t: now(), who, key, args, tone }); };
   const notify = (to: RoleId | undefined, kind: NoticeKind, rid: string, args: Notice["args"] = {}) => {
@@ -65,8 +74,157 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     db.notifications.unshift({ id: uid("n"), to, kind, rid, t: now(), read: false, args });
   };
   const dropNotice = (rid: string, kind: NoticeKind, test?: string) => { db.notifications = db.notifications.filter((n) => !(n.rid === rid && n.kind === kind && (!test || n.args.test === test))); };
-  const noticesOf = (rid: string) => JSON.stringify(db.notifications.filter((n) => n.rid === rid));
-  const snapshot = (r: Receipt, actor: Person) => undoSnaps.set(r.id, { receipt: JSON.stringify(r), notices: noticesOf(r.id), by: actor.name });
+  /** The record has moved on: the step before can no longer be taken back, for any of the lots it touched. */
+  const dropSnap = (id: string) => undoSnaps.get(id)?.touched.forEach((x) => undoSnaps.delete(x));
+  const snapshot = (group: Receipt[], actor: Person, touched = group.map((r) => r.id)) => {
+    group.forEach((r) => dropSnap(r.id));
+    const rids = group.map((r) => r.id);
+    const snap: Snap = { before: JSON.stringify(group), notices: JSON.stringify(db.notifications.filter((n) => rids.includes(n.rid))), by: actor.name, touched };
+    touched.forEach((id) => undoSnaps.set(id, snap));
+  };
+  /** A change beside the steps, such as an attached certificate: taking the last step back must not lose it. */
+  const aside = (r: Receipt, change: (x: Receipt) => void) => {
+    change(r);
+    const snap = undoSnaps.get(r.id);
+    if (!snap) return;
+    const before = JSON.parse(snap.before) as Receipt[], old = before.find((x) => x.id === r.id) ?? before.find((x) => x.id === r.delivery);
+    if (old) { change(old); snap.before = JSON.stringify(before); }
+  };
+  const arrivalOf = (r: Receipt): Arrival => ({ ...r, supplier: db.suppliers.find((s) => s.id === r.supplierId)?.name ?? r.source });
+  const lotsOf = (r: Receipt) => db.receipts.filter((x) => x.delivery === r.delivery);
+
+  /** `typed`: it comes from a delivery's form, not from the lab manager. */
+  const supplierNamed = (name: string, typed = false): Supplier => {
+    const clean = name.trim();
+    let s = db.suppliers.find((x) => norm(x.name) === norm(clean));
+    if (!s) { s = { id: uid("s"), name: clean, origin: "", ...(typed ? { typed } : {}) }; db.suppliers.push(s); }
+    return s;
+  };
+  const sameAs = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  /** Writes a change in the material's history. A change that is taken back in the same sitting leaves no line. */
+  function remember(m: Material, by: string, c: Pick<MaterialChange, "what" | "ref" | "name" | "from" | "to">) {
+    const list = (m.history ??= []), at = list.findLastIndex((x) => x.what === c.what && x.ref === c.ref), last = list[at];
+    if (last && last.by === by && now() - last.at < ONE_SITTING) {
+      list.splice(at, 1);
+      if (sameAs(last.from, c.to)) return;
+      list.push({ ...last, name: c.name, at: now(), to: c.to });
+    } else list.push({ id: uid("h"), at: now(), by, ...clone(c) });
+  }
+  function compare(m: Material, old: Material, by: string) {
+    for (const k of ["name", "house", "code", "unit", "kind"] as const) if (old[k] !== m[k]) remember(m, by, { what: k, ref: "", name: "", from: old[k] || undefined, to: m[k] || undefined });
+    for (const k of ["prod", "stab"] as const) if (old[k] !== m[k]) remember(m, by, { what: k, ref: "", name: "", ...(m[k] ? { to: "on" } : { from: "on" }) });
+    const nameOf = (sid: string) => db.suppliers.find((x) => x.id === sid)?.name ?? "", source = (x: Material, sid: string) => { const s = x.sources[sid]; return [s?.trade, s?.maker, s?.origin].filter(Boolean).join(" · ") || undefined; };
+    for (const sid of new Set([...old.suppliers, ...m.suppliers])) {
+      const was = old.suppliers.includes(sid), is = m.suppliers.includes(sid);
+      if (was !== is) remember(m, by, { what: "supplier", ref: sid, name: nameOf(sid), ...(is ? { to: "on" } : { from: "on" }) });
+      else if (source(old, sid) !== source(m, sid)) remember(m, by, { what: "source", ref: sid, name: nameOf(sid), from: source(old, sid), to: source(m, sid) });
+    }
+    for (const id of new Set([...old.tests, ...m.tests].map((x) => x.id))) {
+      const from = old.tests.find((x) => x.id === id), to = m.tests.find((x) => x.id === id);
+      if (!sameAs(from, to)) remember(m, by, { what: "test", ref: id, name: (to ?? from)!.name, from, to });
+    }
+  }
+  /** Deliveries and samples that came from a supplier who has been approved meanwhile: there is nothing left to ask. */
+  function settleSuppliers(m: Material) {
+    for (const r of db.receipts) {
+      if (!r.otherSupplier || r.materialId !== m.id) continue;
+      const sid = r.supplierId || db.suppliers.find((x) => norm(x.name) === norm(r.source))?.id;
+      if (sid && m.suppliers.includes(sid)) { aside(r, (x) => { x.otherSupplier = false; }); dropNotice(r.id, "otherSupplier"); }
+    }
+    if (m.suppliers.length) db.receipts.filter((r) => r.materialId === m.id).forEach((r) => dropNotice(r.id, "noSupplier"));
+  }
+  function newMaterial(init: MaterialInit, by = ""): Material {
+    const codes = db.materials.map((m) => Number(m.code.replace(/\D/g, "")) || 0);
+    const m: Material = {
+      id: uid("m"), code: "MP-0" + (Math.max(0, ...codes) + 1), name: (init.name ?? "").trim(), house: "", unit: init.unit ?? "kg", kind: init.kind ?? "raw",
+      suppliers: [], sources: {}, tests: [], prod: false, stab: false, updated: now(), ...(init.fromRecord ? { fromRecord: init.fromRecord } : {}),
+    };
+    if (init.supplierId) addSource(m, init.supplierId, init);
+    remember(m, by, { what: "created", ref: init.fromRecord ?? "", name: m.name });
+    db.materials.push(m);
+    return m;
+  }
+  /** The supplier is approved for the material; what is already recorded about him is not overwritten. */
+  function addSource(m: Material, supplierId: string, d: { trade?: string; maker?: string; origin?: string }) {
+    if (!m.suppliers.includes(supplierId)) m.suppliers.push(supplierId);
+    const old = m.sources[supplierId];
+    m.sources[supplierId] = { trade: old?.trade || d.trade || "", maker: old?.maker || d.maker || "", origin: old?.origin || d.origin || "" };
+  }
+  /**
+   * An approved sample joins the materials list by itself, with its tests and its supplier.
+   * Where a material of that name already has its standards, the sample is only tied to it: standards and approved suppliers are the lab manager's to change.
+   */
+  function joinMaterials(r: Receipt) {
+    const known = db.materials.find((x) => norm(x.name) === norm(r.name)), m = known ?? newMaterial({ name: r.name, unit: r.unit, kind: r.materialKind, fromRecord: r.id });
+    r.materialId = m.id;
+    // a material the manager gave its suppliers does not get another one from a sample: he is asked
+    const approved = !r.source || m.suppliers.some((sid) => norm(db.suppliers.find((x) => x.id === sid)?.name ?? "") === norm(r.source));
+    r.otherSupplier = !approved && (m.tests.length > 0 || m.suppliers.length > 0);
+    if (r.otherSupplier) notify("mgr", "otherSupplier", r.id, { value: r.source });
+    if (m.tests.length) {
+      log(r, "", "log.linked", { code: m.code }, "ok");
+    } else {
+      const old = clone(m);
+      Object.assign(m, { tests: clone(r.tests), prod: m.prod || !!r.trials?.prod, stab: m.stab || !!r.trials?.stab, updated: now() });
+      if (r.source && !r.otherSupplier) addSource(m, supplierNamed(r.source).id, r);
+      if (known) compare(m, old, "");
+      log(r, "", "log.informedSample", {}, "ok");
+    }
+    if (!m.suppliers.length) notify("mgr", "noSupplier", r.id);
+  }
+  /* ---------- the registration of a delivery, for a new one and for a correction ---------- */
+  type Facts = Pick<Receipt, "trade" | "maker" | "origin" | "qty" | "unit" | "order" | "obs" | "coa" | "application">;
+  const readFacts = (d: RegisterInput): Facts => {
+    if (!isQuantity(d.qty)) throw new ApiError("invalid", "A quantity is required");
+    return { trade: d.trade.trim(), maker: d.maker.trim(), origin: d.origin.trim(), qty: d.qty.trim(), unit: d.unit, order: d.order.trim(), obs: d.obs, coa: d.coa, application: d.application.trim() };
+  };
+  /** For a correction, `was` is the delivery as it stands: what was not corrected keeps the standards and the supplier it was registered with. */
+  function readArrival(d: RegisterInput, was?: Receipt) {
+    const facts = readFacts(d), m = db.materials.find((x) => x.id === d.materialId), typed = d.supplier.trim();
+    const sameMaterial = !!was && d.materialId === was.materialId;
+    const sameSupplier = sameMaterial && (d.supplierId ? d.supplierId === was.supplierId : norm(typed) === norm(db.suppliers.find((x) => x.id === was.supplierId)?.name ?? ""));
+    if (sameMaterial && sameSupplier && (m || d.name.trim())) return { ...facts, name: m ? was.name : d.name.trim(), details: m ? was.details : d.details.trim(), prodDate: d.prodDate, expDate: d.expDate };
+    const approved = !!m?.suppliers.includes(d.supplierId);
+    if (d.materialId ? !m || (!sameMaterial && !testsReady(m.tests)) || (!approved && !typed) : !d.name.trim() || !typed) throw new ApiError("invalid", "A material that has its standards, or the name of one with no code; and a supplier");
+    const supplierId = approved ? d.supplierId : supplierNamed(typed, true).id;
+    const standards = sameMaterial ? {} : { tests: clone(m?.tests ?? []), results: emptyResults(m?.tests ?? []), trials: { prod: !!m?.prod, stab: !!m?.stab } };
+    return {
+      ...facts, ...standards, materialId: m?.id ?? "", name: m?.name ?? d.name.trim(), details: m ? "" : d.details.trim(), supplierId,
+      // only the lab manager approves a supplier; the delivery goes on meanwhile, and he is asked
+      otherSupplier: !!m && !m.suppliers.includes(supplierId),
+      prodDate: d.prodDate, expDate: d.expDate,
+    } satisfies Partial<Receipt>;
+  }
+  const isNewSupplier = (r: Receipt, supplierId: string) => !db.receipts.some((x) => x.kind === "delivery" && x.delivery !== r.delivery && x.supplierId === supplierId);
+  /** What the lab manager is asked about an arrival: its code, or its supplier. */
+  function tellManager(r: Receipt) {
+    (["uncoded", "newSupplier", "otherSupplier"] as const).forEach((kind) => dropNotice(r.id, kind));
+    const value = db.suppliers.find((x) => x.id === r.supplierId)?.name ?? "";
+    if (!r.materialId) notify("mgr", "uncoded", r.id);
+    if (r.otherSupplier) notify("mgr", "otherSupplier", r.id, { value });
+    else if (r.newSupplier) notify("mgr", "newSupplier", r.id, { value });
+  }
+  /** Purchasing's line for this arrival. Started from a line of the list: that line, unless the material, the supplier or the order was changed since. */
+  function tickOff(r: Receipt, expectedId?: string) {
+    const line = db.expected.find((x) => x.id === expectedId && !x.arrived && answers(x, arrivalOf(r))) ?? matchExpected(db.expected, arrivalOf(r));
+    if (line) { line.arrived = { delivery: r.delivery, at: now() }; log(r, "", "log.expected", { order: line.order }); }
+  }
+  /** What a correction changed, field by field, for the log. */
+  function corrections(a: Receipt, b: Receipt): { field: string; from: string; to: string }[] {
+    const supplier = (r: Receipt) => db.suppliers.find((x) => x.id === r.supplierId)?.name ?? r.source, amount = (r: Receipt) => `${r.qty} ${r.unit}`;
+    const fields: [string, (r: Receipt) => string | undefined][] = [
+      ["fix.f.material", (r) => r.name], ["w.supplier", supplier], ["w.qty", amount], ["s.order", (r) => r.order], ["m.trade", (r) => r.trade], ["n.maker", (r) => r.maker], ["n.origin", (r) => r.origin],
+      ["s.app", (r) => r.application], ["s.details", (r) => r.details], ["s.prod", (r) => r.prodDate], ["s.exp", (r) => r.expDate], ["m.kind", (r) => r.materialKind], ["s.obs", (r) => (r.kind === "sample" ? "" : r.obs)],
+    ];
+    return fields.map(([field, of]) => ({ field, from: of(a) || "—", to: of(b) || "—" })).filter((x) => x.from !== x.to);
+  }
+
+  const blankRecord = (id: string, actor: Person): Receipt => ({
+    id, kind: "delivery", delivery: id, lotNo: 1, lotCount: 1, materialId: "", name: "", details: "", supplierId: "", source: "", trade: "", maker: "", origin: "", newSupplier: false,
+    purpose: "later", triage: null, tests: [], results: {}, lot: "", qty: "", unit: "kg", order: "", prodDate: "", expDate: "", samples: 0, sampler: "", obs: "", coa: "",
+    createdAt: now(), registeredBy: actor.name, application: "", trials: { prod: false, stab: false }, qc: null, assigned: null, taken: null, chemist: "", extras: null,
+    decision: null, approved: null, rounds: [], remarks: [], release: null, doneAt: null, log: [],
+  });
   const scheduleRelease = (r: Receipt) => { r.release = { at: now() + releaseDelay, sent: false }; };
 
   /** The warehouse and Purchasing are told the decision once the delay has passed. */
@@ -74,9 +232,16 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     let changed = false;
     for (const r of db.receipts) {
       if (r.release && !r.release.sent && now() >= r.release.at) {
-        r.release.sent = true; r.doneAt = r.release.at; undoSnaps.delete(r.id);
-        // Purchasing also gets the reason of a concession or a rejection, so the supplier can be told
-        log(r, "", r.decision ? "log.informedWhy" : "log.informed", {}, "ok"); changed = true;
+        r.release.sent = true; r.doneAt = r.release.at; dropSnap(r.id); changed = true;
+        const rejected = r.decision?.kind === "reject";
+        if (r.kind === "sample") {
+          // a sample starts and ends in the lab: Purchasing hears of an approved material, the warehouse of nothing
+          if (rejected) log(r, "", "log.keptInLab"); else joinMaterials(r);
+        } else {
+          notify("wh", rejected ? "whRejected" : "whAccepted", r.id);
+          // Purchasing also gets the reason of a concession or a rejection, so the supplier can be told
+          log(r, "", r.decision ? "log.informedWhy" : "log.informed", {}, "ok");
+        }
       }
     }
     if (changed) persist();
@@ -86,69 +251,205 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     // what the material needed when the delivery was registered; later edits to the material do not change this receipt
     const m = r.trials ?? db.materials.find((x) => x.id === r.materialId);
     if (r.extras || !m || !(m.prod || m.stab)) return;
-    const asp = r.tests.find((t) => t.type === "text");
+    const asp = r.tests.find((t) => t.type === "text"), last = r.rounds.findLast((x) => x.extras)?.extras;
+    const rows = last?.stab?.rows ?? (["thermal", "light"] as const).map((kind) => ({ kind, cond: kind === "thermal" ? "oven" : "uv", prop: "Aspect", before: asp ? asp.text : "" }));
+    // after a new sample or a new test the trials are set up as before, with nothing measured yet
     r.extras = {
-      prod: m.prod ? { dept: "", qty: "", obs: "", verdict: "" } : null,
-      stab: m.stab ? { days: 15, start: now(), rows: (["thermal", "light"] as const).map((kind) => ({ kind, cond: kind === "thermal" ? "oven" : "uv", prop: "Aspect", before: asp ? asp.text : "", after: "", verdict: "" as const })) } : null,
+      prod: m.prod ? { dept: last?.prod?.dept ?? "", qty: last?.prod?.qty ?? "", obs: "", verdict: "" } : null,
+      stab: m.stab ? { days: last?.stab?.days ?? 15, start: now(), rows: rows.map((x) => ({ ...x, after: "", verdict: "" as const })) } : null,
       done: false,
     };
   }
 
-  function settle(r: Receipt, actor: Person, before: ReturnType<typeof evaluate>, snap: () => void) {
+  function settle(r: Receipt, actor: Person, before: ReturnType<typeof evaluate>) {
     const after = evaluate(r);
     if (after.filled === after.total && before.filled < after.total) log(r, actor.name, "log.entered");
     if (after.state === "trials" && before.state !== "trials") log(r, "", "log.trials", { days: r.extras?.stab ? r.extras.stab.days : 0 });
-    if (after.state === "accepted" && before.state !== "accepted") { snap(); log(r, "", "log.accepted", {}, "ok"); scheduleRelease(r); notify("mgr", "accepted", r.id); }
-    if (after.state !== "accepted" && !r.decision) { r.release = null; dropNotice(r.id, "accepted"); }
+    // everything conforms: it waits for the certificate to be approved, and nobody outside the lab is told
+    if (after.state === "approval" && before.state !== "approval") { log(r, "", "log.conform", {}, "ok"); notify("mgr", "approval", r.id); notify("dep", "approval", r.id); }
+    if (after.state !== "approval") dropNotice(r.id, "approval");
     return after;
   }
 
   const done = async <T,>(value: T): Promise<T> => { persist(); await wait(); return clone(value); };
 
   return {
-    async listSuppliers() { await wait(); return clone(db.suppliers); },
-    async listMaterials() { await wait(); return clone(db.materials); },
-    async createMaterial(actor, name) {
-      only(actor, "mgr");
-      const codes = db.materials.map((m) => Number(m.code.replace(/\D/g, "")) || 0);
-      const m: Material = { id: uid("m"), code: "MP-0" + (Math.max(0, ...codes) + 1), name: name.trim(), unit: "kg", kind: "raw", suppliers: [], tests: [], prod: false, stab: false, updated: now() };
-      db.materials.push(m);
-      return done(m);
-    },
+    async listSuppliers() { releaseDue(); await wait(); return clone(db.suppliers); },
+    async listMaterials() { releaseDue(); await wait(); return clone(db.materials); },
+    async createMaterial(actor, init) { only(actor, "mgr"); return done(newMaterial(init, actor.name)); },
     async saveMaterial(actor, material) {
       only(actor, "mgr");
       const i = db.materials.findIndex((m) => m.id === material.id);
       if (i < 0) throw new ApiError("not_found");
-      db.materials[i] = { ...clone(material), updated: now() };
-      return done(db.materials[i]);
+      const old = db.materials[i], m: Material = { ...clone(material), updated: now(), history: old.history };
+      compare(m, old, actor.name);
+      db.materials[i] = m;
+      settleSuppliers(m);
+      return done(m);
     },
     async addSupplier(actor, name) {
       only(actor, "mgr");
-      const clean = name.trim();
-      if (!clean) throw new ApiError("invalid", "A supplier needs a name");
-      let s = db.suppliers.find((x) => norm(x.name) === norm(clean));
-      if (!s) { s = { id: uid("s"), name: clean, origin: "" }; db.suppliers.push(s); }
+      if (!name.trim()) throw new ApiError("invalid", "A supplier needs a name");
+      const s = supplierNamed(name);
+      delete s.typed;
       return done(s);
     },
 
-    async listReceipts() { releaseDue(); await wait(); return clone(db.receipts); },
+    async listReceipts(actor) { releaseDue(); await wait(); return clone(isLab(actor) ? db.receipts : db.receipts.filter((r) => r.kind !== "sample")); },
 
     async registerReceipt(actor, d) {
       only(actor, "wh", "mgr");
-      const m = db.materials.find((x) => x.id === d.materialId);
-      if (!m || !m.suppliers.includes(d.supplierId) || !d.lot.trim() || !d.qty.trim()) throw new ApiError("invalid", "Material, approved supplier, quantity and lot are required");
-      const tests = clone(m.tests);
-      const r: Receipt = {
-        id: "R-0" + db.nextReceipt++, materialId: m.id, name: m.name, supplierId: d.supplierId, tests,
-        results: Object.fromEntries(tests.map((t) => [t.id, { lab: "", sup: "", corrected: [] }])),
-        lot: d.lot.trim(), qty: d.qty.trim(), unit: d.unit, order: d.order.trim(), prodDate: d.prodDate, expDate: d.expDate,
-        samples: 0, sampler: "", obs: d.obs, coa: d.coa, createdAt: now(), registeredBy: actor.name,
-        application: (d.application ?? "").trim(),
-        trials: { prod: m.prod, stab: m.stab }, qc: null, assigned: null, taken: null, chemist: "", extras: null, decision: null, rounds: [], release: null, doneAt: null, log: [],
-      };
-      log(r, actor.name, "log.registered");
+      const arrival = readArrival(d), r = blankRecord("R-0" + db.nextReceipt++, actor);
+      Object.assign(r, arrival);
+      r.newSupplier = isNewSupplier(r, r.supplierId);
+      log(r, actor.name, r.materialId ? "log.registered" : "log.registeredUncoded");
       notify("qc", "check", r.id);
+      tellManager(r);
+      tickOff(r, d.expectedId);
       db.receipts.unshift(r);
+      return done(r);
+    },
+
+    async correctReceipt(actor, id, d) {
+      only(actor, "wh", "mgr");
+      const r = find(id), lots = lotsOf(r), early = r.qc === null;
+      if (r.kind !== "delivery") throw new ApiError("invalid", "A sample has its own form");
+      if (!early) only(actor, "mgr");
+      if (lots.some((x) => !isOpen(evaluate(x).state))) throw new ApiError("invalid", "A closed delivery can no longer be corrected");
+      const next: Partial<Receipt> = early ? readArrival(d, r) : readFacts(d), before = clone(r);
+      const changes = corrections(before, { ...before, ...next });
+      const { coa = "", ...facts } = next, newCoa = coa !== r.coa;
+      if (!changes.length && !newCoa) return done(r);
+      for (const x of lots) {
+        // what the quality check or the lab did before is now about other facts: it can no longer be taken back over the correction
+        dropSnap(x.id);
+        Object.assign(x, facts);
+        changes.forEach((c) => log(x, actor.name, "log.fixed", c));
+      }
+      // each lot has its own certificate: only the one of this lot was on the form
+      if (newCoa) { r.coa = coa; log(r, actor.name, coa ? "log.coa" : "log.coaRemoved"); }
+      if (early && (before.materialId !== r.materialId || before.supplierId !== r.supplierId || before.name !== r.name)) {
+        r.newSupplier = isNewSupplier(r, r.supplierId);
+        tellManager(r);
+        // a supplier that only the mistake brought in does not stay in the list
+        if (before.supplierId !== r.supplierId && db.suppliers.find((x) => x.id === before.supplierId)?.typed && ![...db.receipts, ...db.expected].some((x) => x.supplierId === before.supplierId) && !db.materials.some((x) => x.suppliers.includes(before.supplierId) || x.sources[before.supplierId])) db.suppliers = db.suppliers.filter((x) => x.id !== before.supplierId);
+      }
+      // Purchasing's line is looked for again only when what it is found by was corrected
+      if (before.materialId !== r.materialId || before.supplierId !== r.supplierId || before.name !== r.name || before.order !== r.order) {
+        const ticked = db.expected.find((x) => x.arrived?.delivery === r.delivery);
+        if (!ticked || !answers(ticked, arrivalOf(r))) { if (ticked) ticked.arrived = null; tickOff(r); }
+      }
+      return done(r);
+    },
+
+    async approveSupplier(actor, id) {
+      only(actor, "mgr");
+      const r = find(id), m = db.materials.find((x) => x.id === r.materialId);
+      if (!m || !r.otherSupplier) throw new ApiError("invalid", "There is no supplier to approve on this record");
+      const old = clone(m), supplierId = r.supplierId || supplierNamed(r.source).id;
+      addSource(m, supplierId, r);
+      m.updated = now();
+      compare(m, old, actor.name);
+      aside(r, (x) => log(x, actor.name, "log.supplierApproved", { name: db.suppliers.find((s) => s.id === supplierId)?.name ?? "", code: m.code }));
+      settleSuppliers(m);
+      return done(r);
+    },
+
+    async registerSample(actor, d) {
+      // the warehouse can receive one too; from then on it is the lab's
+      only(actor, "wh", ...LAB);
+      if (!d.name.trim() || !isQuantity(d.qty)) throw new ApiError("invalid", "A sample needs a name and a quantity");
+      const r = blankRecord("ECH-" + String(db.nextSample++).padStart(3, "0"), actor);
+      Object.assign(r, {
+        kind: "sample", name: d.name.trim(), trade: d.trade.trim(), source: d.source.trim(), maker: d.maker.trim(), origin: d.origin.trim(), qty: d.qty.trim(), unit: d.unit, coa: d.coa,
+        purpose: PURPOSES.includes(d.purpose) ? d.purpose : "later", materialKind: d.kind, obs: d.note.trim(),
+      } satisfies Partial<Receipt>);
+      log(r, actor.name, "log.sampleIn");
+      notify("mgr", "triage", r.id);
+      db.receipts.unshift(r);
+      return done(r);
+    },
+
+    async triageSample(actor, id, input) {
+      only(actor, "mgr");
+      const r = find(id), st = evaluate(r).state;
+      if (st !== "triage" && !(st === "library" && input.way === "test")) throw new ApiError("invalid", "This sample is not waiting for that choice");
+      if (input.way === "test" && !testsReady(input.tests)) throw new ApiError("invalid", "Choose at least one test, each with its limits");
+      snapshot([r], actor);
+      r.triage = { way: input.way, by: actor.name, at: now() };
+      dropNotice(r.id, "triage");
+      if (input.way === "library") { r.doneAt = now(); log(r, actor.name, "log.library"); return done(r); }
+      r.doneAt = null;
+      r.tests = clone(input.tests); r.results = emptyResults(r.tests); r.trials = { prod: input.prod, stab: input.stab };
+      log(r, actor.name, "log.triaged", { n: r.tests.length });
+      notify("dep", "distribute", r.id);
+      return done(r);
+    },
+
+    async saveSample(actor, id, patch) {
+      only(actor, ...LAB);
+      const r = find(id);
+      if (r.kind !== "sample") throw new ApiError("invalid", "Not a lab sample");
+      const FACTS = ["name", "trade", "source", "maker", "origin", "qty", "unit"] as const, next: Partial<Receipt> = {};
+      if (patch.kind || FACTS.some((k) => patch[k] !== undefined)) {
+        if (!isOpen(evaluate(r).state) && evaluate(r).state !== "library") throw new ApiError("invalid", "A closed sample can no longer be corrected");
+        for (const k of FACTS) { const text = patch[k]; if (text !== undefined) next[k] = text.trim(); }
+        if (patch.kind) next.materialKind = patch.kind;
+        if (next.name === "" || (next.qty !== undefined && !isQuantity(next.qty))) throw new ApiError("invalid", "A sample needs a name and a quantity");
+      }
+      const changes = corrections(r, { ...r, ...next });
+      aside(r, (x) => {
+        Object.assign(x, next);
+        changes.forEach((c) => log(x, actor.name, "log.fixed", c));
+        if (patch.purpose && PURPOSES.includes(patch.purpose)) x.purpose = patch.purpose;
+        if (patch.note !== undefined) x.obs = patch.note.trim();
+      });
+      return done(r);
+    },
+
+    async codeMaterial(actor, id, materialId) {
+      only(actor, "mgr");
+      const r = find(id), m = db.materials.find((x) => x.id === materialId);
+      if (!isUncoded(r)) throw new ApiError("invalid", "This delivery already has a code");
+      if (!m || !testsReady(m.tests)) throw new ApiError("invalid", "The material needs its tests first");
+      const group = lotsOf(r);
+      snapshot(group, actor);
+      const old = clone(m), history = clone(m.history ?? []);
+      const known = m.suppliers.includes(r.supplierId), source = m.sources[r.supplierId] && { ...m.sources[r.supplierId] };
+      // Purchasing's list may name the same material; its lines get the code too
+      const lines = db.expected.filter((x) => !x.materialId && norm(x.name) === norm(r.name));
+      const sid = r.supplierId, aboutSupplier = (h: MaterialChange) => (h.what === "supplier" || h.what === "source") && h.ref === sid;
+      const from = (x: Receipt) => x.materialId === materialId && (x.supplierId || db.suppliers.find((s) => norm(s.name) === norm(x.source))?.id) === sid;
+      // registered while he was approved: never asked about
+      const settledBefore = new Set(db.receipts.filter((x) => from(x) && !x.otherSupplier).map((x) => x.delivery));
+      addSource(m, sid, r);
+      compare(m, old, actor.name);
+      settleSuppliers(m);
+      const coded = clone(m.sources[sid]);
+      undoSnaps.get(r.id)!.restore = () => {
+        lines.forEach((x) => { x.materialId = ""; });
+        // the material as it is now: what was changed on it since stays
+        const cur = db.materials.find((x) => x.id === materialId);
+        if (!cur || (known && !sameAs(cur.sources[sid], coded))) return;
+        if (source) cur.sources[sid] = source; else delete cur.sources[sid];
+        cur.history = [...(cur.history ?? []).filter((h) => !aboutSupplier(h)), ...history.filter(aboutSupplier)].sort((x, y) => x.at - y.at);
+        if (known) return;
+        cur.suppliers = cur.suppliers.filter((x) => x !== sid);
+        // the question is open again for what came from him, as the records are now, once per delivery
+        const told = new Set<string>();
+        for (const x of db.receipts.filter((y) => from(y) && !settledBefore.has(y.delivery) && y.decision?.kind !== "reject")) {
+          aside(x, (y) => { y.otherSupplier = true; });
+          if (!told.has(x.delivery)) notify("mgr", "otherSupplier", x.id, { value: supplierOf(x, db.suppliers) });
+          told.add(x.delivery);
+        }
+      };
+      lines.forEach((x) => { x.materialId = m.id; });
+      for (const x of group) {
+        Object.assign(x, { materialId: m.id, name: m.name, tests: clone(m.tests), results: emptyResults(m.tests), trials: { prod: m.prod, stab: m.stab } } satisfies Partial<Receipt>);
+        log(x, actor.name, "log.coded", { code: m.code });
+        dropNotice(x.id, "uncoded");
+      }
+      if (evaluate(r).state === "distribute") notify("dep", "distribute", group[0].id);
       return done(r);
     },
 
@@ -156,29 +457,40 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       only(actor, "qc");
       const r = find(id);
       if (evaluate(r).state !== "check") throw new ApiError("invalid", "This delivery is not waiting for the quality check");
-      const notes = f.notes.trim();
-      if (f.result === "remarks" && !notes) throw new ApiError("invalid", "Remarks must be written");
-      snapshot(r, actor);
-      r.qc = { result: f.result, notes, by: actor.name, at: now() };
-      r.samples = Math.max(1, Math.round(f.samples) || 1); r.sampler = actor.name;
-      log(r, actor.name, f.result === "ok" ? "log.checked" : "log.checkedRemarks", notes ? { why: notes } : {}, f.result === "ok" ? "" : "bad");
+      const notes = f.notes.trim(), result = f.quantity && f.packaging && f.prodDates && f.expDates ? "ok" : "remarks";
+      if (result === "remarks" && !notes) throw new ApiError("invalid", "Remarks must be written");
+      const lots = f.lots.map((x) => ({ lot: x.lot.trim(), prodDate: x.prodDate.trim(), expDate: x.expDate.trim() }));
+      if (!lots.length || lots.some((x) => !x.lot) || new Set(lots.map((x) => norm(x.lot))).size < lots.length) throw new ApiError("invalid", "Each lot needs its own number");
+      const ids = lots.map((_, i) => (lots.length > 1 ? `${r.id}-${i + 1}` : r.id));
+      snapshot([r], actor, ids);
+      r.qc = { result, quantity: f.quantity, packaging: f.packaging, prodDates: f.prodDates, expDates: f.expDates, notes, by: actor.name, at: now() };
+      // at least one sample per lot, because each lot is analysed
+      r.samples = Math.max(lots.length, Math.round(f.samples) || 1); r.sampler = actor.name;
+      log(r, actor.name, result === "ok" ? "log.checked" : "log.checkedRemarks", notes ? { why: notes } : {}, result === "ok" ? "" : "bad");
+      const records = lots.map((lot, i): Receipt => ({ ...clone(r), ...lot, id: ids[i], lotNo: i + 1, lotCount: lots.length }));
+      db.receipts.splice(db.receipts.indexOf(r), 1, ...records);
       dropNotice(r.id, "check");
-      notify("dep", "distribute", r.id);
-      if (f.result !== "ok") notify("mgr", "remarks", r.id);
-      return done(r);
+      // what was already said about the delivery now points at its first lot
+      db.notifications.forEach((n) => { if (n.rid === r.id) n.rid = ids[0]; });
+      if (!isUncoded(r)) notify("dep", "distribute", ids[0]);
+      if (result !== "ok") notify("mgr", "remarks", ids[0]);
+      return done(records[0]);
     },
 
-    async assignSample(actor, id, chemists) {
+    async assignSample(actor, id, chemists, allLots = false) {
       only(actor, "dep", "mgr");
       const r = find(id);
       if (evaluate(r).state !== "distribute") throw new ApiError("invalid", "This sample is not waiting for distribution");
       const to = [...new Set(chemists)].filter((name) => CHEMISTS.includes(name));
       if (!to.length) throw new ApiError("invalid", "Choose at least one chemist");
-      snapshot(r, actor);
-      // nobody works on it yet: whoever takes it becomes its chemist
-      r.assigned = { to, by: actor.name, at: now() }; r.chemist = "";
-      log(r, actor.name, "log.assigned", { to: to.join(", ") });
-      dropNotice(r.id, "distribute");
+      const group = allLots ? lotsOf(r).filter((x) => evaluate(x).state === "distribute") : [r];
+      snapshot(group, actor);
+      for (const x of group) {
+        // nobody works on it yet: whoever takes it becomes its chemist
+        x.assigned = { to, by: actor.name, at: now() }; x.chemist = "";
+        log(x, actor.name, "log.assigned", { to: to.join(", ") });
+        dropNotice(x.id, "distribute");
+      }
       to.forEach((name) => notify(userIdOf(name), "assigned", r.id));
       return done(r);
     },
@@ -190,7 +502,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       if (evaluate(r).state !== "take" || !r.assigned) throw new ApiError("invalid", "This sample is not waiting to be received");
       const given = r.assigned.to.includes(actor.name);
       // the sample has moved on: whoever gave it out can no longer take that step back over the chemist's head
-      undoSnaps.delete(r.id);
+      dropSnap(r.id);
       r.taken = { by: actor.name, at: now(), code: code.trim() }; r.chemist = actor.name;
       log(r, actor.name, given ? "log.taken" : "log.takenFor", { ...(r.taken.code ? { why: r.taken.code } : {}), ...(given ? {} : { to: r.assigned.to.join(", ") }) });
       dropNotice(r.id, "assigned");
@@ -198,8 +510,8 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     },
 
     async setResult(actor, id, testId, field, value) {
+      only(actor, "chem");
       const r = find(id);
-      mine(actor, r);
       const test = r.tests.find((t) => t.id === testId), cell = r.results[testId];
       if (!test || !cell) throw new ApiError("not_found");
       if (isLocked(r) || !r.taken) throw new ApiError("invalid", "This record can no longer be changed");
@@ -207,105 +519,175 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       const same = { receipt: clone(r), before: before.state, after: before.state, becameFail: false, corrected: false };
       const old = cell[field];
       if (old === value) return same;
-      if (field === "sup") { cell.sup = value; return done({ ...same, receipt: r }); }
+      if (field === "sup") { aside(r, (x) => { if (x.results[testId]) x.results[testId].sup = value; }); return done({ ...same, receipt: r }); }
+      // the bench has started on it: the step before can no longer be taken back over the chemist's head
+      dropSnap(r.id);
       // a material with extra trials gets them as soon as its tests start
       startTrials(r);
       const wasFail = judge(test, old) === false, wasJudged = judge(test, old) !== null;
-      const snap = JSON.stringify(r), notices = noticesOf(r.id);
-      cell.lab = value;
+      // whoever finishes a colleague's sample is named, once per round of results
+      if (actor.name !== r.chemist && !analysts({ chemist: r.chemist, results: r.results, rounds: [] }).includes(actor.name)) log(r, actor.name, "log.continued", { name: r.chemist });
+      cell.lab = value; cell.by = actor.name; cell.at = now();
       const isFail = judge(test, value) === false;
       let corrected = false;
       if (wasJudged && old !== "") { cell.corrected.push({ from: old, at: now(), by: actor.name }); corrected = true; log(r, actor.name, "log.corrected", { test: test.name, from: old, to: value || "—" }); }
       if (isFail && !wasFail) { log(r, "", "log.fail", { test: test.name, value }, "bad"); notify("mgr", "fail", r.id, { test: test.name, value }); }
       else if (isFail && wasFail) notify("mgr", "fail", r.id, { test: test.name, value });
       else if (wasFail) { dropNotice(r.id, "fail", test.name); notify("mgr", "corrected", r.id, { test: test.name, value }); }
-      const after = settle(r, actor, before, () => undoSnaps.set(r.id, { receipt: snap, notices, by: actor.name }));
+      const after = settle(r, actor, before);
       return done({ receipt: r, before: before.state, after: after.state, becameFail: isFail && !wasFail, corrected });
     },
 
-    async saveTrials(actor, id, extras) {
+    async saveObservation(actor, id, text, testId) {
+      only(actor, "chem");
+      const r = find(id), clean = text.trim();
+      if (isLocked(r) || !r.taken) throw new ApiError("invalid", "This record can no longer be changed");
+      const cell = testId === undefined ? null : r.results[testId];
+      if (cell === undefined) throw new ApiError("not_found");
+      dropSnap(r.id); // the bench has started on it
+      if (!cell) r.note = clean;
+      else if (clean) cell.obs = clean;
+      else delete cell.obs;
+      return done(r);
+    },
+
+    async takeNewSample(actor, id) {
+      only(actor, "qc");
       const r = find(id);
-      mine(actor, r);
+      if (!wantsNewSample(r)) throw new ApiError("invalid", "No new sample is wanted for this delivery");
+      snapshot([r], actor);
+      r.rounds.at(-1)!.taken = { by: actor.name, at: now() };
+      log(r, actor.name, "log.newSample");
+      dropNotice(r.id, "resample");
+      notify(userIdOf(r.chemist), "sampleReady", r.id);
+      return done(r);
+    },
+
+    async saveTrials(actor, id, extras) {
+      only(actor, "chem");
+      const r = find(id);
       if (isLocked(r) || !r.extras || evaluate(r).state !== "trials") throw new ApiError("invalid", "The extra trials of this receipt are not open");
       r.extras = { ...clone(extras), done: r.extras.done };
       return done(r);
     },
 
     async finishTrials(actor, id) {
+      only(actor, "chem");
       const r = find(id);
-      mine(actor, r);
       if (!r.extras || evaluate(r).state !== "trials") throw new ApiError("invalid");
-      const before = evaluate(r), snap = JSON.stringify(r), notices = noticesOf(r.id);
+      const before = evaluate(r);
       r.extras.done = true;
       log(r, actor.name, "log.trialsDone");
-      const after = settle(r, actor, before, () => undoSnaps.set(r.id, { receipt: snap, notices, by: actor.name }));
+      const after = settle(r, actor, before);
       if (after.state === "decision") notify("mgr", "fail", r.id, { test: "trials", value: "" });
+      return done(r);
+    },
+
+    async approve(actor, id) {
+      only(actor, "mgr", "dep");
+      const r = find(id);
+      if (evaluate(r).state !== "approval") throw new ApiError("invalid", "This certificate is not waiting for an approval");
+      snapshot([r], actor);
+      r.approved = { by: actor.name, at: now() };
+      log(r, actor.name, "log.approved", {}, "ok");
+      scheduleRelease(r);
+      dropNotice(r.id, "approval");
+      dropNotice(r.id, "corrected");
       return done(r);
     },
 
     async decide(actor, id, kind, why) {
       only(actor, "mgr");
-      const r = find(id);
-      if (evaluate(r).state !== "decision") throw new ApiError("invalid", "This receipt is not waiting for a decision");
+      const r = find(id), st = evaluate(r).state;
+      // a concession is for a result outside the standard; where everything conforms there is nothing to concede
+      if (st !== "decision" && !(st === "approval" && kind !== "concession")) throw new ApiError("invalid", "This receipt is not waiting for a decision");
       if ((kind === "concession" || kind === "reject") && !why.trim()) throw new ApiError("invalid", "A concession or a rejection needs a written reason");
-      snapshot(r, actor);
+      snapshot([r], actor);
       if (kind === "resample" || kind === "retest") {
-        const failed = r.tests.filter((t) => judge(t, r.results[t.id].lab) === false).map((t) => t.name);
-        r.rounds.push({ kind, at: now(), by: actor.name, results: clone(r.results), failed });
-        Object.values(r.results).forEach((c) => { c.lab = ""; c.corrected = []; });
-        if (r.extras) {
-          r.extras.done = false;
-          if (r.extras.prod) r.extras.prod.verdict = "";
-          r.extras.stab?.rows.forEach((x) => { x.after = ""; x.verdict = ""; });
-        }
+        // everything of this round is kept with it: the results, what was observed, and the trials that were finished or begun.
+        // After a new test of the same sample, trials that are not finished go on instead.
+        const begun = !!r.extras && (!!r.extras.prod?.obs || !!r.extras.prod?.verdict || !!r.extras.stab?.rows.some((x) => x.after || x.verdict));
+        const tried = !!r.extras?.done || (kind === "resample" && begun);
+        r.rounds.push({ kind, at: now(), by: actor.name, results: clone(r.results), failed: failedTests(r).map((t) => t.name), note: r.note ?? "", ...(tried ? { extras: clone(r.extras!) } : {}) });
+        Object.values(r.results).forEach((c) => { c.lab = ""; c.corrected = []; delete c.by; delete c.at; delete c.obs; });
+        r.note = "";
+        // the next round has its own trials. Only a stability test still running on the same sample goes on.
+        if (tried || kind === "resample") r.extras = null;
         log(r, actor.name, "log.decision." + kind, { why });
         notify(userIdOf(r.chemist), kind, r.id);
+        // the quality officer takes the new sample, so he is told too; a lab sample has no such step
+        if (kind === "resample" && r.kind === "delivery") notify("qc", kind, r.id);
       } else {
-        r.decision = { kind, why: why.trim(), by: actor.name, at: now() };
+        const without = kind === "concession" ? trialsPending(r) : [];
+        r.decision = { kind, why: why.trim(), by: actor.name, at: now(), ...(without.length ? { withoutTrials: without } : {}) };
         log(r, actor.name, "log.decision." + kind, { why }, kind === "reject" ? "bad" : "ok");
         scheduleRelease(r);
+        if (kind === "reject" && r.otherSupplier) {
+          // nothing of this lot is used; the question goes on with another lot of the delivery
+          const next = lotsOf(r).find((x) => x !== r && x.otherSupplier && x.decision?.kind !== "reject"), has = (x: Receipt) => db.notifications.some((n) => n.rid === x.id && n.kind === "otherSupplier");
+          const moves = has(r) && !!next && !has(next);
+          dropNotice(r.id, "otherSupplier");
+          if (moves) { notify("mgr", "otherSupplier", next.id, { value: supplierOf(r, db.suppliers) }); undoSnaps.get(r.id)!.restore = () => dropNotice(next.id, "otherSupplier"); }
+        }
       }
       dropNotice(r.id, "fail");
       dropNotice(r.id, "corrected");
+      dropNotice(r.id, "approval");
+      return done(r);
+    },
+
+    async attachCoa(actor, id, file) {
+      const r = findFor(actor, id);
+      if (!file.trim()) throw new ApiError("invalid", "No file");
+      aside(r, (x) => { x.coa = file.trim(); log(x, actor.name, "log.coa"); });
+      return done(r);
+    },
+
+    async addRemark(actor, id, text) {
+      only(actor, ...LAB);
+      const r = find(id), st = evaluate(r).state;
+      if (r.kind !== "delivery" || !r.release?.sent || (st !== "accepted" && st !== "concession")) throw new ApiError("invalid", "Only an accepted delivery takes a remark from production");
+      if (!text.trim()) throw new ApiError("invalid", "Write the remark");
+      r.remarks.push({ id: uid("u"), text: text.trim(), by: actor.name, at: now() });
+      log(r, actor.name, "log.useRemark", { why: text.trim() }, "bad");
       return done(r);
     },
 
     async undo(actor, id) {
       releaseDue(); // once the decision has been passed on, it is too late
-      const snap = undoSnaps.get(id), i = db.receipts.findIndex((r) => r.id === id);
-      if (!snap || i < 0 || db.receipts[i].release?.sent) throw new ApiError("nothing_to_undo");
+      const snap = undoSnaps.get(id);
+      if (!snap || db.receipts.some((r) => snap.touched.includes(r.id) && r.release?.sent)) throw new ApiError("nothing_to_undo");
       if (snap.by !== actor.name) throw new ApiError("forbidden", "Only the person who did the step can take it back");
-      db.receipts[i] = JSON.parse(snap.receipt);
-      // only this receipt's alerts go back; alerts about other receipts are untouched
-      db.notifications = (JSON.parse(snap.notices) as Notice[]).concat(db.notifications.filter((n) => n.rid !== id)).sort((a, b) => b.t - a.t);
-      undoSnaps.delete(id);
-      return done(db.receipts[i]);
+      const before = JSON.parse(snap.before) as Receipt[], at = db.receipts.findIndex((r) => snap.touched.includes(r.id));
+      if (snap.touched.length === before.length) before.forEach((b) => { db.receipts[db.receipts.findIndex((r) => r.id === b.id)] = b; });
+      // the lots of a quality check that is taken back become one delivery again
+      else { db.receipts = db.receipts.filter((r) => !snap.touched.includes(r.id)); db.receipts.splice(at, 0, ...before); }
+      // only the alerts of these records go back; alerts about other receipts are untouched
+      db.notifications = (JSON.parse(snap.notices) as Notice[]).concat(db.notifications.filter((n) => !snap.touched.includes(n.rid))).sort((a, b) => b.t - a.t);
+      // a supplier who was approved since is not asked about again
+      db.notifications = db.notifications.filter((n) => n.kind !== "otherSupplier" || db.receipts.some((r) => r.id === n.rid && r.otherSupplier));
+      dropSnap(id);
+      snap.restore?.();
+      return done(before.find((r) => r.id === id) ?? before[0]);
     },
     async canUndo(actor, id) { releaseDue(); return undoSnaps.get(id)?.by === actor.name; },
 
-    async listSamples(actor) { only(actor, ...LAB); await wait(); return clone(db.samples); },
-    async addSample(actor, d) {
-      only(actor, ...LAB);
-      const name = d.name.trim(), qty = d.qty.trim();
-      if (!name || !/^\d[\d\s.,]*$/.test(qty)) throw new ApiError("invalid", "A sample needs a name and a quantity");
-      const s: LabSample = {
-        id: "ECH-" + String(db.nextSample++).padStart(3, "0"), name, source: d.source.trim(), qty, unit: d.unit,
-        purpose: PURPOSES.includes(d.purpose) ? d.purpose : "later", note: d.note.trim(), createdAt: now(), by: actor.name,
-      };
-      // recorded and kept: no receipt, no alert, no step for anyone else
-      db.samples.unshift(s);
-      return done(s);
-    },
-    async saveSample(actor, id, patch) {
-      only(actor, ...LAB);
-      const s = db.samples.find((x) => x.id === id);
-      if (!s) throw new ApiError("not_found", `No sample ${id}`);
-      if (patch.purpose && PURPOSES.includes(patch.purpose)) s.purpose = patch.purpose;
-      if (patch.note !== undefined) s.note = patch.note.trim();
-      return done(s);
+    async listExpected(actor) { only(actor, "wh", "mgr"); await wait(); return clone(db.expected); },
+    async importExpected(actor, rows) {
+      only(actor, "wh", "mgr");
+      const fresh = rows.filter((x) => !db.expected.some((y) => norm(y.order) === norm(x.order) && norm(y.name) === norm(x.name)));
+      for (const x of fresh) {
+        const m = db.materials.find((y) => [y.name, y.house, y.code].some((n) => n && norm(n) === norm(x.name)));
+        const line: Expected = { ...clone(x), id: "EX-" + db.nextExpected++, materialId: m?.id ?? "", supplierId: db.suppliers.find((y) => norm(y.name) === norm(x.supplier))?.id ?? "", arrived: null };
+        // the delivery may have come before the list did; only its order number can tell, not the material alone
+        const came = db.receipts.find((r) => r.kind === "delivery" && !!r.order.trim() && norm(r.order) === norm(line.order) && answers(line, arrivalOf(r)));
+        if (came) line.arrived = { delivery: came.delivery, at: came.createdAt };
+        db.expected.push(line);
+      }
+      return done(fresh.length);
     },
 
-    async listNotices(to) { await wait(); return clone(db.notifications.filter((n) => n.to === to)); },
+    async listNotices(to) { releaseDue(); await wait(); return clone(db.notifications.filter((n) => n.to === to)); },
     async markNoticeRead(id) { const n = db.notifications.find((x) => x.id === id); if (n) n.read = true; persist(); },
 
     async listDevelopments() { await wait(); return clone(db.developments); },

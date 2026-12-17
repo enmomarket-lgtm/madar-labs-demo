@@ -24,7 +24,7 @@ describe("home on a phone", () => {
     expect(next).toHaveAttribute("href", "/raw/work/R-0410");
     expect(within(next).getByText("In analysis")).toBeInTheDocument();
     // the three systems are still one tap away, with their counts
-    expect(screen.getByRole("link", { name: /Raw materials.*3 waiting for you/s })).toHaveAttribute("href", "/raw/work");
+    expect(screen.getByRole("link", { name: /Raw materials.*4 waiting for you/s })).toHaveAttribute("href", "/raw/work");
     expect(screen.getByRole("link", { name: /Existing products/ })).toHaveAttribute("href", "/existing");
     expect(screen.getByRole("link", { name: /New products/ })).toHaveAttribute("href", "/new");
     // and the pages are at the bottom here too
@@ -38,12 +38,12 @@ describe("home on a phone", () => {
     expect(within(next).getByText("Needs decision")).toBeInTheDocument();
   });
 
-  it("puts work that is still open before a receipt that was just finished", async () => {
+  it("moves on to the next sample once one is finished", async () => {
     await renderApp("/");
     await screen.findByRole("link", { name: /Next for you.*Glycérine végétale/s });
-    // the chemist finishes the oldest sample: for ten seconds it stays in his list, in case he undoes it
+    // the chemist finishes the oldest sample: it now waits for the approval
     for (const [test, value] of [["asp", "ok"], ["pur", "99.8"], ["dens", "1.262"], ["ph", "6.5"]]) await api.setResult(PEOPLE.chem, "R-0410", test, "lab", value);
-    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v3" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v4" }));
     const next = await screen.findByRole("link", { name: /Next for you.*Sodium lauryl éther sulfate/s });
     expect(next).toHaveAttribute("href", "/raw/work/R-0412");
     expect(screen.queryByRole("link", { name: /Next for you.*Glycérine végétale/s })).not.toBeInTheDocument();
@@ -75,7 +75,7 @@ describe("the frame on a phone", () => {
 });
 
 describe("lab samples on a phone", () => {
-  it("are one of the tabs under the thumb: five for a chemist, six for the lab manager, none for the warehouse", async () => {
+  it("are one of the tabs under the thumb: five for a chemist, six for the lab manager; the warehouse has the expected deliveries instead", async () => {
     const tabs = () => within(screen.getByRole("navigation", { name: "Main" })).getAllByRole("link").map((a) => a.textContent).filter(Boolean); // the round "+" has no words
     const chem = await renderApp("/raw/work", { user: "chem" });
     await screen.findByRole("link", { name: "Lab samples" });
@@ -87,17 +87,18 @@ describe("lab samples on a phone", () => {
     mgr.unmount();
     await renderApp("/raw/work", { user: "wh" });
     await screen.findByRole("link", { name: /My work/ });
-    expect(tabs()).not.toContain("Lab samples");
+    // the archive is the lab's own
+    expect(tabs()).toEqual(["Home", expect.stringContaining("My work"), "Expected", "Reports"]);
   });
 
   it("a sample entered on a phone opens once it is saved, and the way back leads to the list", async () => {
     const { user, router } = await renderApp("/raw/samples", { user: "chem" });
     await user.click(await screen.findByRole("link", { name: "New lab sample" }));
-    await user.type(await screen.findByLabelText("Material"), "Argile blanche");
+    await user.type(await screen.findByLabelText("Material name"), "Argile blanche");
     await user.type(screen.getByLabelText("Quantity"), "200");
-    await user.click(screen.getByRole("button", { name: /Save the sample/ }));
+    await user.click(screen.getByRole("button", { name: /Register the sample/ }));
     expect(await screen.findByRole("heading", { name: "Argile blanche" })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe("/raw/samples/ECH-013");
+    expect(router.state.location.pathname).toBe("/raw/samples/ECH-014");
     expect(screen.getByRole("link", { name: "Back to the list" })).toHaveAttribute("href", "/raw/samples");
   });
 });
@@ -129,12 +130,12 @@ describe("an open receipt on a phone", () => {
   it("keeps what was typed when the phone is turned on its side and the desk layout takes over", async () => {
     const { user } = await renderApp("/raw/work/R-0415", { user: "qc" });
     await user.type(await screen.findByLabelText(/Remarks/), "Two drums dented");
-    await user.click(screen.getByText("With remarks"));
+    await user.click(within(screen.getByRole("radiogroup", { name: "Is the packaging sound?" })).getByText("No"));
     turnToWide();
     // the desk layout: the details are behind a button again, and the step is as it was left
     expect(await screen.findByRole("button", { name: "Details" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Remarks/)).toHaveValue("Two drums dented");
-    await waitFor(() => expect(screen.getByRole("radio", { name: "With remarks" })).toBeChecked());
+    await waitFor(() => expect(within(screen.getByRole("radiogroup", { name: "Is the packaging sound?" })).getByRole("radio", { name: "No" })).toBeChecked());
   });
 
   it("names the first tab after what it holds: the tests for the chemist, the result once closed", async () => {
@@ -146,7 +147,7 @@ describe("an open receipt on a phone", () => {
   it("names it the result once the receipt is closed, and leaves the report to the button at the bottom", async () => {
     await renderApp("/raw/work/R-0408", { user: "mgr" });
     expect(await screen.findByRole("radio", { name: "Result" })).toBeChecked();
-    expect(screen.getByRole("group", { name: "Receipt progress" })).toHaveTextContent("Stage 6 of 6");
+    expect(screen.getByRole("group", { name: "Receipt progress" })).toHaveTextContent("Stage 7 of 7");
     expect(screen.getAllByRole("button", { name: /report/i })).toHaveLength(1);
   });
 });

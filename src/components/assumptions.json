@@ -1,21 +1,21 @@
 {
   "signoff": {
     "q": "Q-84",
-    "en": "When every test conforms, the material is accepted without a manager signature.",
-    "fr": "Quand tout est conforme, la matière est acceptée sans signature du responsable.",
-    "ar": "عند مطابقة كل الفحوصات تُقبل المادة دون توقيع المدير."
+    "en": "Asked for by the lab on 15 December: nothing is accepted until the lab manager or the deputy approves the certificate. We assume only the lab manager can send it back or reject it.",
+    "fr": "Demandé par le labo le 15 décembre : rien n’est accepté avant que le responsable du labo ou son adjoint approuve le certificat. Nous supposons que seul le responsable peut le renvoyer ou refuser.",
+    "ar": "طلبه المختبر في 15 ديسمبر: لا يُقبل شيء قبل أن يعتمد مدير المختبر أو نائبه الشهادة. نفترض أن الإعادة أو الرفض لمدير المختبر وحده."
   },
   "inform": {
     "q": "Q-85",
-    "en": "Purchasing is told the decision and, for a concession or a rejection, its reason, so the supplier can be told (the lab's voice note of 1 December). We assume the warehouse is told the decision only. Test results stay with the lab. Both are told 10 seconds after the decision, so a slip can be undone. How Purchasing receives it is not decided.",
-    "fr": "Les Achats reçoivent la décision et, pour une dérogation ou un refus, sa raison, afin d’informer le fournisseur (note vocale du labo du 1er décembre). Nous supposons que le magasin ne reçoit que la décision. Les résultats d’analyse restent au labo. Tous deux sont informés 10 secondes après la décision, le temps d’annuler une erreur. Le moyen pour les Achats reste à décider.",
-    "ar": "تُبلَّغ المشتريات بالقرار، ومع القبول بتجاوز أو الرفض بسببه أيضاً، حتى يُبلَّغ المورّد (رسالة المختبر الصوتية في 1 ديسمبر). نفترض أن المخازن تُبلَّغ بالقرار فقط. نتائج الفحوصات تبقى لدى المختبر. يتم الإبلاغ بعد 10 ثوانٍ من القرار لإتاحة التراجع عن خطأ. طريقة إبلاغ المشتريات لم تُحدَّد."
+    "en": "The warehouse is told accepted or rejected, without the reason. Purchasing is told the decision and, for a concession or a rejection, its reason. An approved lab sample concerns Purchasing only. Both are told 10 seconds after the decision, so a slip can be undone. How Purchasing receives it is not decided.",
+    "fr": "Le magasin est informé : acceptée ou refusée, sans la raison. Les Achats reçoivent la décision et, pour une dérogation ou un refus, sa raison. Un échantillon labo approuvé ne concerne que les Achats. L’envoi part 10 secondes après la décision, le temps d’annuler une erreur. Le moyen pour les Achats reste à décider.",
+    "ar": "تُبلَّغ المخازن بالقبول أو الرفض دون السبب. وتُبلَّغ المشتريات بالقرار، ومع القبول بتجاوز أو الرفض بسببه أيضاً. عينة المختبر المعتمدة تُبلَّغ بها المشتريات فقط. يتم الإبلاغ بعد 10 ثوانٍ من القرار لإتاحة التراجع عن خطأ. طريقة إبلاغ المشتريات لم تُحدَّد."
   },
   "quantity": {
     "q": "Q-86",
-    "en": "A delivery of any size uses this form. A lab sample is not a shipment and has its own entry (written comment of 13 December).",
-    "fr": "Toute livraison, quelle que soit sa taille, utilise ce formulaire. Un échantillon labo n’est pas une livraison et a sa propre entrée (commentaire écrit du 13 décembre).",
-    "ar": "أي توريد مهما كان حجمه يستخدم هذا النموذج. عينة المختبر ليست شحنة ولها مدخلها الخاص (تعليق مكتوب في 13 ديسمبر)."
+    "en": "A delivery of any size uses this form. A lab sample has its own.",
+    "fr": "Toute livraison, quelle que soit sa taille, utilise ce formulaire. Un échantillon labo a le sien.",
+    "ar": "أي توريد مهما كان حجمه يستخدم هذا النموذج. ولعينة المختبر نموذجها."
   },
   "persupplier": {
     "q": "Q-87",
@@ -25,33 +25,27 @@
   },
   "trials": {
     "q": "Q-88",
-    "en": "A material that needs extra trials is not accepted until they finish.",
-    "fr": "Une matière soumise à des essais n’est acceptée qu’à leur fin.",
-    "ar": "المادة التي تحتاج اختبارات إضافية لا تُقبل قبل انتهائها."
-  },
-  "compound": {
-    "q": "Q-75",
-    "en": "A ready-made compound has the same data and flow as a raw material.",
-    "fr": "Un composé prêt à l’emploi suit les mêmes données et étapes qu’une matière première.",
-    "ar": "المركّب الجاهز له نفس بيانات المادة الخام ومسارها."
+    "en": "A material that needs extra trials is not accepted until they finish. We assume the lab manager can still give a concession before that: the screen warns, and it is written on the record. To confirm.",
+    "fr": "Une matière soumise à des essais n’est acceptée qu’à leur fin. Nous supposons que le responsable du labo peut tout de même accorder une dérogation avant : l’écran l’avertit et c’est noté dans le dossier. À confirmer.",
+    "ar": "المادة التي تحتاج اختبارات إضافية لا تُقبل قبل انتهائها. نفترض أن لمدير المختبر أن يمنح تجاوزاً قبل ذلك: تنبّهه الشاشة ويُكتب ذلك في السجل. يحتاج تأكيداً."
   },
   "entry": {
     "q": "Q-91",
-    "en": "The warehouse registers deliveries, and the lab manager can register too (the lab's voice note of 1 December). He also said Purchasing may register samples that come by courier: Purchasing has no account here yet. Samples that reach the lab directly are no longer registered here: they are lab samples, with their own entry (written comment of 13 December). To confirm.",
-    "fr": "Le magasin enregistre les livraisons, et le responsable du labo peut enregistrer lui aussi (note vocale du labo du 1er décembre). Il a dit aussi que les Achats peuvent enregistrer les échantillons arrivés par coursier : les Achats n’ont pas encore de compte ici. Les échantillons qui arrivent directement au labo ne s’enregistrent plus ici : ce sont des échantillons labo, avec leur propre entrée (commentaire écrit du 13 décembre). À confirmer.",
-    "ar": "المخازن تسجّل التوريدات، ومدير المختبر يسجّل أيضاً (رسالة المختبر الصوتية في 1 ديسمبر). وذكر أن المشتريات قد تسجّل العينات الواصلة بالبريد السريع: لا حساب للمشتريات هنا بعد. العينات التي تصل المختبر مباشرة لم تعد تُسجَّل هنا: هي عينات مختبر لها مدخلها الخاص (تعليق مكتوب في 13 ديسمبر). يحتاج تأكيداً."
+    "en": "The warehouse and the lab manager choose between a delivery and a lab sample (the lab, 15 December). We assume a sample the warehouse registers goes straight to the lab manager, and the warehouse does not follow it. The deputy and the chemists register samples from the lab samples page. Purchasing has no account here yet.",
+    "fr": "Le magasin et le responsable du labo choisissent entre une livraison et un échantillon labo (le labo, 15 décembre). Nous supposons qu’un échantillon enregistré par le magasin va directement au responsable du labo et que le magasin ne le suit pas. L’adjoint et les chimistes enregistrent les échantillons depuis leur page. Les Achats n’ont pas encore de compte ici.",
+    "ar": "المخازن ومدير المختبر يختارون بين توريد وعينة مختبر (المختبر، 15 ديسمبر). نفترض أن العينة التي تسجّلها المخازن تذهب مباشرة إلى مدير المختبر ولا تتابعها المخازن. النائب والكيميائيون يسجّلون العينات من صفحة عينات المختبر. لا حساب للمشتريات هنا بعد."
   },
   "assign": {
     "q": "Q-92",
-    "en": "The lab manager or the deputy gives a sample to one chemist or several. The whole team sees it, and any chemist can take it when the colleague is away or busy (the lab's voice note of 1 December). We assume the chemist who takes it enters its results. To confirm: do several chemists share one sample, and can a sample already started be handed over?",
-    "fr": "Le responsable du labo ou son adjoint attribue un échantillon à un ou plusieurs chimistes. Toute l’équipe le voit, et tout chimiste peut le prendre si le collègue est absent ou occupé (note vocale du labo du 1er décembre). Nous supposons que le chimiste qui le prend saisit ses résultats. À confirmer : plusieurs chimistes partagent-ils un même échantillon, et peut-on passer la main sur un échantillon déjà commencé ?",
-    "ar": "مدير المختبر أو نائبه يوزّع العينة على كيميائي أو أكثر. يراها كل الفريق، ويستطيع أي كيميائي استلامها إذا كان زميله غائباً أو مشغولاً (رسالة المختبر الصوتية في 1 ديسمبر). نفترض أن من يستلمها هو من يدخل نتائجها. يحتاج تأكيداً: هل يشترك أكثر من كيميائي في العينة نفسها، وهل تُنقل عينة بدأ تحليلها؟"
+    "en": "The lab manager or the deputy gives a sample to one chemist or several; any chemist can take it, and any chemist can finish what a colleague started (the lab, 1 and 15 December). The record shows who received it and who entered each result.",
+    "fr": "Le responsable du labo ou son adjoint attribue un échantillon à un ou plusieurs chimistes ; tout chimiste peut le prendre, et terminer ce qu’un collègue a commencé (le labo, 1er et 15 décembre). Le dossier montre qui l’a reçu et qui a saisi chaque résultat.",
+    "ar": "مدير المختبر أو نائبه يوزّع العينة على كيميائي أو أكثر، ويستطيع أي كيميائي استلامها وإكمال ما بدأه زميله (المختبر، 1 و15 ديسمبر). يبيّن السجل من استلمها ومن أدخل كل نتيجة."
   },
   "qcpass": {
     "q": "Q-90",
-    "en": "The quality check does not stop a delivery: remarks travel with the record and the lab manager is told.",
-    "fr": "Le contrôle qualité ne bloque pas une livraison : les remarques suivent le dossier et le responsable du labo est prévenu.",
-    "ar": "تدقيق الجودة لا يوقف التوريد: الملاحظات تنتقل مع السجل ويُشعَر مدير المختبر."
+    "en": "The points to check come from the lab (15 December). We assume a “no” does not stop the delivery: the remarks travel with the record and the lab manager is told.",
+    "fr": "Les points à contrôler viennent du labo (15 décembre). Nous supposons qu’un « non » ne bloque pas la livraison : les remarques suivent le dossier et le responsable du labo est prévenu.",
+    "ar": "نقاط الفحص من المختبر (15 ديسمبر). نفترض أن الإجابة بـ«لا» لا توقف التوريد: الملاحظات تنتقل مع السجل ويُشعَر مدير المختبر."
   },
   "samplecode": {
     "q": "C-08",
@@ -61,9 +55,9 @@
   },
   "required": {
     "q": "S1.7",
-    "en": "Only quantity and lot number are required to register a delivery. Receipt numbers are given by the system.",
-    "fr": "Seuls la quantité et le n° de lot sont obligatoires. Le système attribue le numéro de réception.",
-    "ar": "الكمية ورقم التشغيلة فقط إلزاميان، والنظام يمنح رقم التوريد."
+    "en": "To register a delivery, only the material, the supplier and the quantity are required. The quality officer enters the lot numbers.",
+    "fr": "Pour enregistrer une livraison, seuls la matière, le fournisseur et la quantité sont obligatoires. Le responsable qualité saisit les n° de lot.",
+    "ar": "لتسجيل توريد تكفي المادة والمورّد والكمية. أرقام التشغيلات يُدخلها مسؤول الجودة."
   },
   "supvalues": {
     "q": "Q-11",
@@ -133,8 +127,62 @@
   },
   "labsample": {
     "q": "Q-95",
-    "en": "From a written comment of 13 December: samples reach the lab with no registration and no check, and must still be entered. We assume: the manager, the deputy and the chemists enter them; nothing is tested against a standard; there is no decision and nobody is told; the entry sits inside raw materials. To confirm.",
-    "fr": "D’après un commentaire écrit du 13 décembre : des échantillons arrivent au labo sans enregistrement ni contrôle, et doivent quand même être saisis. Nous supposons : le responsable, son adjoint et les chimistes les saisissent ; rien n’est analysé par rapport à une norme ; pas de décision, personne n’est informé ; l’entrée se trouve dans les matières premières. À confirmer.",
-    "ar": "من تعليق مكتوب في 13 ديسمبر: عينات تصل المختبر دون تسجيل أو تدقيق ويجب إدخالها. نفترض: يُدخلها المدير أو نائبه أو الكيميائيون؛ لا تُفحص مقابل مواصفة؛ لا قرار ولا إبلاغ لأحد؛ المدخل ضمن المواد الخام. يحتاج تأكيداً."
+    "en": "Asked for by the lab on 15 December: a sample follows the steps of a delivery. The lab manager picks its tests or keeps it in the library; once approved it joins the materials list. We assume a rejected sample is told to nobody outside the lab.",
+    "fr": "Demandé par le labo le 15 décembre : un échantillon suit les étapes d’une livraison. Le responsable choisit ses analyses ou le garde en échantillothèque ; une fois approuvé, il rejoint la liste des matières. Nous supposons qu’un échantillon refusé n’est signalé à personne hors du labo.",
+    "ar": "طلبه المختبر في 15 ديسمبر: العينة تمر بخطوات التوريد نفسها. يختار المدير فحوصاتها أو يحفظها في المكتبة، وعند اعتمادها تنضم إلى قائمة المواد. نفترض أن العينة المرفوضة لا يُبلَّغ بها أحد خارج المختبر."
+  },
+  "names": {
+    "q": "Q-75",
+    "en": "Asked for by the lab on 15 December: three names (Madar coded name, scientific name, and a trade name per supplier) and three types. We assume filling, packaging and perfumes follow the same steps as a raw material.",
+    "fr": "Demandé par le labo le 15 décembre : trois noms (nom codé Madar, nom scientifique, et un nom commercial par fournisseur) et trois types. Nous supposons que le conditionnement, l’emballage et les parfums suivent les mêmes étapes qu’une matière première.",
+    "ar": "طلبه المختبر في 15 ديسمبر: ثلاثة أسماء (الاسم المشفّر لدى مدار، والاسم العلمي، والاسم التجاري لكل مورّد) وثلاثة أنواع. نفترض أن مواد التعبئة والتغليف والعطور تمر بنفس خطوات المادة الخام."
+  },
+  "lots": {
+    "q": "Q-98",
+    "en": "One analysis and one certificate per lot (the lab, 15 December). We assume each lot is decided on its own: one rejected lot does not hold back the others. The quantity is the whole delivery’s, not one lot’s, and the reports count each lot. To confirm.",
+    "fr": "Une analyse et un certificat par lot (le labo, 15 décembre). Nous supposons que chaque lot est décidé séparément : un lot refusé ne retient pas les autres. La quantité est celle de toute la livraison, pas d’un lot, et les rapports comptent chaque lot. À confirmer.",
+    "ar": "تحليل وشهادة لكل تشغيلة (المختبر، 15 ديسمبر). نفترض أن لكل تشغيلة قرارها: رفض تشغيلة لا يوقف الباقي. الكمية هي كمية التوريد كله لا التشغيلة الواحدة، والتقارير تعدّ كل تشغيلة. يحتاج تأكيداً."
+  },
+  "expected": {
+    "q": "Q-99",
+    "en": "Purchasing sends this list every week as an Excel file (the lab, 15 December). We have not seen the file. We assume these columns, that the warehouse or the lab manager loads it, and that an arrival is matched by order number, material and supplier. To confirm with a real file.",
+    "fr": "Les Achats envoient cette liste chaque semaine en Excel (le labo, 15 décembre). Nous n’avons pas vu le fichier. Nous supposons ces colonnes, un chargement par le magasin ou le responsable du labo, et un rapprochement par n° de commande, matière et fournisseur. À confirmer avec un vrai fichier.",
+    "ar": "ترسل المشتريات هذه القائمة أسبوعياً بملف Excel (المختبر، 15 ديسمبر). لم نرَ الملف بعد. نفترض هذه الأعمدة، وأن المخازن أو مدير المختبر يحمّلها، وأن الوصول يُطابَق برقم الأمر والمادة والمورّد. يحتاج تأكيداً بملف حقيقي."
+  },
+  "uncoded": {
+    "q": "Q-100",
+    "en": "A material without a code is registered by its name and the lab manager is told (the lab, 15 December). We assume the quality check does not wait for the code, but the distribution does, because the tests come with it. To confirm.",
+    "fr": "Une matière sans code est enregistrée par son nom et le responsable du labo est prévenu (le labo, 15 décembre). Nous supposons que le contrôle qualité n’attend pas le code, mais que la distribution l’attend, car les analyses en dépendent. À confirmer.",
+    "ar": "المادة بلا كود تُسجَّل باسمها ويُشعَر مدير المختبر (المختبر، 15 ديسمبر). نفترض أن تدقيق الجودة لا ينتظر الكود، أما التوزيع فينتظره لأن الفحوصات مرتبطة به. يحتاج تأكيداً."
+  },
+  "useremark": {
+    "q": "Q-101",
+    "en": "Asked for by the lab on 15 December: a problem found in production after a material was accepted. We assume the lab writes it, because production has no account here. To confirm.",
+    "fr": "Demandé par le labo le 15 décembre : un problème constaté en production après l’acceptation. Nous supposons que le labo le saisit, car la production n’a pas de compte ici. À confirmer.",
+    "ar": "طلبه المختبر في 15 ديسمبر: مشكلة تظهر في الإنتاج بعد قبول المادة. نفترض أن المختبر هو من يكتبها، إذ لا حساب للإنتاج هنا. يحتاج تأكيداً."
+  },
+  "source": {
+    "q": "Q-102",
+    "en": "Supplier, manufacturer and country of origin are three different things (the lab, 15 December). We assume the manufacturer and the origin can be left empty when they are not known at registration. To confirm.",
+    "fr": "Fournisseur, fabricant et pays d’origine sont trois choses différentes (le labo, 15 décembre). Nous supposons que le fabricant et l’origine peuvent rester vides s’ils ne sont pas connus à l’enregistrement. À confirmer.",
+    "ar": "المورّد والمصنّع وبلد المنشأ ثلاثة أشياء مختلفة (المختبر، 15 ديسمبر). نفترض أن المصنّع والمنشأ يمكن تركهما فارغين إن لم يُعرفا عند التسجيل. يحتاج تأكيداً."
+  },
+  "othersupplier": {
+    "q": "Q-103",
+    "en": "Only the managers approve a supplier (the lab, 15 December). We assume a delivery from a supplier who is not approved yet is still registered and analysed, and the lab manager is asked to approve the supplier. To confirm: should it wait instead?",
+    "fr": "Seuls les responsables approuvent un fournisseur (le labo, 15 décembre). Nous supposons qu’une livraison d’un fournisseur pas encore approuvé est tout de même enregistrée et analysée, et que le responsable du labo est invité à l’approuver. À confirmer : doit-elle attendre ?",
+    "ar": "المديرون وحدهم يعتمدون المورّدين (المختبر، 15 ديسمبر). نفترض أن التوريد من مورّد لم يُعتمد بعد يُسجَّل ويُحلَّل، ويُطلب من مدير المختبر اعتماد المورّد. للتأكيد: هل يجب أن ينتظر؟"
+  },
+  "newsample": {
+    "q": "Q-104",
+    "en": "The quality officer takes the new sample the manager asks for (the lab, 15 December). We assume the officer confirms it here, and that the chemist can start without waiting for this confirmation. To confirm.",
+    "fr": "Le responsable qualité prélève le nouvel échantillon demandé (le labo, 15 décembre). Nous supposons qu’il le confirme ici, et que le chimiste peut commencer sans attendre cette confirmation. À confirmer.",
+    "ar": "مسؤول الجودة يسحب العينة الجديدة التي يطلبها المدير (المختبر، 15 ديسمبر). نفترض أنه يؤكد ذلك هنا، وأن الكيميائي يستطيع البدء دون انتظار هذا التأكيد. يحتاج تأكيداً."
+  },
+  "correction": {
+    "q": "Q-105",
+    "en": "Our proposal: the warehouse or the lab manager can correct a registration until the quality check; after it, only the lab manager, and not the material or the supplier. Nothing changes once a lot is closed. To confirm.",
+    "fr": "Notre proposition : le magasin ou le responsable du labo peut corriger un enregistrement jusqu’au contrôle qualité ; ensuite, seul le responsable du labo, et ni la matière ni le fournisseur. Plus rien ne change dès qu’un lot est clos. À confirmer.",
+    "ar": "اقتراحنا: يستطيع المستودع أو مدير المختبر تصحيح التسجيل حتى تدقيق الجودة. بعده مدير المختبر فقط، دون المادة أو المورّد. ولا يتغير شيء بعد إغلاق أي تشغيلة. يحتاج تأكيداً."
   }
 }

@@ -1,5 +1,5 @@
 /* Small building blocks shared by every screen: logo, person, status, code, empty state, section. */
-import { Check, CircleDot, ClipboardCheck, Hourglass, Square, TestTube, TriangleAlert, Users, X, type LucideIcon } from "lucide-react";
+import { BadgeCheck, Check, CircleDot, ClipboardCheck, Hourglass, Library, Square, Tag, TestTube, TestTubes, TriangleAlert, Users, X, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { LOGO_BOX, LOGO_SHAPES } from "@/components/logo-paths";
@@ -30,12 +30,16 @@ const toneText: Record<Tone, string> = { neutral: "text-muted-foreground", info:
 const toneFill: Record<Tone, string> = { neutral: "bg-muted", info: "bg-primary-soft", warn: "bg-warn-soft", trial: "bg-trial-soft", ok: "bg-ok-soft", bad: "bg-bad-soft" };
 
 const RECEIPT_STATUS: Record<ReceiptState, { icon: LucideIcon; tone: Tone }> = {
+  triage: { icon: TestTubes, tone: "warn" },
+  library: { icon: Library, tone: "neutral" },
   check: { icon: ClipboardCheck, tone: "neutral" },
+  coding: { icon: Tag, tone: "warn" },
   distribute: { icon: Users, tone: "neutral" },
   take: { icon: TestTube, tone: "neutral" },
   testing: { icon: CircleDot, tone: "info" },
   decision: { icon: TriangleAlert, tone: "warn" },
   trials: { icon: Hourglass, tone: "trial" },
+  approval: { icon: BadgeCheck, tone: "warn" },
   accepted: { icon: Check, tone: "ok" },
   concession: { icon: Check, tone: "ok" },
   rejected: { icon: X, tone: "bad" },

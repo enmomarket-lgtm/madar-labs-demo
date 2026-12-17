@@ -19,7 +19,8 @@ void i18n.use(initReactI18next).init({
   fallbackLng: "en",
   keySeparator: false,
   nsSeparator: false,
-  interpolation: { escapeValue: false },
+  // React escapes the text itself. In Arabic each value is isolated, so "12 500 kg" keeps its order inside the sentence.
+  interpolation: { escapeValue: true, escape: (value: string) => (dirOf(i18n.language as Lang) === "rtl" && !/^\d+$/.test(value) ? `\u2068${value}\u2069` : value) },
   returnNull: false,
 });
 

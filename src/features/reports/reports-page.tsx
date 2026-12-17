@@ -1,10 +1,10 @@
 /* Materials summary: received, inspected, conforming and non-conforming for a period, the last eight weeks, and the non-conformities (REP-01, REP-02). */
 import { Check, ClipboardCheck, Download, FileText, Package, TriangleAlert, type LucideIcon } from "lucide-react";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { toast } from "sonner";
-import { useReceipts, useSuppliers } from "@/api/hooks";
+import { useDeliveries, useSuppliers } from "@/api/hooks";
 import { Card, PageLayout } from "@/app/app-shell";
 import { useSession } from "@/app/session";
 import { Count, ReceiptStatus } from "@/components/lab";
@@ -13,12 +13,13 @@ import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { seesResults } from "@/domain/queues";
-import { evaluate } from "@/domain/rules";
+import { seesResults, shownState } from "@/domain/queues";
+import { supplierOf } from "@/domain/rules";
 import { formatDate, formatDayMonth } from "@/lib/format";
 import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
-import { failedTests, nonConformities, OUTCOMES, periodStart, REPORT_PERIODS, scaleTop, summarise, weekCounts, type Outcome, type ReportPeriod, type WeekCount } from "./report-figures";
+import type { Receipt } from "@/domain/types";
+import { failedTests, failedTrialKinds, nonConformities, outcomeOf, OUTCOMES, periodStart, REPORT_PERIODS, scaleTop, summarise, weekCounts, type Outcome, type ReportPeriod, type WeekCount } from "./report-figures";
 
 const NC_PAGE = 8;
 const OUTCOME_LABEL: Record<Outcome, string> = { ok: "p.conforming", nc: "p.nonconforming", open: "p.open" };
@@ -116,7 +117,7 @@ export function ReportsPage() {
   const asked = params.get("period");
   const period: ReportPeriod = REPORT_PERIODS.includes(asked as ReportPeriod) ? (asked as ReportPeriod) : "week";
   const setPeriod = (p: ReportPeriod) => { const next = new URLSearchParams(params); if (p === "week") next.delete("period"); else next.set("period", p); setParams(next, { replace: true }); };
-  const { data: receipts, isPending } = useReceipts(), { data: suppliers = [] } = useSuppliers();
+  const { data: receipts, isPending } = useDeliveries(), { data: suppliers = [] } = useSuppliers();
   const [asTable, setAsTable] = useState(false);
   const phone = useIsNarrow();
   const [more, setMore] = useState({ for: period, limit: NC_PAGE });
@@ -124,13 +125,16 @@ export function ReportsPage() {
   // Test results stay inside the lab: the warehouse and the quality officer get the counts and the decision, not the tests or the report.
   const lab = seesResults(user.id);
 
-  const s = useMemo(() => summarise(receipts ?? [], periodStart(period)), [receipts, period]);
-  const weeks = useMemo(() => weekCounts(receipts ?? []), [receipts]);
-  const nc = useMemo(() => nonConformities(s.rows), [s]);
+  const stateOf = useCallback((r: Receipt) => shownState(r, user.id), [user.id]);
+  const s = useMemo(() => summarise(receipts ?? [], periodStart(period), stateOf), [receipts, period, stateOf]);
+  const weeks = useMemo(() => weekCounts(receipts ?? [], stateOf), [receipts, stateOf]);
+  // the lab lists every result outside the standard; the others only what was decided because of one
+  const nc = useMemo(() => (lab ? nonConformities(s.rows) : nonConformities(s.rows).filter((r) => outcomeOf(stateOf(r)) === "nc")), [s, lab, stateOf]);
+  // rejected although everything conformed: the reason stands in its place
+  const whatFailed = (r: Receipt) => [...failedTests(r), ...failedTrialKinds(r).map((k) => t("x." + k))].join(", ") || r.decision?.why || "—";
   const limit = more.for === period ? more.limit : NC_PAGE;
   const listed = nc.slice(0, limit);
   const share = (n: number) => t("p.ofInspected", { p: s.inspected ? Math.round((100 * n) / s.inspected) : 0 });
-  const supplierName = (id: string) => suppliers.find((x) => x.id === id)?.name ?? "";
   const reported = receipts?.find((r) => r.id === reportId) ?? null;
   const range = t("p.range." + period);
 
@@ -173,10 +177,10 @@ export function ReportsPage() {
                       <b className="min-w-0 flex-1 text-[0.9375rem] leading-snug font-semibold"><bdi>{r.name}</bdi></b>
                       <span className="num flex-none text-xs text-muted-foreground"><bdi>{formatDate(r.createdAt)}</bdi></span>
                     </span>
-                    <span className="text-[0.8125rem] text-muted-foreground"><bdi>{supplierName(r.supplierId)}</bdi></span>
-                    {lab ? <span className="text-[0.8125rem] text-ink-2">{t("p.col.failed")}: <bdi>{failedTests(r).join(", ")}</bdi></span> : null}
+                    <span className="text-[0.8125rem] text-muted-foreground"><bdi>{supplierOf(r, suppliers)}</bdi></span>
+                    {lab ? <span className="text-[0.8125rem] text-ink-2">{t("p.col.failed")}: <bdi>{whatFailed(r)}</bdi></span> : null}
                     <span className="mt-1 flex flex-wrap items-center justify-between gap-2">
-                      <ReceiptStatus state={evaluate(r).state} pill />
+                      <ReceiptStatus state={shownState(r, user.id)} pill />
                       {lab ? <Button variant="outline" size="sm" className="h-9 rounded-full bg-card px-3.5" aria-label={t("p.openReportFor", { id: r.id })} onClick={() => setReportId(r.id)}><FileText aria-hidden />{t("p.openReport")}</Button> : null}
                     </span>
                   </li>
@@ -199,9 +203,9 @@ export function ReportsPage() {
                   <TableRow key={r.id} className="border-line">
                     <TableCell className={cn(td, "num")}><bdi>{formatDate(r.createdAt)}</bdi></TableCell>
                     <TableCell className={td}><bdi>{r.name}</bdi></TableCell>
-                    <TableCell className={td}><bdi>{supplierName(r.supplierId)}</bdi></TableCell>
-                    {lab ? <TableCell className={td}><bdi>{failedTests(r).join(", ")}</bdi></TableCell> : null}
-                    <TableCell className={td}><ReceiptStatus state={evaluate(r).state} pill /></TableCell>
+                    <TableCell className={td}><bdi>{supplierOf(r, suppliers)}</bdi></TableCell>
+                    {lab ? <TableCell className={td}><bdi>{whatFailed(r)}</bdi></TableCell> : null}
+                    <TableCell className={td}><ReceiptStatus state={shownState(r, user.id)} pill /></TableCell>
                     {lab ? <TableCell className={td}><Button variant="outline" size="sm" className="h-8 rounded-full bg-card px-3" aria-label={t("p.openReportFor", { id: r.id })} onClick={() => setReportId(r.id)}><FileText aria-hidden />{t("p.openReport")}</Button></TableCell> : null}
                   </TableRow>
                 ))}

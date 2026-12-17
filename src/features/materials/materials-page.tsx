@@ -18,7 +18,7 @@ import { normalize } from "@/lib/format";
 import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 import { MaterialDetail, type ChangeMaterial } from "./material-detail";
-import { IMPORT_FILE, IMPORT_PREVIEW, IMPORT_ROWS, importInto, isReady } from "./model";
+import { IMPORT_FILE, IMPORT_PREVIEW, IMPORT_ROWS, importInto, lacks } from "./model";
 
 export function MaterialsPage() {
   const { t } = useTranslation(), { user } = useSession();
@@ -50,13 +50,13 @@ function ManagerView() {
 
   const list = useMemo(() => {
     const n = normalize(q.trim());
-    return materials.filter((m) => !n || normalize(m.name + " " + m.code).includes(n)).sort((a, b) => a.name.localeCompare(b.name, "fr"));
+    return materials.filter((m) => !n || normalize([m.name, m.house, m.code, ...Object.values(m.sources).flatMap((x) => [x.trade, x.maker])].join(" ")).includes(n)).sort((a, b) => a.name.localeCompare(b.name, "fr"));
   }, [materials, q]);
   const current = id ? materials.find((m) => m.id === id) : undefined;
   const from = location.state as { edit?: boolean; returnTo?: string } | null;
   const narrow = useIsNarrow();
 
-  const createMaterial = () => create.mutate("", { onSuccess: (m) => { setQ(""); void navigate(`/raw/materials/${m.id}`, { state: { edit: true } }); } });
+  const createMaterial = () => create.mutate({}, { onSuccess: (m) => { setQ(""); void navigate(`/raw/materials/${m.id}`, { state: { edit: true } }); } });
   const runImport = () => {
     Object.entries(IMPORT_ROWS).forEach(([mid, lines]) => change(mid, (m) => importInto(m, lines)));
     setImporting(false);
@@ -94,15 +94,15 @@ function ManagerView() {
 }
 
 function MaterialRow({ m, current }: { m: Material; current: boolean }) {
-  const { t } = useTranslation();
+  const { t } = useTranslation(), lack = lacks(m);
   return (
     <Link to={`/raw/materials/${m.id}`} aria-current={current ? "true" : undefined}
       className={cn(listCard, "relative flex flex-col gap-0.5 rounded-[14px] px-4 py-3 outline-none max-md:py-3.5 max-md:hover:bg-card hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset aria-[current=true]:bg-primary-soft aria-[current=true]:before:absolute aria-[current=true]:before:inset-y-2.5 aria-[current=true]:before:start-0 aria-[current=true]:before:w-1 aria-[current=true]:before:rounded-full aria-[current=true]:before:bg-primary")}>
       <span className="line-clamp-2 text-[0.9375rem] leading-snug font-semibold"><bdi>{m.name || t("m.untitled")}</bdi></span>
       <span className="truncate text-[0.8125rem] text-muted-foreground">
-        <Code>{m.code}</Code> · {m.tests.length ? t("n.testsN", { count: m.tests.length }) : t("m.noTests")} · {t("n.supN", { count: m.suppliers.length })}
+        <Code>{m.code}</Code>{m.house ? <> · <Code>{m.house}</Code></> : null} · {m.tests.length ? t("n.testsN", { count: m.tests.length }) : t("m.noTests")} · {t("n.supN", { count: m.suppliers.length })}
       </span>
-      {!isReady(m) ? <span className="mt-1 [&>span]:items-start [&>span]:whitespace-normal [&_svg]:mt-0.5"><StatusLabel icon={TriangleAlert} tone="warn">{t("m.draft")}</StatusLabel></span> : null}
+      {lack ? <span className="mt-1 [&>span]:items-start [&>span]:whitespace-normal [&_svg]:mt-0.5"><StatusLabel icon={TriangleAlert} tone="warn">{t("m.lacks." + lack)}</StatusLabel></span> : null}
     </Link>
   );
 }

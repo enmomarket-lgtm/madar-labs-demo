@@ -61,6 +61,78 @@ Written before the screens were built. The comment: some materials reach the lab
 37. **Registration is for deliveries.** The registration form no longer asks "delivery or sample". The lab manager can still register a delivery.
 38. **What the lab has not confirmed** carries a "≈" with Q-95: who enters a sample, that nothing is tested against a standard, that nobody is told, and where the entry sits.
 
+## The lab's review of 15 December 2026
+
+Written on 17 December, before the change. Source: 28 voice notes from the lab (first-hand). They replace criteria 34 (a lab sample has no other step), 37 (no choice at registration), the automatic acceptance in 3 and 7, and "only the chemist who took it enters its results" in 16.
+
+**Warehouse**
+
+39. **Three lists:** in progress, accepted, rejected. A result moves there only once it is passed on.
+40. **Expected deliveries.** Purchasing's weekly list is loaded from Excel (simulated). Registering a delivery ticks off its line by itself and drops it from the open list; what has not arrived stays, and a late line says so.
+41. **A material with no code** can be registered by its name and details. The lab manager is alerted at once and gives it a code; the quality check does not wait for that. Analysis does.
+42. **Supplier, manufacturer and country of origin** are three separate fields, shown wherever a record names its supplier.
+43. **No lot number on the warehouse's form.** The quality officer enters it when taking the samples, where the warning about a lot already received now sits.
+44. **The warehouse gets an alert** when a delivery is accepted or rejected: the decision only.
+
+**Quality officer**
+
+45. **The check is spelled out:** packaging sound, production dates clear and written, expiry dates clear and written, the lot numbers, then the number of samples. A "no" needs a remark.
+46. **A request for a new sample** alerts the quality officer as well as the chemist.
+
+**Lab**
+
+47. **Arrivals are in sight.** The whole lab sees what has arrived and waits for sampling, marked as such.
+48. **A colleague can finish.** Any chemist can complete results on a sample another one received. Who received it stays, and who entered each result is kept.
+49. **One record per lot.** Four lots give four analyses, four decisions and four reports. The lots of one delivery link to each other, and can be given to the chemists in one step.
+50. **A second sample or a second test gets its own dated column**, on screen and in the report, beside the first.
+51. **Nothing is accepted before the lab manager or the deputy approves the certificate**, even when every result conforms. Until then nobody outside the lab is told, and they see "in analysis". The manager can also ask for a new sample or a new test, or reject.
+52. **Three names:** Madar's coded name, the scientific name, and the trade name, which is kept per supplier with its manufacturer and origin.
+53. **Three types:** raw material, filling or packaging, perfume.
+54. **A new supplier is marked** on its first delivery, and the lab manager is alerted.
+
+**Lab samples**
+
+55. **Same steps as a delivery,** starting and ending in the lab: registered by the lab, the manager picks the tests (and a production trial or a stability test), then distribution, analysis, and approval or rejection.
+56. **Or straight to the sample library** without testing, by the manager's choice. It can be sent for testing later.
+57. **An approved sample joins the materials list by itself,** with its tests and supplier. Purchasing is told; the warehouse is not.
+58. Samples are still never sent to the quality officer. The warehouse can register one, and then no longer sees it.
+
+**Everyone**
+
+59. **The archive is the lab's only.** The warehouse and the quality officer have no link to it, and its address shows a closed page. It has a samples view with search.
+60. **The supplier's certificate can be attached at any stage**, by whoever has the record open.
+61. **Remarks after use.** On an accepted delivery the lab can record a problem found in production. Purchasing is told, and the remark shows on that delivery when the supplier is searched in the archive.
+62. **Registration asks: delivery or lab sample,** for the warehouse and the lab manager. The samples entry stays.
+63. **What the lab did not say** carries a "≈": whether one failed lot holds back the others, who writes a production remark, whether the supplier may start without a manufacturer, how Purchasing is told.
+
+## After the audit of 17 December 2026
+
+Found by checking the program against what the lab has said, before the first commit of the round above. All are built.
+
+**Nothing is lost**
+
+64. **Trials are kept per sample.** When a new sample or a new test is asked for, the trials of the first one stay with their results, on screen and in the report.
+65. **What the chemist observed** is written per test and for the whole sample, as on the lab's form. It is in the report, and only the lab sees it.
+66. **The reason for "another trial"** in an existing product stays with the version.
+67. **A material keeps the history of its changes:** what it was, what it became, who and when.
+68. **Typed work survives** a correction of the registration, a switch between the delivery and the sample form, and the browser's Back on an observation or a note.
+
+**No wrong pass**
+
+69. **A test without its limit never passes,** and its material cannot be received. A limit line that can be read in two ways is refused, not guessed.
+70. **A concession before the trials are finished** warns the manager, and the record and the report say which trials were skipped.
+71. **A sample with the name of a known material** is only linked to it. It never changes the material's tests, its required trials or its approved suppliers.
+
+**Corrections and questions**
+
+72. **The quality officer is asked whether the quantity is right.**
+73. **Another supplier for a known material** can be typed. The lab manager is asked to approve the supplier; the work goes on (Q-103).
+74. **The second sample** has its own button for the quality officer (Q-104).
+75. **A registration can be corrected:** until the quality check by the warehouse or the lab manager, then by the lab manager only, without the material or the supplier. Each change is in the log. Each lot keeps its own certificate and standards (Q-105).
+76. **Open trials are in the chemist's to-do list,** and properties can be added under heat and under light.
+77. **Search works** by number, order, lot, supplier, code and (for the lab) coded name, without accents, in the top bar and the archive.
+78. **The report prints only what has happened:** no trial before it has begun, no end date before the approval or the decision.
+
 ## How it is checked
 
 - `npm run check`: lint, type check, unit and component tests, production build.

@@ -1,31 +1,10 @@
-/* What this screen works out for itself: readiness, new tests from typed lines, copies, and the simulated Excel file. No React. */
-import { markDuplicates, parseTestLine, type ParsedLine } from "@/domain/rules";
-import type { Material, TestSpec } from "@/domain/types";
+/* What this screen works out for itself: readiness and the simulated Excel file. No React. */
+import { nameKey, parseTestLine, testsReady } from "@/domain/rules";
+import { testFromLine, type GoodLine } from "@/domain/test-lines";
+import type { Material } from "@/domain/types";
 
-/** A material can be received once it has a supplier and a test. */
-export const isReady = (m: Material) => m.tests.length > 0 && m.suppliers.length > 0;
-
-export type GoodLine = Extract<ParsedLine, { ok: true }>;
-export const isGood = (p: ParsedLine): p is GoodLine => p.ok;
-
-let seq = 0;
-const newId = (prefix: string) => prefix + Date.now().toString(36) + (seq++).toString(36);
-
-export const testFromLine = (p: GoodLine): TestSpec => ({ id: newId("t"), name: p.name, unit: p.unit, type: p.type, min: p.min, max: p.max, text: p.text });
-
-/** The typed lines, each understood or refused; a test the material already has is refused. */
-export function parseQuick(text: string, existing: TestSpec[]): ParsedLine[] {
-  const lines = text.split("\n").map(parseTestLine).filter((p): p is ParsedLine => p !== null);
-  return markDuplicates(lines, existing.map((x) => x.name));
-}
-
-/** The tests of another material that this one does not have yet, as new tests. */
-export const testsToCopy = (from: Material, into: Material): TestSpec[] =>
-  from.tests.filter((x) => !into.tests.some((y) => y.name === x.name)).map((x) => ({ ...x, id: newId("c") }));
-
-/** False while a limit the standard needs is still empty, so the row shows a dash instead of "max null". */
-export const hasLimits = (x: TestSpec) =>
-  x.type === "text" ? !!x.text : (x.type === "max" || x.min != null) && (x.type === "min" || x.max != null);
+/** What a material still lacks, most important first. Without its tests it cannot be received by its code; without a supplier it can, and the manager is asked. */
+export const lacks = (m: Material): "" | "tests" | "limits" | "supplier" => (!m.tests.length ? "tests" : !testsReady(m.tests) ? "limits" : !m.suppliers.length ? "supplier" : "");
 
 /* The Excel import is simulated: these rows stand for a file the product will read. */
 export const IMPORT_FILE = "standards-matieres.xlsx";
@@ -45,6 +24,6 @@ export const IMPORT_ROWS: Record<string, string[]> = {
 
 /** Adds the rows the material does not have yet. Returns the same object when there is nothing to add. */
 export function importInto(m: Material, lines: string[]): Material {
-  const add = lines.map(parseTestLine).filter((p): p is GoodLine => !!p && p.ok).filter((p) => !m.tests.some((x) => x.name === p.name));
+  const add = lines.map(parseTestLine).filter((p): p is GoodLine => !!p && p.ok).filter((p) => !m.tests.some((x) => nameKey(x.name) === nameKey(p.name)));
   return add.length ? { ...m, tests: [...m.tests, ...add.map(testFromLine)] } : m;
 }

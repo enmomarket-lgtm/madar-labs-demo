@@ -31,6 +31,10 @@ function Command({
   )
 }
 
+const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim()
+/** Accents and capitals do not matter, and only what was typed is found. */
+const found = (value: string, search: string) => (plain(value).includes(plain(search)) ? 1 : 0)
+
 function CommandDialog({
   title = "Command Palette",
   description = "Search for a command to run...",
@@ -57,7 +61,8 @@ function CommandDialog({
         )}
         showCloseButton={showCloseButton}
       >
-        {children}
+        {/* the search works inside this: without it, opening the dialog breaks the page */}
+        <Command filter={found}>{children}</Command>
       </DialogContent>
     </Dialog>
   )

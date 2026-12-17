@@ -1,17 +1,19 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { api } from "@/api/client";
+import { PEOPLE } from "@/api/seed";
 import { renderApp } from "@/test/render";
 
 const QUICK = "Add tests by typing or pasting, one per line";
-const testRows = () => screen.getAllByRole("button", { expanded: false }).filter((b) => b.closest("li"));
+/** The tests only: the suppliers above them open in place too. */
+const testRows = () => within(screen.getByRole("heading", { name: /^Tests and standards/ }).closest("section")!).getAllByRole("button", { expanded: false }).filter((b) => b.closest("li"));
 
 describe("materials and standards", () => {
   it("shows the manager the list of materials and the open material's tests", async () => {
     await renderApp("/raw/materials/sles", { user: "mgr" });
     expect(await screen.findByRole("heading", { name: "Sodium lauryl éther sulfate 70 %" })).toBeInTheDocument();
     const list = screen.getByRole("list", { name: "Materials" });
-    expect(within(list).getAllByRole("link")).toHaveLength(7);
+    expect(within(list).getAllByRole("link")).toHaveLength(8);
     expect(within(list).getByRole("link", { name: /Sodium lauryl.*MP-0147.*7 tests.*2 suppliers/s })).toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("button", { name: /Fer.*max 5 ppm/, expanded: false })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Matière active.*68 – 72 %/ })).toBeInTheDocument();
@@ -80,7 +82,7 @@ describe("materials and standards", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     // the new standard is saved for the material, and the receipt registered earlier keeps the one it had
     await waitFor(async () => expect((await api.listMaterials()).find((m) => m.id === "sles")?.tests.find((x) => x.name === "Fer")?.max).toBe(7.5));
-    const registered = (await api.listReceipts()).filter((r) => r.materialId === "sles");
+    const registered = (await api.listReceipts(PEOPLE.mgr)).filter((r) => r.materialId === "sles");
     expect(registered.length).toBeGreaterThan(0);
     registered.forEach((r) => expect(r.tests.find((x) => x.name === "Fer")?.max).toBe(5));
   });
@@ -113,10 +115,10 @@ describe("materials and standards", () => {
     const { user, router } = await renderApp("/raw/materials", { user: "mgr" });
     expect(await screen.findByText("Changes save as you make them")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "New material" }));
-    const name = await screen.findByLabelText("Material name");
+    const name = await screen.findByLabelText("Scientific name");
     expect(router.state.location.pathname).toMatch(/^\/raw\/materials\/m\w+$/);
     await waitFor(() => expect(name).toHaveFocus());
-    expect(screen.getAllByText("Not ready: add a supplier and a test").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Not ready: add its tests").length).toBeGreaterThan(0);
     expect(screen.getByText(/No supplier yet/)).toBeInTheDocument();
     await user.type(name, "Acide lactique");
     await user.tab();
@@ -134,6 +136,44 @@ describe("materials and standards", () => {
     expect(await screen.findByRole("button", { name: /Chlorures.*max 50 ppm/ })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /Acide citrique.*7 tests/s })).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /Chlorure de sodium.*4 tests/s })).toBeInTheDocument();
+  });
+
+  it("keeps three names and three types, and the manufacturer and origin of each supplier", async () => {
+    const { user } = await renderApp("/raw/materials/citric", { user: "mgr" });
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Scientific name")).toHaveValue("Acide citrique monohydraté");
+    expect(screen.getByLabelText("Madar coded name")).not.toHaveValue("");
+    expect(within(screen.getByRole("group", { name: "Type" })).getAllByRole("radio")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: /^Atlas Chimie/, expanded: false }));
+    const trade = screen.getByLabelText("Trade name");
+    await user.clear(trade);
+    await user.type(trade, "Citric Fine");
+    await user.tab();
+    await waitFor(async () => expect((await api.listMaterials()).find((m) => m.id === "citric")!.sources.atlas.trade).toBe("Citric Fine"));
+    expect(screen.getByLabelText("Manufacturer")).toBeInTheDocument();
+    expect(screen.getByLabelText("Country of origin")).toBeInTheDocument();
+    // a trade name finds the material too
+    await user.type(screen.getByRole("searchbox", { name: "Find a material" }), "citric fine");
+    expect(within(screen.getByRole("list", { name: "Materials" })).getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("keeps what a standard was before it changed, with the person", async () => {
+    const { user } = await renderApp("/raw/materials/citric", { user: "mgr" });
+    await user.click(await screen.findByRole("button", { name: /Humidité/ }));
+    const max = screen.getByLabelText("Maximum", { selector: "input:not([type=radio])" });
+    await user.clear(max);
+    await user.type(max, "0.7{Enter}");
+    expect(await screen.findByText("Humidité: max 0.5 % → max 0.7 %")).toBeInTheDocument();
+    expect(screen.getAllByText("F. Haddad").length).toBeGreaterThan(1);
+  });
+
+  it("asks for the limit that is missing, and does not call the material ready", async () => {
+    const { user } = await renderApp("/raw/materials/citric", { user: "mgr" });
+    await user.click(await screen.findByRole("button", { name: /Humidité/ }));
+    await user.clear(screen.getByLabelText("Maximum", { selector: "input:not([type=radio])" }));
+    await user.tab();
+    expect((await screen.findAllByText("Not ready: a limit is missing")).length).toBeGreaterThan(0);
+    expect(screen.getByText(/Until then this material cannot be received/)).toBeInTheDocument();
   });
 
   it("is not for a chemist", async () => {

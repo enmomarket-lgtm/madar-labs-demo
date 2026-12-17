@@ -16,17 +16,21 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { parseValue, ruleText } from "@/domain/rules";
+import { hasLimits, parseValue, ruleText } from "@/domain/rules";
 import { Assume } from "@/components/assume";
-import type { LimitType, Material, Supplier, TestSpec } from "@/domain/types";
+import { isGood, parseQuick, testFromLine, testsToCopy } from "@/domain/test-lines";
+import { UNITS, type LimitType, type Material, type MaterialChange, type MaterialKind, type Source, type Supplier, type TestSpec } from "@/domain/types";
+import { formatStamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { hasLimits, isGood, isReady, parseQuick, testFromLine, testsToCopy } from "./model";
+import { lacks } from "./model";
 
 /** Changes one material, starting from its latest saved or sent copy. */
 export type ChangeMaterial = (id: string, fn: (m: Material) => Material) => void;
 type Update = (fn: (m: Material) => Material) => void;
 
-const UNITS = ["kg", "t", "g", "L"];
+const KINDS: MaterialKind[] = ["raw", "pack", "perfume"];
+const SOURCE: (keyof Source)[] = ["trade", "maker", "origin"];
+const blankSource: Source = { trade: "", maker: "", origin: "" };
 const TYPES: LimitType[] = ["min", "max", "range", "text"];
 const EXAMPLES = ["pH 6,5 - 9,5", "Pureté min 99,5 %", "Fer max 5 ppm", "Aspect: poudre blanche"];
 
@@ -104,9 +108,10 @@ const Heading = ({ children, count }: { children: ReactNode; count?: number }) =
 function Identity({ m, update }: { m: Material; update: Update }) {
   const { t } = useTranslation(), unitId = useId();
   return (
-    <Section title={t("m.identity")} marks={<Assume id="compound" />}>
+    <Section title={t("m.identity")} marks={<Assume id="names" />}>
       <div className={fieldGrid}>
         <TextField className={wide} label={t("m.name")} dir="auto" autoFocus value={m.name} onCommit={(name) => update((c) => ({ ...c, name }))} />
+        <TextField label={t("m.house")} dir="auto" value={m.house} onCommit={(house) => update((c) => ({ ...c, house }))} />
         <TextField label={t("m.code")} dir="ltr" value={m.code} onCommit={(code) => update((c) => ({ ...c, code }))} />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={unitId}>{t("m.unit")}</Label>
@@ -115,7 +120,7 @@ function Identity({ m, update }: { m: Material; update: Update }) {
             <SelectContent>{UNITS.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}</SelectContent>
           </Select>
         </div>
-        <Choice className={wide} label={t("m.kind")} value={m.kind} options={[{ value: "raw", label: t("m.raw") }, { value: "compound", label: t("m.compound") }]} onChange={(kind) => update((c) => ({ ...c, kind }))} />
+        <Choice className={wide} label={t("m.kind")} value={m.kind} options={KINDS.map((k) => ({ value: k, label: t("m.kind." + k) }))} onChange={(kind) => update((c) => ({ ...c, kind }))} />
       </div>
     </Section>
   );
@@ -124,7 +129,7 @@ function Identity({ m, update }: { m: Material; update: Update }) {
 function Suppliers({ m, suppliers, update }: { m: Material; suppliers: Supplier[]; update: Update }) {
   const { t } = useTranslation(), inputId = useId(), listId = useId();
   const add = useAddSupplier();
-  const [adding, setAdding] = useState(false), [name, setName] = useState("");
+  const [adding, setAdding] = useState(false), [name, setName] = useState(""), [open, setOpen] = useState<string | null>(null);
   const addButton = useRef<HTMLButtonElement>(null), refocus = useRef(false);
   // after a supplier is added, the cursor goes back to "Add supplier"
   useEffect(() => { if (!adding && refocus.current) { refocus.current = false; addButton.current?.focus(); } }, [adding]);
@@ -147,16 +152,36 @@ function Suppliers({ m, suppliers, update }: { m: Material; suppliers: Supplier[
 
   return (
     <Section title={<Heading count={m.suppliers.length}>{t("m.suppliers")}</Heading>} marks={<Assume id="persupplier" />}>
+      {m.suppliers.length ? (
+        <ul className="flex flex-col border-t border-border">
+          {m.suppliers.map((sid) => {
+            const src = m.sources[sid] ?? blankSource, expanded = open === sid, known = SOURCE.filter((k) => src[k]);
+            return (
+              <li key={sid} className="border-b border-border">
+                <div className="flex items-center gap-1 pe-2">
+                  <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : sid)}
+                    className="grid min-h-[52px] min-w-0 flex-1 grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_auto] items-center gap-3 px-4 py-2 text-start outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+                    <span className="font-semibold"><bdi>{nameOf(sid)}</bdi></span>
+                    {/* the product's own name at this supplier, then who makes it and where */}
+                    <span className="text-[0.8125rem] wrap-anywhere text-ink-2">{known.length ? known.map((k, i) => <span key={k}>{i ? " · " : ""}<bdi>{src[k]}</bdi></span>) : t("m.noSource")}</span>
+                    <ChevronDown aria-hidden className={cn("size-4 text-muted-foreground transition-transform duration-200", expanded && "rotate-180")} />
+                  </button>
+                  <button type="button" onClick={() => remove(sid)} aria-label={t("m.removeSupplier", { name: nameOf(sid) })}
+                    className="grid size-8 flex-none place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-bad focus-visible:ring-3 focus-visible:ring-ring/50">
+                    <X aria-hidden className="size-3.5" />
+                  </button>
+                </div>
+                {expanded ? (
+                  <div className={cn("animate-rise bg-secondary px-4 pt-3 pb-4", fieldGrid)}>
+                    {SOURCE.map((k) => <TextField key={k} label={t(k === "trade" ? "m.trade" : "n." + k)} dir="auto" value={src[k]} onCommit={(v) => update((c) => ({ ...c, sources: { ...c.sources, [sid]: { ...(c.sources[sid] ?? blankSource), [k]: v } } }))} />)}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
-        {m.suppliers.map((sid) => (
-          <span key={sid} className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border bg-card ps-3 pe-1">
-            <bdi>{nameOf(sid)}</bdi>
-            <button type="button" onClick={() => remove(sid)} aria-label={t("m.removeSupplier", { name: nameOf(sid) })}
-              className="grid size-[26px] place-items-center rounded-full text-muted-foreground outline-none hover:bg-muted hover:text-bad focus-visible:ring-3 focus-visible:ring-ring/50">
-              <X aria-hidden className="size-3.5" />
-            </button>
-          </span>
-        ))}
         {adding ? (
           <form onSubmit={submit} className="w-[min(300px,100%)]">
             <label htmlFor={inputId} className="sr-only">{t("m.supplierName")}</label>
@@ -190,7 +215,8 @@ function TestEditor({ test, onChange, onRemove }: { test: TestSpec; onChange: (p
         {test.type === "max" || test.type === "range" ? <LimitField label={t("m.max")} value={test.max} onCommit={(max) => onChange({ max })} /> : null}
         {test.type === "text" ? <TextField className="min-w-[200px] flex-1" label={t("m.text")} dir="auto" value={test.text} onCommit={(text) => onChange({ text })} /> : null}
       </div>
-      {reversed ? <p role="alert" className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-bad"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />{t("m.rangeErr")}</p> : null}
+      {reversed ? <p role="alert" className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-bad"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />{t("m.rangeErr")}</p>
+        : !hasLimits(test) ? <p className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-warn"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />{t("m.noLimit")}</p> : null}
       <div><Button type="button" variant="ghost" size="sm" className={quiet} onClick={onRemove}><Trash2 aria-hidden />{t("m.removeTest")}</Button></div>
     </div>
   );
@@ -294,7 +320,7 @@ function Tests({ m, others, update }: { m: Material; others: Material[]; update:
                 <button type="button" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : x.id)}
                   className="grid min-h-[52px] w-full grid-cols-[minmax(0,1.2fr)_minmax(0,1.4fr)_auto] items-center gap-3 px-4 py-2 text-start outline-none hover:bg-secondary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
                   <span className="font-semibold"><bdi>{x.name || "—"}</bdi></span>
-                  <span className="num wrap-anywhere text-ink-2"><bdi>{(hasLimits(x) && rule(x)) || "—"}</bdi></span>
+                  <span className="num wrap-anywhere text-ink-2">{hasLimits(x) ? <bdi>{rule(x)}</bdi> : <span className="inline-flex items-center gap-1 font-medium text-warn"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />{t("m.err.limitShort")}</span>}</span>
                   <ChevronDown aria-hidden className={cn("size-4 text-muted-foreground transition-transform duration-200", expanded && "rotate-180")} />
                 </button>
                 {expanded ? <TestEditor test={x} onChange={(change) => patch(x.id, change)} onRemove={() => remove(x.id)} /> : null}
@@ -324,6 +350,35 @@ function Extras({ m, update }: { m: Material; update: Update }) {
   );
 }
 
+/** Who changed the identity, a supplier or a standard, when, and what it was before. */
+function History({ m }: { m: Material }) {
+  const { t } = useTranslation(), rule = useRuleText();
+  const list = (m.history ?? []).slice().reverse();
+  if (!list.length) return null;
+  const value = (h: MaterialChange, v: MaterialChange["from"]) => (v === undefined ? "—" : typeof v === "string" ? (h.what === "kind" ? t("m.kind." + v) : v) : hasLimits(v) ? rule(v) : "—");
+  const say = (h: MaterialChange) => {
+    if (h.what === "created") return t("h.created");
+    if (h.what === "supplier") return t(h.to ? "h.supplierAdded" : "h.supplierRemoved", { name: h.name });
+    if (h.what === "prod" || h.what === "stab") return t(h.to ? "h.on" : "h.off", { what: t("x." + h.what) });
+    if (h.what === "source") return t("h.changed", { what: h.name, from: value(h, h.from), to: value(h, h.to) });
+    if (h.what !== "test") return t("h.changed", { what: t("m." + h.what), from: value(h, h.from), to: value(h, h.to) });
+    if (!h.from) return t("h.added", { what: h.name, to: value(h, h.to) });
+    if (!h.to) return t("h.removed", { what: h.name, from: value(h, h.from) });
+    const before = typeof h.from === "string" ? "" : h.from.name;
+    return t("h.changed", { what: h.name, from: (before && before !== h.name ? before + " " : "") + value(h, h.from), to: value(h, h.to) });
+  };
+  return (
+    <details className="group border-t border-border pt-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg text-base font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        {t("m.history")} <Count>{list.length}</Count><ChevronDown aria-hidden className="ms-auto size-4.5 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <ol className="flex flex-col gap-2.5 pt-3">
+        {list.map((h) => <li key={h.id} className="flex flex-col"><span className="wrap-anywhere"><bdi>{say(h)}</bdi></span><span className="text-xs text-muted-foreground">{h.by ? <bdi>{h.by}</bdi> : t("log.system")} · {formatStamp(h.at)}</span></li>)}
+      </ol>
+    </details>
+  );
+}
+
 export function MaterialDetail({ material: m, materials, suppliers, change, startEditing, returnTo }: {
   material: Material; materials: Material[]; suppliers: Supplier[]; change: ChangeMaterial;
   /** A material that was just created opens with its identity ready to fill in. */
@@ -333,7 +388,7 @@ export function MaterialDetail({ material: m, materials, suppliers, change, star
 }) {
   const { t } = useTranslation();
   const [identity, setIdentity] = useState(startEditing);
-  const update: Update = (fn) => change(m.id, fn);
+  const update: Update = (fn) => change(m.id, fn), lack = lacks(m);
   return (
     <>
       <header className="flex flex-none flex-col gap-3 px-4 pt-4 pb-4 lg:px-6 lg:pt-5.5">
@@ -341,13 +396,15 @@ export function MaterialDetail({ material: m, materials, suppliers, change, star
           <div className="min-w-0 flex-1 basis-64">
             <h2 className="text-[1.375rem] leading-tight font-bold lg:text-[1.625rem]"><bdi className="wrap-anywhere">{m.name || t("m.untitled")}</bdi></h2>
             <dl className="mt-2 flex flex-wrap gap-x-5.5 gap-y-0.5 text-[0.8125rem] [&_dd]:font-medium [&_dt]:text-muted-foreground [&>div]:flex [&>div]:gap-1.5">
+              {m.house ? <div><dt>{t("m.house")}</dt><dd><Code>{m.house}</Code></dd></div> : null}
               <div><dt>{t("m.code")}</dt><dd><Code>{m.code}</Code></dd></div>
-              <div><dt>{t("m.kind")}</dt><dd>{t(m.kind === "raw" ? "m.raw" : "m.compound")}</dd></div>
+              <div><dt>{t("m.kind")}</dt><dd>{t("m.kind." + m.kind)}</dd></div>
               <div><dt>{t("m.unit")}</dt><dd><bdi>{m.unit}</bdi></dd></div>
+              {m.fromRecord ? <div><dt>{t("m.from")}</dt><dd><Link to={(m.fromRecord.startsWith("ECH") ? "/raw/samples/" : "/raw/work/") + m.fromRecord} className="underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><Code>{m.fromRecord}</Code></Link></dd></div> : null}
             </dl>
           </div>
           <div className="flex flex-wrap items-center gap-2 [&>span:first-child]:whitespace-normal">
-            {isReady(m) ? <StatusLabel icon={Check} tone="ok" pill>{t("m.ready")}</StatusLabel> : <StatusLabel icon={TriangleAlert} tone="warn" pill>{t("m.draft")}</StatusLabel>}
+            {!lack ? <StatusLabel icon={Check} tone="ok" pill>{t("m.ready")}</StatusLabel> : <StatusLabel icon={TriangleAlert} tone="warn" pill>{t("m.lacks." + lack)}</StatusLabel>}
             <Button type="button" variant="outline" size="sm" className={outline} aria-expanded={identity} onClick={() => setIdentity((on) => !on)}>{t(identity ? "m.doneIdentity" : "m.editIdentity")}</Button>
           </div>
         </div>
@@ -359,6 +416,7 @@ export function MaterialDetail({ material: m, materials, suppliers, change, star
           <Suppliers m={m} suppliers={suppliers} update={update} />
           <Tests m={m} others={materials.filter((x) => x.id !== m.id && x.tests.length)} update={update} />
           <Extras m={m} update={update} />
+          <History m={m} />
         </div>
       </div>
     </>
