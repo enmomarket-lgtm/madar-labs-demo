@@ -1,5 +1,5 @@
 /** Pure lab rules: parsing a typed result, judging it against a standard, and deriving a receipt's state. No UI, no storage. */
-import type { Evaluation, FormulaVersion, Receipt, ReceiptState, TestSpec } from "./types";
+import type { Evaluation, Expected, ExtraTrials, FormulaVersion, Receipt, ReceiptState, StabilityRow, Supplier, TestSpec } from "./types";
 
 type Limits = Pick<TestSpec, "type" | "min" | "max">;
 
@@ -20,6 +20,12 @@ export function parseValue(raw: string | null | undefined): ParsedValue | null {
   return { op: (m[1] ?? "") as ParsedValue["op"], n: Number(m[2]), decimals: (m[2].split(".")[1] ?? "").length };
 }
 
+/** False while a limit the standard needs is still empty, or the two are the wrong way round: nothing can be judged against it. */
+export const hasLimits = (x: Limits & Pick<TestSpec, "text">) =>
+  x.type === "text" ? !!x.text.trim() : x.type === "max" ? x.max != null : x.type === "min" ? x.min != null : x.min != null && x.max != null && x.min < x.max;
+/** A material can be received by its code once each of its tests has a name and its limits. */
+export const testsReady = (tests: TestSpec[]) => tests.length > 0 && tests.every((x) => !!x.name.trim() && hasLimits(x));
+
 /** true = conforms, false = does not conform, null = not entered or cannot be judged. Limits are inclusive. */
 export function judge(test: Limits, raw: string | null | undefined): boolean | null {
   if (raw === "" || raw == null) return null;
@@ -28,6 +34,8 @@ export function judge(test: Limits, raw: string | null | undefined): boolean | n
   if (!v) return null;
   const lo = test.type === "min" || test.type === "range" ? test.min : null;
   const hi = test.type === "max" || test.type === "range" ? test.max : null;
+  // a limit that was never written cannot be met
+  if ((test.type !== "max" && lo == null) || (test.type !== "min" && hi == null)) return null;
   if (v.op === "<") {
     // "< n": the true value lies below n
     if (hi != null && v.n > hi) return null;
@@ -121,41 +129,70 @@ export function ruleText(test: Pick<TestSpec, "type" | "min" | "max" | "unit" | 
 
 export type ParsedLine =
   | { ok: true; line: string; name: string; unit: string; type: TestSpec["type"]; min: number | null; max: number | null; text: string }
-  | { ok: false; line: string; why: "name" | "order" | "limit" | "dup" };
+  | { ok: false; line: string; why: "name" | "order" | "limit" | "number" | "dup" };
 
 /** One typed line such as "Fer max 5 ppm", "pH 6,5 - 9,5" or "Aspect: poudre blanche". */
 export function parseTestLine(line: string): ParsedLine | null {
-  const s = String(line || "").trim().replace(/\t+/g, " ").replace(/\s+/g, " ");
+  const s = String(line || "").trim().replace(/\s+/g, " ").replace(/−/g, "-"); // the long minus of Word and PDF files
   if (!s) return null;
-  const num = "(\\d+(?:[.,]\\d+)?)";
-  const f = (x: string) => Number(x.replace(",", "."));
+  // "1 000" is one number: a space may stand between groups of three figures
+  const num = "(\\d{1,3}(?: \\d{3})+(?!\\d)(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)", signed = num.replace("(", "(-?(?:") + ")";
+  const f = (x: string) => Number(x.replace(/ /g, "").replace(",", "."));
+  /**
+   * The line was not read whole, so it is refused rather than cut short: figures left over right after a number ("1 5000", "10^3", "1/2"),
+   * or a second limit further on ("max 5 ppm à 10 ppm"). A method or a condition in brackets is left alone, and so is "tr/min 25 °C".
+   * "à 20 °C" is a condition after a range or a unit; right after a single limit it can also be the other limit.
+   */
+  const cut = (rest: string, range = false) => {
+    const open = rest.replace(/\([^)]*\)/g, " ");
+    return /^(?:[.,'’]?\s?\d|\^|[⁰¹²³⁴-⁹]|e[+-]?\d|[x×*/]\s*\d|[-–—]\s*\d|puissance\b|exp\b)/i.test(rest)
+      || /[≤≥<>]|(?:^|[^/\w])(?:max|min)(?:imum|\.)?\s*:?\s*-?\d/i.test(rest)
+      || /\d\s*[-–—]\s*\d|(?:^|[\s%])(?:à|to)\s*-?\d+(?:[.,]\d+)?(?!\s*°|[\d.,])/i.test(open)
+      || /(?:^|\s)(?:[-–—]|ou|or)\s*\d|^°\s*[CF]?\s*(?:à|to)\s*-?\d/i.test(open)
+      || /[()]/.test(open) // a bracket that only opens or only closes
+      || (!range && /^(?:à|to)\s*-?\d/i.test(open));
+  };
   const clean = (name: string, unit: string) => {
     let n = name.replace(/[:;,\-–]+$/, "").trim(), u = (unit || "").trim();
     const par = /\(([^)]+)\)$/.exec(n);
     if (par && !u) { u = par[1]; n = n.slice(0, par.index).trim(); }
-    return { name: n, unit: u.replace(/^\(|\)$/g, "") };
+    return { name: n, unit: u.replace(/^\(([^()]*)\)$/, "$1") };
   };
   const done = (name: string, unit: string, rest: { type: TestSpec["type"]; min?: number; max?: number; text?: string }): ParsedLine => {
     const c = clean(name, unit);
     if (!c.name) return { ok: false, line: s, why: "name" };
     return { ok: true, line: s, name: c.name, unit: c.unit, type: rest.type, min: rest.min ?? null, max: rest.max ?? null, text: rest.text ?? "" };
   };
-  let m = new RegExp(`^(.*?)\\s*(?:≤|<=|\\bmax(?:imum|\\.)?(?=\\s|$|\\d))\\s*:?\\s*${num}\\s*(.*)$`, "i").exec(s);
-  if (m) return done(m[1], m[3], { type: "max", max: f(m[2]) });
-  m = new RegExp(`^(.*?)\\s*(?:≥|>=|\\bmin(?:imum|\\.)?(?=\\s|$|\\d))\\s*:?\\s*${num}\\s*(.*)$`, "i").exec(s);
-  if (m) return done(m[1], m[3], { type: "min", min: f(m[2]) });
-  m = new RegExp(`^(.*?[^\\d.,\\s])\\s*:?\\s+${num}\\s*(?:-|–|—|to|à)\\s*${num}\\s*(\\D*)$`, "i").exec(s);
+  const upper = "(?:≤|<=|\\bmax(?:imum|\\.)?(?=\\s|$|\\d|:))\\s*:?", lower = "(?:≥|>=|(?<!/)\\bmin(?:imum|\\.)?(?=\\s|$|\\d|:))\\s*:?";
+  let m: RegExpExecArray | null;
+  // both limits on one line, in either order: "min 68 max 72 %"
+  for (const [first, second] of [[lower, upper], [upper, lower]]) {
+    m = new RegExp(`^(.*?)\\s*${first}\\s*${signed}\\s*(.*?)\\s*${second}\\s*${signed}\\s*(.*)$`, "i").exec(s);
+    if (!m) continue;
+    if (cut(m[3]) || cut(m[5], true)) return { ok: false, line: s, why: "number" };
+    const [min, max] = first === lower ? [f(m[2]), f(m[4])] : [f(m[4]), f(m[2])];
+    if (min >= max) return { ok: false, line: s, why: "order" };
+    return done(m[1], m[5] || m[3].replace(/(?:^|\s*)(?:[,;/&]|\bet|\band|و)\s*$/i, ""), { type: "range", min, max });
+  }
+  m = new RegExp(`^(.*?)\\s*${upper}\\s*${signed}\\s*(.*)$`, "i").exec(s);
+  if (m) return cut(m[3]) ? { ok: false, line: s, why: "number" } : done(m[1], m[3], { type: "max", max: f(m[2]) });
+  m = new RegExp(`^(.*?)\\s*${lower}\\s*${signed}\\s*(.*)$`, "i").exec(s);
+  if (m) return cut(m[3]) ? { ok: false, line: s, why: "number" } : done(m[1], m[3], { type: "min", min: f(m[2]) });
+  m = new RegExp(`^(.*?(?:[^\\d.,\\s]|[a-z]\\d+))\\s*:?\\s+${num}\\s*(?:-|–|—|to|à)\\s*${num}\\s*(.*)$`, "i").exec(s);
   if (m) {
     const a = f(m[2]), b = f(m[3]);
+    // "Omega 3 100 - 5000": the first figure may belong to the name
+    if (cut(m[4], true) || (/^\d+ [1-9]/.test(m[2]) && b >= 1000 && !m[3].includes(" "))) return { ok: false, line: s, why: "number" };
     if (a >= b) return { ok: false, line: s, why: "order" };
     return done(m[1], m[4], { type: "range", min: a, max: b });
   }
   m = /^([^:]+):\s*(.+)$/.exec(s);
-  if (m && !/\d\s*$/.test(m[2])) return done(m[1], "", { type: "text", text: m[2].trim() });
+  // a figure after the colon is a limit that does not say which one
+  if (m && !/\d\s*$|^[<>≤≥~±]?\s*-?\d/.test(m[2])) return done(m[1], "", { type: "text", text: m[2].trim() });
   return { ok: false, line: s, why: "limit" };
 }
 
-const nameKey = (n: string) => n.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+export const nameKey = (n: string) => n.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 /** A test the material already has, or one typed twice, is refused rather than added again. */
 export function markDuplicates(parsed: ParsedLine[], existingNames: string[]): ParsedLine[] {
@@ -168,12 +205,18 @@ export function markDuplicates(parsed: ParsedLine[], existingNames: string[]): P
   });
 }
 
-type Evaluable = Pick<Receipt, "tests" | "results" | "extras" | "decision"> & Partial<Pick<Receipt, "qc" | "assigned" | "taken">>;
+type Evaluable = Pick<Receipt, "tests" | "results" | "extras" | "decision"> & Partial<Pick<Receipt, "kind" | "materialId" | "triage" | "qc" | "assigned" | "taken" | "approved">>;
 
+/** The trials that do not conform: the production trial, and the lines of the stability test. */
+export const failedTrials = (x: ExtraTrials | null | undefined): { prod: boolean; rows: StabilityRow[] } => ({ prod: x?.prod?.verdict === "nok", rows: x?.stab?.rows.filter((row) => row.verdict === "nok") ?? [] });
 export function trialsFailed(r: Pick<Receipt, "extras">): boolean {
-  const x = r.extras;
-  if (!x) return false;
-  return (x.stab ? x.stab.rows.some((row) => row.verdict === "nok") : false) || (x.prod ? x.prod.verdict === "nok" : false);
+  const x = failedTrials(r.extras);
+  return x.prod || x.rows.length > 0;
+}
+/** The trials this record needs and does not have yet. Accepting it now would be without them. */
+export function trialsPending(r: Pick<Receipt, "extras" | "trials">): ("prod" | "stab")[] {
+  if (r.extras?.done) return [];
+  return (["prod", "stab"] as const).filter((k) => (r.extras ? !!r.extras[k] : !!r.trials?.[k]));
 }
 
 /** Which fields still block "finish the trials". */
@@ -185,11 +228,11 @@ export function trialsMissing(r: Pick<Receipt, "extras">): string[] {
     if (!x.prod.qty) missing.push("qty");
     if (!x.prod.verdict) missing.push("prodVerdict");
   }
-  if (x.stab) x.stab.rows.forEach((row, i) => { if (!row.after || !row.verdict) missing.push("stab" + i); });
+  if (x.stab) x.stab.rows.forEach((row, i) => { if (!row.prop.trim() || !row.after || !row.verdict) missing.push("stab" + i); });
   return missing;
 }
 
-/** The state of a receipt is always derived from its data, never stored. */
+/** The state of a receipt is always derived from its data, never stored. In the stages, null = still waiting. */
 export function evaluate(r: Evaluable): Evaluation {
   const verdicts = r.tests.map((t) => judge(t, r.results[t.id]?.lab));
   const total = r.tests.length;
@@ -198,27 +241,62 @@ export function evaluate(r: Evaluable): Evaluation {
   const needsTrials = !!(r.extras && (r.extras.prod || r.extras.stab));
   let state: ReceiptState;
   if (r.decision) state = r.decision.kind === "reject" ? "rejected" : "concession";
-  // the three stages before the bench: quality check, distribution, sample receipt (null = waiting)
-  else if (r.qc === null) state = "check";
+  // a sample starts with the lab manager's choice; a delivery with the quality check, then a code if it has none
+  else if (r.kind === "sample" && r.triage === null) state = "triage";
+  else if (r.kind === "sample" && r.triage?.way === "library") state = "library";
+  else if (r.kind !== "sample" && r.qc === null) state = "check";
+  else if (r.kind !== "sample" && r.materialId === "") state = "coding";
   else if (r.assigned === null) state = "distribute";
   else if (r.taken === null) state = "take";
   else if (!total || filled < total) state = "testing";
   else if (fails) state = "decision";
   else if (needsTrials && !r.extras!.done) state = "trials";
   else if (needsTrials && trialsFailed(r)) state = "decision";
+  // every result conforms: nothing is accepted until the certificate is approved
+  else if (r.approved === null) state = "approval";
   else state = "accepted";
   return { verdicts, total, filled, fails, needsTrials, state };
 }
 
-/** A closed record can no longer be changed: a decision was taken, or the result was passed on. */
-export const isLocked = (r: Pick<Receipt, "decision" | "release">) => !!r.decision || !!r.release?.sent;
+/** A closed record can no longer be changed: a decision was taken, or the certificate was approved. */
+export const isLocked = (r: Pick<Receipt, "decision" | "approved">) => !!r.decision || !!r.approved;
 /** The tests whose lab result is outside the standard. */
 export const failedTests = (r: Pick<Receipt, "tests" | "results">) => r.tests.filter((t) => judge(t, r.results[t.id]?.lab) === false);
 
-export const OPEN_STATES: ReceiptState[] = ["check", "distribute", "take", "testing", "decision", "trials"];
+export const OPEN_STATES: ReceiptState[] = ["triage", "check", "coding", "distribute", "take", "testing", "decision", "trials", "approval"];
 export const isOpen = (state: ReceiptState) => OPEN_STATES.includes(state);
 /** A final result that has not been passed on yet: it can still be undone, and people outside the lab do not see it. */
 export const awaitsRelease = (r: Evaluable & Pick<Receipt, "release">) => !!r.release && !r.release.sent && !isOpen(evaluate(r).state);
+/** A delivery whose material the lab has not coded yet. The lab manager is asked for the code from the first day. */
+export const isUncoded = (r: Pick<Receipt, "kind" | "materialId">) => r.kind === "delivery" && !r.materialId;
+/** The lab manager asked for a new sample of a delivery, and the quality officer has not taken it yet. */
+export const wantsNewSample = (r: Receipt) => {
+  const last = r.rounds.at(-1), ev = evaluate(r);
+  return r.kind === "delivery" && last?.kind === "resample" && !last.taken && ev.state === "testing" && !ev.filled;
+};
+/** Everyone who worked on the results: first the chemist who received the sample, then whoever else entered a value. */
+export const analysts = (r: Pick<Receipt, "chemist" | "results" | "rounds">) =>
+  [...new Set([r.chemist, ...[...r.rounds.map((x) => x.results), r.results].flatMap((set) => Object.values(set).map((c) => c.by ?? ""))])].filter(Boolean);
+/** The day a set of results was entered: its latest value. Null while it is empty. */
+export const enteredOn = (results: Receipt["results"]) => Math.max(0, ...Object.values(results).map((c) => (c.lab ? c.at ?? 0 : 0))) || null;
+/** Who supplied it: an approved supplier by name, or the source of a sample as it was typed. */
+export const supplierOf = (r: Pick<Receipt, "supplierId" | "source">, suppliers: Supplier[]) => suppliers.find((s) => s.id === r.supplierId)?.name ?? r.source;
+
+const textKey = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+export interface Arrival { order: string; materialId: string; supplierId: string; supplier: string; name: string }
+/** True when a delivery can be the one a line announces: the same material from the same supplier, and no other order number. */
+export function answers(x: Expected, d: Arrival): boolean {
+  // by code where both have one; a line or a delivery that has none yet is compared by name
+  const material = x.materialId && d.materialId ? x.materialId === d.materialId : textKey(x.name) === textKey(d.name);
+  const supplier = x.supplierId && d.supplierId ? x.supplierId === d.supplierId : !!d.supplier.trim() && textKey(x.supplier) === textKey(d.supplier);
+  return material && supplier && (!x.order.trim() || !d.order.trim() || textKey(x.order) === textKey(d.order));
+}
+/** The line of Purchasing's list that this arrival answers: the one with its order number, or else the earliest. */
+export function matchExpected(list: Expected[], d: Arrival): Expected | undefined {
+  const open = list.filter((x) => !x.arrived && answers(x, d)).sort((a, b) => a.due - b.due);
+  return open.find((x) => !!d.order.trim() && textKey(x.order) === textKey(d.order)) ?? open[0];
+}
+
 /** True while any final result waits to be passed on; screens look again every second during that time. */
 export const hasPendingRelease = (receipts: Receipt[]) => receipts.some(awaitsRelease);
 
@@ -248,3 +326,25 @@ export function parseDate(raw: string | null | undefined): ParsedDate | null {
 
 /** A formula's components must add up to 100 %. */
 export const formulaTotal = (v: Pick<FormulaVersion, "parts">) => round(Object.values(v.parts).reduce((a, b) => a + (Number(b) || 0), 0), 2);
+
+/** One set of results: which sample, and which test of it. */
+export interface Series {
+  sample: number;
+  test: number;
+  /** The day its results were entered; 0 while there are none. */
+  at: number;
+  results: Receipt["results"];
+  /** What the chemist wrote about this set as a whole. */
+  note: string;
+  current: boolean;
+}
+/** Every set of results, oldest first; the last one is the set in use now. A new sample gets the next number; testing the same sample again does not. */
+export function seriesOf(r: Pick<Receipt, "rounds" | "results" | "note">): Series[] {
+  let sample = 1, test = 1;
+  const earlier = r.rounds.map((x): Series => {
+    const set = { sample, test, at: enteredOn(x.results) ?? x.at, results: x.results, note: x.note ?? "", current: false };
+    if (x.kind === "resample") { sample++; test = 1; } else test++;
+    return set;
+  });
+  return [...earlier, { sample, test, at: enteredOn(r.results) ?? 0, results: r.results, note: r.note ?? "", current: true }];
+}

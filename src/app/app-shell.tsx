@@ -1,5 +1,5 @@
 /* The frame inside a system: a rail with that system's pages, a top bar, and the page itself. */
-import { Archive, ArrowLeft, ChartColumn, FlaskConical, House, Inbox, Layers, Plus, TestTubes, type LucideIcon } from "lucide-react";
+import { Archive, ArrowLeft, ChartColumn, FlaskConical, House, Inbox, Layers, ListChecks, Plus, TestTubes, type LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
@@ -31,7 +31,7 @@ export function SimTag() {
 /** An open record: on a small screen it fills the page, and the top bar leads back to its list. */
 const listOf = (path: string) => /^\/(raw\/(work|materials|samples)|existing|new)\/[^/]+$/.exec(path) ? path.replace(/\/[^/]+$/, "") : null;
 
-interface NavItem { to: string; icon: LucideIcon; label: string; /** for the phone's tab bar, where a long name would be cut */ short?: string; end?: boolean; count?: number }
+interface NavItem { to: string; icon: LucideIcon; label: string; /** for the phone's tab bar, where a long name would be cut */ short?: string; end?: boolean; count?: number; /** left out of the phone's tab bar, where there is no room for it */ deskOnly?: boolean }
 const ring = "outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /** The pages of one system, for the person who is signed in. */
@@ -42,12 +42,15 @@ function useNavItems(module: ModuleId): NavItem[] {
   const items: NavItem[] = [{ to: "/", icon: House, label: t("nav.home"), end: true }];
   if (module === "raw") {
     items.push({ to: "/raw/work", icon: Inbox, label: t("nav.work"), count: todo });
+    // the lab manager already has six tabs on a phone: there the list opens from the register form
+    if (user.id === "wh" || user.id === "mgr") items.push({ to: "/raw/expected", icon: ListChecks, label: t("nav.expected"), short: t("nav.expected.short"), deskOnly: user.id === "mgr" });
     // what reaches the lab directly, outside any delivery: the lab's own entry
     if (seesResults(user.id)) items.push({ to: "/raw/samples", icon: TestTubes, label: t("nav.samples"), short: t("nav.samples.short") });
     if (user.id === "mgr") items.push({ to: "/raw/materials", icon: FlaskConical, label: t("nav.materials") });
     items.push({ to: "/raw/reports", icon: ChartColumn, label: t("nav.reports") });
   } else items.push({ to: module === "existing" ? "/existing" : "/new", icon: Layers, label: t("nav.files") });
-  items.push({ to: "/archive", icon: Archive, label: t("nav.register") });
+  // the archive is the lab's own
+  if (seesResults(user.id)) items.push({ to: "/archive", icon: Archive, label: t("nav.register") });
   return items;
 }
 const canRegister = (role: string, module: ModuleId) => (role === "wh" || role === "mgr") && module === "raw";
@@ -55,7 +58,7 @@ const canRegister = (role: string, module: ModuleId) => (role === "wh" || role =
 /** A phone: the pages sit under the thumb, on the home screen too. Registering starts from a round button on the work list. */
 export function PhoneTabs({ module = "raw" }: { module?: ModuleId }) {
   const { t } = useTranslation(), { user } = useSession(), { pathname } = useLocation();
-  const items = useNavItems(module);
+  const items = useNavItems(module).filter((n) => !n.deskOnly);
   // the lab manager has six pages: the names get a little smaller so that all six stay readable
   const many = items.length > 5;
   return (
@@ -120,7 +123,7 @@ export function AppShell() {
       <div className={cn("flex min-h-0 min-w-0 flex-1 flex-col px-2 pb-2 md:ps-0 md:pe-3.5 md:pb-3.5", full && "px-0 pb-0")}>
         <header className={cn("flex h-14 flex-none items-center gap-2 ps-1.5 md:h-[68px] md:gap-3", full && "ps-3.5 pe-2")}>
           {back ? <Button asChild variant="ghost" size="icon" className="size-10 rounded-full bg-card text-ink-2 shadow-panel max-md:size-11"><Link to={back} aria-label={t("nav.back")} title={t("nav.back")}><ArrowLeft aria-hidden className="rtl:-scale-x-100" /></Link></Button> : null}
-          <h1 className="truncate text-lg font-bold max-md:flex-1 md:flex-none md:text-xl">{t("mod." + module)}</h1>
+          <h1 className="truncate text-lg font-bold max-md:flex-1 md:min-w-0 md:text-xl lg:flex-none">{t("mod." + module)}</h1>
           {/* search belongs to the lists; inside a record on a phone its room goes to the title */}
           {full ? null : <SearchButton />}
           {/* a phone has room for three buttons: language and theme move into the person's menu */}

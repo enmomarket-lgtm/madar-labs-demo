@@ -40,6 +40,7 @@ function Paper({ file }: { file: Development }) {
         <tbody>{rows("parts", "COMPOSITION (%)")}{rows("results", "RÉSULTATS")}</tbody>
       </table>
       <div>{file.versions.map((v) => <div key={v.code}><b>{v.code}</b> : {v.note}</div>)}</div>
+      {file.requests?.map((x) => <div key={x.at}>Autre essai demandé par {x.by}, le {formatDate(x.at)} : {x.why}</div>)}
       <div>Décision : <b>{d ? DECISION[d.kind] ?? "—" : "en attente"}</b>{d ? ` · ${d.why}` : ""}</div>
       <div>Coûts : traités dans le système comptable.</div>
       <div className="mt-9 flex justify-between gap-6 [&>div]:flex-1 [&>div]:border-t [&>div]:border-[#222] [&>div]:pt-1">

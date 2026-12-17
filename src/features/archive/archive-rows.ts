@@ -1,26 +1,27 @@
-/** The archive's list: one row shape for the three systems, with its filters and sorting (ARC-01…08). Pure functions, no React. */
-import { evaluate } from "@/domain/rules";
-import type { Development, DevStatus, Project, Receipt, ReceiptState, Supplier } from "@/domain/types";
+/** The archive's list: one row shape for the three systems and the lab samples, with its filters and sorting (ARC-01…08). Pure functions, no React. */
+import { evaluate, supplierOf } from "@/domain/rules";
+import type { Development, DevStatus, Material, Project, Receipt, ReceiptState, Supplier } from "@/domain/types";
 import { normalize } from "@/lib/format";
 
 const DAY = 864e5;
 
-export type Kind = "raw" | "existing" | "new";
-export const KINDS: Kind[] = ["raw", "existing", "new"];
+export type Kind = "raw" | "samples" | "existing" | "new";
+export const KINDS: Kind[] = ["raw", "samples", "existing", "new"];
 
 /** The stages a record of each system can be in, in order. */
 export const STAGES: Record<Kind, string[]> = {
-  raw: ["check", "distribute", "take", "tests", "trials", "decision", "result"],
+  raw: ["check", "coding", "distribute", "take", "tests", "trials", "decision", "approval", "result"],
+  samples: ["triage", "distribute", "take", "tests", "trials", "decision", "approval", "library", "result"],
   existing: ["testing", "decision", "result"],
   new: ["research", "materials", "trials", "decision", "result"],
 };
-const RAW_STAGE: Partial<Record<ReceiptState, string>> = { check: "check", distribute: "distribute", take: "take", testing: "tests", trials: "trials", decision: "decision" };
+const RAW_STAGE: Partial<Record<ReceiptState, string>> = { triage: "triage", library: "library", coding: "coding", approval: "approval", check: "check", distribute: "distribute", take: "take", testing: "tests", trials: "trials", decision: "decision" };
 
 /** One status filter serves the three systems: "accepted" also means an approved file. */
-export type StatusGroup = "open" | "decision" | "accepted" | "concession" | "rejected" | "stopped";
-export const GROUPS: StatusGroup[] = ["open", "decision", "accepted", "concession", "rejected", "stopped"];
+export type StatusGroup = "open" | "decision" | "accepted" | "concession" | "rejected" | "stopped" | "library";
+export const GROUPS: StatusGroup[] = ["open", "decision", "accepted", "concession", "rejected", "stopped", "library"];
 const GROUP_OF: Record<ReceiptState | DevStatus, StatusGroup> = {
-  check: "open", distribute: "open", take: "open", testing: "open", trials: "open", decision: "decision",
+  triage: "open", coding: "open", library: "library", approval: "decision", check: "open", distribute: "open", take: "open", testing: "open", trials: "open", decision: "decision",
   accepted: "accepted", approved: "accepted", concession: "concession", rejected: "rejected", stopped: "stopped",
 };
 
@@ -61,19 +62,19 @@ interface RowBase {
   text: string;
 }
 export type ArchiveRow =
-  | (RowBase & { kind: "raw"; state: ReceiptState; supplierId: string; materialId: string; sub: string })
+  | (RowBase & { kind: "raw" | "samples"; state: ReceiptState; supplierId: string; materialId: string; sub: string; /** a problem found in production after it was accepted */ used: boolean })
   | (RowBase & { kind: "existing"; status: DevStatus; versions: number })
   | (RowBase & { kind: "new"; status: DevStatus; sub: string });
 
 const fileStage = (status: DevStatus, working: string) => (status === "decision" ? "decision" : status !== "testing" ? "result" : working);
 
-export function buildRows(receipts: Receipt[], developments: Development[], projects: Project[], suppliers: Supplier[]): ArchiveRow[] {
-  const supplierName = (id: string) => suppliers.find((s) => s.id === id)?.name ?? "";
+export function buildRows(receipts: Receipt[], developments: Development[], projects: Project[], suppliers: Supplier[], materials: Material[] = []): ArchiveRow[] {
   const raw = receipts.map((r): ArchiveRow => {
-    const state = evaluate(r).state, sup = supplierName(r.supplierId);
+    const state = evaluate(r).state, sup = supplierOf(r, suppliers), m = materials.find((x) => x.id === r.materialId);
     return {
-      kind: "raw", id: r.id, date: r.createdAt, name: r.name, who: r.chemist || r.assigned?.to.join(", ") || r.registeredBy, state, group: GROUP_OF[state], stage: RAW_STAGE[state] ?? "result",
-      supplierId: r.supplierId, materialId: r.materialId, sub: [sup, r.lot, `${r.qty} ${r.unit}`].filter(Boolean).join(" · "), text: `${r.id} ${r.name} ${r.lot} ${sup} ${r.application ?? ""}`,
+      kind: r.kind === "sample" ? "samples" : "raw", id: r.id, date: r.createdAt, name: r.name, who: r.chemist || r.assigned?.to.join(", ") || r.registeredBy, state, group: GROUP_OF[state], stage: RAW_STAGE[state] ?? "result",
+      supplierId: r.supplierId, materialId: r.materialId, sub: [sup, r.maker, r.origin, r.lot, `${r.qty} ${r.unit}`].filter(Boolean).join(" · "), used: r.remarks.length > 0,
+      text: `${r.id} ${r.order} ${r.name} ${m ? `${m.code} ${m.house} ${m.name}` : ""} ${r.trade} ${r.lot} ${sup} ${r.maker} ${r.origin} ${r.application ?? ""} ${r.kind === "sample" ? r.obs : ""} ${r.remarks.map((x) => x.text).join(" ")}`,
     };
   });
   const existing = developments.map((d): ArchiveRow => ({
@@ -110,7 +111,7 @@ export function sortRows(rows: ArchiveRow[], sort: Sort, moduleLabel: (kind: Kin
 }
 
 /** The address of a record's own page. */
-export const recordPath = (r: Pick<ArchiveRow, "kind" | "id">) => (r.kind === "raw" ? `/raw/work/${r.id}` : `/${r.kind}/${r.id}`);
+export const recordPath = (r: Pick<ArchiveRow, "kind" | "id">) => (r.kind === "raw" ? `/raw/work/${r.id}` : r.kind === "samples" ? `/raw/samples/${r.id}` : `/${r.kind}/${r.id}`);
 
 /* ---------- the filters live in the address, so a filtered view can be reloaded or sent to someone ---------- */
 const FILTER_KEYS = Object.keys(blankFilter()) as (keyof Filter)[];

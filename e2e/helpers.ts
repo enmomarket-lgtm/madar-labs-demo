@@ -19,3 +19,11 @@ export async function switchTo(page: Page, role: Role) {
 
 /** Radio cards and segmented choices are picked by their visible text. */
 export const choose = (page: Page, text: string | RegExp) => page.locator("label").filter({ hasText: text }).first().click();
+
+/** The quality officer's check with nothing to remark: three times yes, and the lot number. */
+export async function check(page: Page, lot: string) {
+  for (const question of [/^Is the quantity right\?/, "Is the packaging sound?", "Are the production dates clear?", "Are the expiry dates clear?"])
+    await page.getByRole("radiogroup", { name: question }).locator("label").filter({ hasText: "Yes" }).click();
+  await page.getByLabel("Lot or batch number").fill(lot);
+  await page.getByRole("button", { name: /Checked · send to the lab/ }).click();
+}

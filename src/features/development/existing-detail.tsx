@@ -1,16 +1,16 @@
 /* Development of an existing product: the versions of its formula side by side, each checked to add up to 100 %. */
-import { Check, Copy, TriangleAlert } from "lucide-react";
+import { Check, Copy, RotateCcw, TriangleAlert } from "lucide-react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useSaveDevelopment } from "@/api/hooks";
 import { useSession } from "@/app/session";
-import { Code, FileStatus, Section } from "@/components/lab";
+import { Banner, Code, FileStatus, Section } from "@/components/lab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { formulaTotal } from "@/domain/rules";
 import type { Development, FormulaVersion } from "@/domain/types";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatStamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { DecisionReport } from "./decision-report";
 import { btn, Decided, DecisionForm, Fact, Field, FieldError, FileFrame, fileSteps, useCommit, type Choice } from "./parts";
@@ -55,6 +55,7 @@ export function ExistingDetail({ file }: { file: Development }) {
   const mgr = user.id === "mgr", editable = user.id === "chem" && file.status === "testing";
   // the reference formula is never changed: a new version is made from it
   const canType = editable && versions.length > 1;
+  const requests = file.requests ?? [], asked = requests.at(-1), earlier = file.status === "testing" ? requests.slice(0, -1) : requests;
   const stage = file.status === "testing" ? 2 : file.status === "decision" ? 3 : 4;
 
   const type = (change: (now: Typed) => Typed) => {
@@ -80,7 +81,7 @@ export function ExistingDetail({ file }: { file: Development }) {
     commit((d) => ({ ...withTyped(d, typed), status: "decision" }), () => { toast(t("dv.sent")); backToTitle(); });
   };
   const decide = (choice: Choice, why: string) => commit(
-    (d) => (choice === "more" ? { ...d, status: "testing" } : { ...d, status: choice === "approve" ? "approved" : "rejected", decision: { kind: choice, why: why || t("dv.approve.s"), by: user.name, at: Date.now() } }),
+    (d) => (choice === "more" ? { ...d, status: "testing", requests: [...(d.requests ?? []), { why: why.trim(), by: user.name, at: Date.now() }] } : { ...d, status: choice === "approve" ? "approved" : "rejected", decision: { kind: choice, why: why || t("dv.approve.s"), by: user.name, at: Date.now() } }),
     () => { toast(t("dv.decided")); backToTitle(); },
   );
 
@@ -122,6 +123,7 @@ export function ExistingDetail({ file }: { file: Development }) {
       ) : (
         <><FileStatus status={file.status} />{file.status === "decision" && !mgr ? <span className="text-muted-foreground">{t("dv.waiting")}</span> : null}</>
       )}>
+      {asked && file.status === "testing" ? <Banner icon={RotateCcw} tone="warn" title={t("dv.asked")}><span className="block"><bdi>{asked.why}</bdi></span><span className="block text-[0.8125rem] text-muted-foreground"><bdi>{asked.by}</bdi> · {formatStamp(asked.at)}</span></Banner> : null}
       <Decided status={file.status} decision={file.decision} />
       {file.status === "decision" && mgr ? <DecisionForm withMore onDecide={decide} /> : null}
       <Section title={t("dv.compare")} aside={t("dv.compareHint")}>
@@ -162,6 +164,12 @@ export function ExistingDetail({ file }: { file: Development }) {
           ))}
         </div>
       </Section>
+      {/* while the last one is being worked on it stands at the top */}
+      {earlier.length ? (
+        <Section title={t("dv.askedAll")}>
+          <ul className="flex flex-col gap-2 text-[0.8125rem]">{earlier.map((x) => <li key={x.at}><bdi>{x.why}</bdi> <span className="text-muted-foreground">· <bdi>{x.by}</bdi> · {formatStamp(x.at)}</span></li>)}</ul>
+        </Section>
+      ) : null}
     </FileFrame>
   );
 }

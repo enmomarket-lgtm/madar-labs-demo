@@ -1,18 +1,20 @@
 /* Extra trials some materials need before they can be accepted: a production trial and a stability test. */
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useSaveTrials } from "@/api/hooks";
-import { DEPARTMENTS } from "@/api/seed";
+import { DEPARTMENTS, PROPERTIES } from "@/api/seed";
 import { Field, FieldMessage, NativeSelect } from "@/components/field";
 import { Section } from "@/components/lab";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { seriesOf } from "@/domain/rules";
 import type { ExtraTrials, ProductionTrial, Receipt, StabilityRow, Verdict } from "@/domain/types";
 import { formatDate } from "@/lib/format";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
+import { useSeriesName } from "./tests-table";
 
 /** What the chemist is filling in. It is saved as they go; a new round or an undo starts again from the saved copy. */
 export function useTrialsDraft(r: Receipt) {
@@ -74,13 +76,22 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
   const setProd = (patch: Partial<ProductionTrial>, keep = true) => { if (p) onChange({ ...x, prod: { ...p, ...patch } }, keep); };
   const setRow = (i: number, patch: Partial<StabilityRow>, keep = true) => { if (s) onChange({ ...x, stab: { ...s, rows: s.rows.map((row, k) => (k === i ? { ...row, ...patch } : row)) } }, keep); };
   const setDays = (days: number) => { if (s) onChange({ ...x, stab: { ...s, days } }); };
-  const addRow = () => {
+  const addRow = (kind: StabilityRow["kind"]) => {
     if (!s) return;
-    onChange({ ...x, stab: { ...s, rows: [...s.rows, { kind: "thermal", cond: "oven", prop: "pH", before: "", after: "", verdict: "" }] } });
-    window.setTimeout(() => document.getElementById(`before-${s.rows.length}`)?.focus(), 60);
+    // under the same condition as the line before it
+    const cond = s.rows.findLast((row) => row.kind === kind)?.cond ?? (kind === "thermal" ? "oven" : "uv");
+    onChange({ ...x, stab: { ...s, rows: [...s.rows, { kind, cond, prop: "", before: "", after: "", verdict: "" }] } });
+    window.setTimeout(() => document.getElementById(`prop-${s.rows.length}`)?.focus(), 60);
+  };
+  const removeRow = (i: number) => {
+    if (!s) return;
+    onChange({ ...x, stab: { ...s, rows: s.rows.filter((_, k) => k !== i) } });
+    window.setTimeout(() => document.getElementById(`prop-${Math.max(0, i - 1)}`)?.focus(), 60);
   };
   const input = "h-9 bg-card";
 
+  const kindOf = (row: StabilityRow) => <><span className="text-trial">{t("x." + row.kind)}</span> · {t("x.prop")}</>;
+  const named = (row: StabilityRow, when: string) => (row.prop.trim() ? <><bdi>{row.prop}</bdi> · {when}</> : when);
   let stability: ReactNode = null;
   if (s) {
     const dayN = Math.min(s.days, Math.max(0, Math.floor((now - s.start) / 864e5))), end = s.start + s.days * 864e5;
@@ -100,8 +111,12 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
         </div>
         <div className="flex flex-col gap-3">
           {s.rows.map((row, i) => (
-            <div key={i} className="grid grid-cols-[5.5rem_repeat(3,minmax(0,1fr))_auto] items-start gap-3 rounded-2xl bg-secondary p-3.5 @max-[720px]/detail:grid-cols-2">
-              <span className="pt-6 text-[0.8125rem] font-semibold text-trial">{t("x." + row.kind)}</span>
+            <div key={i} className="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] items-start gap-3 rounded-2xl bg-secondary p-3.5 @max-[720px]/detail:grid-cols-2">
+              {editable ? (
+                <Field id={`prop-${i}`} label={kindOf(row)}>
+                  <Input id={`prop-${i}`} dir="auto" list="x-props" autoComplete="off" className={input} placeholder={t("x.propPh")} value={row.prop} aria-invalid={(miss("stab" + i) && !row.prop.trim()) || undefined} onChange={(e) => setRow(i, { prop: e.target.value }, false)} onBlur={onSave} />
+                </Field>
+              ) : <ReadOnly label={kindOf(row)} value={row.prop} />}
               {editable ? (
                 <>
                   <Field id={`cond-${i}`} label={t("x.cond")}>
@@ -109,25 +124,33 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
                       {(row.kind === "thermal" ? ["oven", "fridge", "sun"] : ["sunlight", "uv"]).map((c) => <option key={c} value={c}>{t("x." + c)}</option>)}
                     </NativeSelect>
                   </Field>
-                  <Field id={`before-${i}`} label={<><bdi>{row.prop}</bdi> · {t("x.before")}</>}>
+                  <Field id={`before-${i}`} label={named(row, t("x.before"))}>
                     <Input id={`before-${i}`} dir="auto" className={input} value={row.before} onChange={(e) => setRow(i, { before: e.target.value }, false)} onBlur={onSave} />
                   </Field>
-                  <Field id={`after-${i}`} label={<><bdi>{row.prop}</bdi> · {t("x.after")}</>}>
+                  <Field id={`after-${i}`} label={named(row, t("x.after"))}>
                     <Input id={`after-${i}`} dir="auto" className={input} value={row.after} aria-invalid={(miss("stab" + i) && !row.after) || undefined} onChange={(e) => setRow(i, { after: e.target.value }, false)} onBlur={onSave} />
                   </Field>
                 </>
               ) : (
                 <>
                   <ReadOnly label={t("x.cond")} value={t("x." + row.cond)} />
-                  <ReadOnly label={<><bdi>{row.prop}</bdi> · {t("x.before")}</>} value={row.before} />
-                  <ReadOnly label={<><bdi>{row.prop}</bdi> · {t("x.after")}</>} value={row.after} />
+                  <ReadOnly label={named(row, t("x.before"))} value={row.before} />
+                  <ReadOnly label={named(row, t("x.after"))} value={row.after} />
                 </>
               )}
-              <VerdictChoice name={`sv${i}`} value={row.verdict} onChange={(verdict) => setRow(i, { verdict })} disabled={!editable} invalid={miss("stab" + i) && !row.verdict} />
+              <div className="flex items-start gap-2">
+                <VerdictChoice name={`sv${i}`} value={row.verdict} onChange={(verdict) => setRow(i, { verdict })} disabled={!editable} invalid={miss("stab" + i) && !row.verdict} />
+                {/* one property at least stays under heat, and one under light */}
+                {editable && s.rows.filter((y) => y.kind === row.kind).length > 1 ? <Button type="button" variant="ghost" size="icon-sm" className="ms-auto mt-5 flex-none rounded-full text-muted-foreground" aria-label={`${t("x.removeRow")}: ${t("x." + row.kind)} ${row.prop}`} title={t("x.removeRow")} onClick={() => removeRow(i)}><X aria-hidden /></Button> : null}
+              </div>
             </div>
           ))}
         </div>
-        {editable ? <div><Button type="button" variant="ghost" size="sm" className="text-primary-text" onClick={addRow}><Plus aria-hidden />{t("x.addRow")}</Button></div> : null}
+        {editable ? <div className="flex flex-wrap gap-1">
+          <datalist id="x-props">{PROPERTIES.map((p) => <option key={p} value={p} />)}</datalist>
+          <Button type="button" variant="ghost" size="sm" className="text-primary-text" onClick={() => addRow("thermal")}><Plus aria-hidden />{t("x.addHeat")}</Button>
+          <Button type="button" variant="ghost" size="sm" className="text-primary-text" onClick={() => addRow("light")}><Plus aria-hidden />{t("x.addLight")}</Button>
+        </div> : null}
       </Section>
     );
   }
@@ -166,4 +189,18 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
       {stability}
     </>
   );
+}
+
+const noop = () => {};
+/** The trials of the samples before this one, folded away. Nothing that was tried is lost when a new sample comes. */
+export function EarlierTrials({ receipt: r }: { receipt: Receipt }) {
+  const { t } = useTranslation(), nameOf = useSeriesName(), series = seriesOf(r);
+  return r.rounds.map((x, i) => x.extras ? (
+    <details key={x.at} className="group border-t border-border pt-3">
+      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg text-base font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        {t("x.earlier", { name: nameOf(series[i]) })}<ChevronDown aria-hidden className="ms-auto size-4.5 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="flex flex-col gap-6 pt-3"><TrialsPanel extras={x.extras} editable={false} missing={[]} onChange={noop} onSave={noop} /></div>
+    </details>
+  ) : null);
 }

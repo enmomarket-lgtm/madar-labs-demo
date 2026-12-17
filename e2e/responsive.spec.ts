@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { start } from "./helpers";
+import { check, start } from "./helpers";
 import { SCREENS } from "./screens";
 
 // Smaller screens than the desk the demo was first drawn for. The lists, an open file of each system, and every main screen.
@@ -133,7 +133,7 @@ test.describe("on a phone", () => {
     await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
     await page.getByRole("link", { name: /Next for you/ }).click();
     await expect(page).toHaveURL(/\/raw\/work\/R-0410$/);
-    await expect(page.getByRole("group", { name: "Receipt progress" })).toContainText("Stage 5 of 6");
+    await expect(page.getByRole("group", { name: "Receipt progress" })).toContainText("Stage 5 of 7");
     // the top bar: the way back, the alerts and the person; language is in the person's menu
     await expect(page.getByRole("banner").getByRole("button")).toHaveCount(2);
     await expect(page.getByRole("button", { name: "Language" })).toHaveCount(0);
@@ -170,7 +170,6 @@ test.describe("on a phone", () => {
     await page.getByRole("option", { name: /Glycérine végétale/ }).click();
     await page.locator("label").filter({ hasText: "Boreal Chemicals" }).first().click();
     await page.getByLabel("Quantity").fill("800");
-    await page.getByLabel("Lot or batch number").fill("PHONE-001");
     await page.getByRole("button", { name: /Register/ }).click();
     await expect(page.getByRole("heading", { level: 2, name: "Glycérine végétale 99,5 %" })).toBeVisible();
 
@@ -178,10 +177,9 @@ test.describe("on a phone", () => {
     await page.getByTitle("Switch demo user").click();
     await page.locator('[data-user="qc"]').click();
     await expect(page).toHaveURL(/\/raw\/work$/);
-    await page.locator("#q-R-0416").click();
-    await page.locator("label").filter({ hasText: "In order" }).first().click();
-    await page.getByRole("button", { name: /Checked · send to the lab/ }).click();
-    await expect(page.getByText("R-0416 checked and sent for distribution")).toBeVisible();
+    await page.locator("#q-R-0418").click();
+    await check(page, "PHONE-001");
+    await expect(page.getByText("R-0418 checked and sent for distribution")).toBeVisible();
     await expect(page).toHaveURL(/\/raw\/work$/);
   });
 });

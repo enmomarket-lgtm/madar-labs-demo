@@ -3,36 +3,68 @@
  * Today `createMockApi` implements it in the browser. A real back end replaces that one file;
  * the screens and the rules do not change. Every call names who acts, as a signed-in session would.
  */
-import type { Development, ExtraTrials, LabSample, Material, Notice, Person, Project, Receipt, ReceiptState, RoleId, SamplePurpose, Supplier } from "@/domain/types";
+import type { MaterialKind, DecisionKind, Development, Expected, ExtraTrials, Material, Notice, Person, Project, Receipt, ReceiptState, RoleId, SamplePurpose, Supplier, TestSpec } from "@/domain/types";
 
 export interface RegisterInput {
+  /** Empty for a material the lab has not coded yet: `name` and `supplier` then say what arrived and from whom. */
   materialId: string;
   supplierId: string;
+  name: string;
+  details: string;
+  /** The supplier as typed: for a material with no code, or a supplier who is not approved for this one (`supplierId` is then empty). */
+  supplier: string;
+  trade: string;
+  maker: string;
+  origin: string;
   qty: string;
   unit: string;
-  lot: string;
   order: string;
   prodDate: string;
   expDate: string;
   obs: string;
   coa: string;
   application: string;
+  /** The line of Purchasing's list this arrival was registered from. Without it the line is looked for. */
+  expectedId?: string;
 }
 
 export interface SampleInput {
   name: string;
+  kind: MaterialKind;
+  trade: string;
   source: string;
+  maker: string;
+  origin: string;
   qty: string;
   unit: string;
+  coa: string;
   purpose: SamplePurpose;
   note: string;
 }
 
+export interface LotInput {
+  lot: string;
+  prodDate: string;
+  expDate: string;
+}
+
 export interface QcInput {
-  result: "ok" | "remarks";
+  quantity: boolean;
+  packaging: boolean;
+  prodDates: boolean;
+  expDates: boolean;
   notes: string;
   samples: number;
+  lots: LotInput[];
 }
+
+/** The lab manager's answer to a new sample: the tests it needs, or the library. */
+export type TriageInput = { way: "library" } | { way: "test"; tests: TestSpec[]; prod: boolean; stab: boolean };
+
+export type MaterialInit = Partial<Pick<Material, "name" | "kind" | "unit" | "fromRecord">> & { supplierId?: string; trade?: string; maker?: string; origin?: string };
+
+/** One row of Purchasing's weekly list, as it stands in the file. */
+export type ExpectedRow = Pick<Expected, "order" | "name" | "supplier" | "maker" | "origin" | "qty" | "unit" | "due">;
 
 export interface SetResultOutcome {
   receipt: Receipt;
@@ -59,36 +91,61 @@ export class ApiError extends Error {
 export interface LabApi {
   listSuppliers(): Promise<Supplier[]>;
   listMaterials(): Promise<Material[]>;
-  createMaterial(actor: Person, name: string): Promise<Material>;
+  createMaterial(actor: Person, init: MaterialInit): Promise<Material>;
+  /** What changed is written in the material's history, with the name of the person. */
   saveMaterial(actor: Person, material: Material): Promise<Material>;
   addSupplier(actor: Person, name: string): Promise<Supplier>;
 
-  listReceipts(): Promise<Receipt[]>;
+  /** Deliveries and lab samples. The warehouse and the quality officer are never sent the samples. */
+  listReceipts(actor: Person): Promise<Receipt[]>;
   /** Stage 1: a delivery, by the warehouse or the lab manager. */
   registerReceipt(actor: Person, input: RegisterInput): Promise<Receipt>;
-  /** Stage 2, quality officer. */
+  /**
+   * A mistake made at registration. Until the quality check, everything, by the warehouse or the lab manager.
+   * After it, the lab manager only, and no longer the material, the supplier or the dates; every lot gets the change. Never on a closed delivery.
+   */
+  correctReceipt(actor: Person, id: string, input: RegisterInput): Promise<Receipt>;
+  /** Lab manager: the supplier of this record becomes an approved one of its material. */
+  approveSupplier(actor: Person, id: string): Promise<Receipt>;
+  /** A sample that reached the lab directly. The lab only; the lab manager is told. */
+  registerSample(actor: Person, input: SampleInput): Promise<Receipt>;
+  /** Lab manager: which tests a sample needs, or the library without testing. Also for a sample already in the library. */
+  triageSample(actor: Person, id: string, input: TriageInput): Promise<Receipt>;
+  /** The lab can change what a sample is for and its note, and until it is closed also correct what was registered. Only what is sent changes. */
+  saveSample(actor: Person, id: string, patch: Partial<Omit<SampleInput, "coa">>): Promise<Receipt>;
+  /** Lab manager: which material an uncoded delivery is. Its supplier becomes an approved one of that material. */
+  codeMaterial(actor: Person, id: string, materialId: string): Promise<Receipt>;
+  /** Stage 2, quality officer. From here each lot is its own record; the answer is the first one. */
   checkQuality(actor: Person, id: string, input: QcInput): Promise<Receipt>;
-  /** Stage 3, lab manager or deputy: one chemist or several. */
-  assignSample(actor: Person, id: string, chemists: string[]): Promise<Receipt>;
+  /** Stage 3, lab manager or deputy: one chemist or several. `allLots`: also the other lots of this delivery that wait for it. */
+  assignSample(actor: Person, id: string, chemists: string[], allLots?: boolean): Promise<Receipt>;
   /** Stage 4, any chemist of the team, also one the sample was not given to. */
   takeSample(actor: Person, id: string, code: string): Promise<Receipt>;
   /** Stage 5, chemist. The verdict is derived from the saved value, never sent by the client. */
   setResult(actor: Person, id: string, testId: string, field: "lab" | "sup", value: string): Promise<SetResultOutcome>;
+  /** What the chemist observed, about one test or (no `testId`) about the whole sample. */
+  saveObservation(actor: Person, id: string, text: string, testId?: string): Promise<Receipt>;
+  /** Quality officer: the new sample the lab manager asked for has been taken. */
+  takeNewSample(actor: Person, id: string): Promise<Receipt>;
   saveTrials(actor: Person, id: string, extras: ExtraTrials): Promise<Receipt>;
   finishTrials(actor: Person, id: string): Promise<Receipt>;
-  /** Lab manager, on any failure. */
-  decide(actor: Person, id: string, kind: "resample" | "retest" | "concession" | "reject", why: string): Promise<Receipt>;
+  /** Lab manager or deputy, when every result conforms. Only now is it accepted. */
+  approve(actor: Person, id: string): Promise<Receipt>;
+  /** Lab manager, on any failure, or instead of approving. */
+  decide(actor: Person, id: string, kind: "resample" | "retest" | DecisionKind, why: string): Promise<Receipt>;
+  /** The supplier's certificate, at any stage, by anyone who can open the record. */
+  attachCoa(actor: Person, id: string, file: string): Promise<Receipt>;
+  /** The lab, on an accepted delivery: a problem found in production. Purchasing is told. */
+  addRemark(actor: Person, id: string, text: string): Promise<Receipt>;
   /** Takes back the last final step on a receipt, while the warehouse and Purchasing have not been told. */
   undo(actor: Person, id: string): Promise<Receipt>;
   /** Only the person who did the step can take it back, and only until the decision is passed on. */
   canUndo(actor: Person, id: string): Promise<boolean>;
 
-  /** The lab only: the warehouse and the quality officer have no part in lab samples, and are not sent them. */
-  listSamples(actor: Person): Promise<LabSample[]>;
-  /** The lab only. A sample that reached it directly is recorded in one step: no check, no decision, nobody is told. */
-  addSample(actor: Person, input: SampleInput): Promise<LabSample>;
-  /** The lab can change what a sample is for, and its note. Only what is sent changes. */
-  saveSample(actor: Person, id: string, patch: Partial<Pick<SampleInput, "purpose" | "note">>): Promise<LabSample>;
+  /** Purchasing's list, for those who register deliveries. */
+  listExpected(actor: Person): Promise<Expected[]>;
+  /** Adds the rows that are not on the list yet. Answers how many were added. */
+  importExpected(actor: Person, rows: ExpectedRow[]): Promise<number>;
 
   listNotices(to: RoleId): Promise<Notice[]>;
   markNoticeRead(id: string): Promise<void>;

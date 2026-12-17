@@ -1,7 +1,8 @@
+import { testsToCopy } from "./test-lines";
 import { describe, expect, it } from "vitest";
-import { evaluate, formulaTotal, judge, looksLikeSlip, margin, markDuplicates, parseDate, parseTestLine, parseValue, ruler, trialsMissing } from "./rules";
+import { evaluate, failedTrials, formulaTotal, hasLimits, isLocked, judge, looksLikeSlip, margin, markDuplicates, matchExpected, parseDate, parseTestLine, parseValue, ruler, trialsMissing } from "./rules";
 import type { ParsedLine } from "./rules";
-import type { Receipt, TestSpec } from "./types";
+import type { Expected, Receipt, TestSpec } from "./types";
 
 const spec = (over: Partial<TestSpec>): TestSpec => ({ id: "t", name: "T", unit: "", type: "max", min: null, max: null, text: "", ...over });
 const max = spec({ type: "max", max: 1.5, unit: "%" });
@@ -103,7 +104,7 @@ describe("dates and formulas", () => {
 });
 
 describe("the state of a receipt follows its data", () => {
-  type R = Pick<Receipt, "tests" | "results" | "extras" | "decision"> & Partial<Pick<Receipt, "qc" | "assigned" | "taken">>;
+  type R = Pick<Receipt, "tests" | "results" | "extras" | "decision"> & Partial<Pick<Receipt, "qc" | "assigned" | "taken" | "approved" | "kind" | "triage" | "materialId">>;
   const cell = (lab = "") => ({ lab, sup: "", corrected: [] });
 
   it("moves from testing to a decision or acceptance", () => {
@@ -129,13 +130,140 @@ describe("the state of a receipt follows its data", () => {
   it("passes quality check, distribution and sample receipt before testing", () => {
     const r: R = { tests: [{ ...max, id: "a" }], results: { a: cell() }, extras: null, decision: null, qc: null, assigned: null, taken: null };
     expect(evaluate(r).state).toBe("check");
-    r.qc = { result: "ok", notes: "", by: "x", at: 0 };
+    r.qc = { result: "ok", quantity: true, packaging: true, prodDates: true, expDates: true, notes: "", by: "x", at: 0 };
     expect(evaluate(r).state).toBe("distribute");
     r.assigned = { to: ["x"], by: "y", at: 0 };
     expect(evaluate(r).state).toBe("take");
     r.taken = { by: "x", at: 0, code: "" };
     expect(evaluate(r).state).toBe("testing");
     r.results.a.lab = "1";
+    // conforming results are not enough: the certificate waits for the manager or the deputy
+    r.approved = null;
+    expect(evaluate(r).state).toBe("approval");
+    expect(isLocked({ decision: null, approved: null })).toBe(false);
+    r.approved = { by: "x", at: 0 };
     expect(evaluate(r).state).toBe("accepted");
+    expect(isLocked({ decision: null, approved: r.approved })).toBe(true);
   });
+
+  it("starts a lab sample with the manager's choice, and holds a delivery that has no code", () => {
+    const r: R = { kind: "sample", materialId: "", triage: null, tests: [], results: {}, extras: null, decision: null, qc: null, assigned: null, taken: null, approved: null };
+    expect(evaluate(r).state).toBe("triage");
+    r.triage = { way: "library", by: "x", at: 0 };
+    expect(evaluate(r).state).toBe("library");
+    r.triage = { way: "test", by: "x", at: 0 };
+    expect(evaluate(r).state).toBe("distribute");
+
+    const d: R = { ...r, kind: "delivery", triage: null };
+    expect(evaluate(d).state).toBe("check");
+    d.qc = { result: "ok", quantity: true, packaging: true, prodDates: true, expDates: true, notes: "", by: "x", at: 0 };
+    expect(evaluate(d).state).toBe("coding");
+    d.materialId = "m";
+    expect(evaluate(d).state).toBe("distribute");
+  });
+});
+
+describe("a line of Purchasing's list", () => {
+  const line = (d: Partial<Expected>): Expected => ({ id: "a", order: "BC-1", name: "Talc", materialId: "talc", supplierId: "s", supplier: "S", maker: "", origin: "", qty: "1", unit: "kg", due: 1, arrived: null, ...d });
+
+  it("is matched by its order and material, else by material and supplier, oldest first", () => {
+    const list = [line({ id: "late", order: "BC-2", due: 9 }), line({ id: "early" }), line({ id: "other", materialId: "salt", name: "Sel", order: "BC-3" })];
+    const talc = { materialId: "talc", supplierId: "s", supplier: "S", name: "Talc" };
+    expect(matchExpected(list, { ...talc, order: "bc-2" })?.id).toBe("late");
+    expect(matchExpected(list, { ...talc, order: "" })?.id).toBe("early");
+    expect(matchExpected(list, { ...talc, order: "", supplierId: "z", supplier: "Z" })).toBeUndefined();
+    expect(matchExpected([line({ arrived: { delivery: "R", at: 0 } })], { ...talc, order: "BC-1" })).toBeUndefined();
+  });
+
+  it("is never matched by another order number, or by another supplier", () => {
+    const list = [line({})], talc = { materialId: "talc", supplierId: "s", supplier: "S", name: "Talc" };
+    expect(matchExpected(list, { ...talc, order: "BC-9999" })).toBeUndefined();
+    expect(matchExpected(list, { ...talc, order: "BC-1", supplierId: "z", supplier: "Z" })).toBeUndefined();
+    // a line without an order number can only be matched by what it says
+    expect(matchExpected([line({ order: "" })], { ...talc, order: "BC-9999" })?.id).toBe("a");
+  });
+
+  it("is matched by name while one of the two has no code or no known supplier yet", () => {
+    const list = [line({ materialId: "", supplierId: "" })];
+    expect(matchExpected(list, { order: "BC-1", materialId: "talc", supplierId: "s", supplier: "S", name: "Talc" })?.id).toBe("a");
+    expect(matchExpected(list, { order: "BC-1", materialId: "", supplierId: "", supplier: "s", name: "talc" })?.id).toBe("a");
+    expect(matchExpected(list, { order: "BC-1", materialId: "", supplierId: "", supplier: "T", name: "talc" })).toBeUndefined();
+  });
+});
+
+describe("found by the audit: a standard that was misread or never written", () => {
+  const read = (line: string) => parseTestLine(line);
+
+  it("reads a limit written with a space between the thousands", () => {
+    expect(read("Chlorures max 1 000 ppm")).toMatchObject({ ok: true, name: "Chlorures", type: "max", max: 1000, unit: "ppm" });
+    expect(read("Viscosité min 10 000 cP")).toMatchObject({ ok: true, type: "min", min: 10000, unit: "cP" });
+    expect(read("Viscosité 10 000 - 12 500 cP")).toMatchObject({ ok: true, name: "Viscosité", type: "range", min: 10000, max: 12500, unit: "cP" });
+    expect(read("Cendres max 1\u202f250,5 ppm")).toMatchObject({ ok: true, max: 1250.5, unit: "ppm" });
+  });
+
+  it("keeps both limits when a line gives a minimum and a maximum", () => {
+    expect(read("LES min 68 max 72 %")).toMatchObject({ ok: true, name: "LES", type: "range", min: 68, max: 72, unit: "%" });
+    expect(read("LES min 68 %, max 72 %")).toMatchObject({ ok: true, name: "LES", type: "range", min: 68, max: 72, unit: "%" });
+    expect(read("LES max 72 min 68 %")).toMatchObject({ ok: true, name: "LES", type: "range", min: 68, max: 72, unit: "%" });
+    expect(read("LES min 72 max 68 %")).toMatchObject({ ok: false, why: "order" });
+  });
+
+  it("refuses a number it cannot read whole, instead of keeping its first digits", () => {
+    for (const line of ["Germes max 1 5000 UFC/g", "Germes max 10^3 UFC/g", "Germes max 10³ UFC/g", "Fer max 1.2.3 ppm", "Viscosité min 10 00 cP"]) expect(read(line), line).toMatchObject({ ok: false, why: "number" });
+    // a unit that has a figure in it is still a unit
+    expect(read("Densité max 1,2 g/cm³")).toMatchObject({ ok: true, max: 1.2, unit: "g/cm³" });
+    expect(read("1,4-Dioxane max 20 ppm")).toMatchObject({ ok: true, name: "1,4-Dioxane", max: 20 });
+    expect(read("pH (solution 10 %) 6,0 - 8,0")).toMatchObject({ ok: true, type: "range", min: 6, max: 8 });
+  });
+
+  it("never passes a result against a limit that is not written", () => {
+    expect(judge(spec({ type: "max", max: null }), "999")).toBeNull();
+    expect(judge(spec({ type: "min", min: null }), "0")).toBeNull();
+    expect(judge(spec({ type: "range", min: 6, max: null }), "99")).toBeNull();
+    expect([hasLimits(spec({ type: "max", max: 0 })), hasLimits(spec({ type: "max" })), hasLimits(spec({ type: "range", min: 9, max: 6 })), hasLimits(spec({ type: "text" }))]).toEqual([true, false, false, false]);
+  });
+
+  it("names the trials that failed", () => {
+    const row = { kind: "light" as const, cond: "uv", prop: "Couleur", before: "Blanc", after: "Jaune", verdict: "nok" as const };
+    const out = failedTrials({ prod: { dept: "A", qty: "1", obs: "", verdict: "nok" }, stab: { days: 15, start: 0, rows: [{ ...row, verdict: "ok" }, row] }, done: true });
+    expect(out.prod).toBe(true);
+    expect(out.rows).toEqual([row]);
+    expect(failedTrials(null)).toEqual({ prod: false, rows: [] });
+  });
+});
+
+describe("found by the review: lines read with the wrong limits", () => {
+  const read = (line: string) => { const p = parseTestLine(line); return p?.ok ? { name: p.name, unit: p.unit, type: p.type, min: p.min, max: p.max } : p?.why; };
+  it("reads them as they were meant", () => {
+    expect(read("pH 6,5 - 9,5 à 20 °C")).toEqual({ name: "pH", unit: "à 20 °C", type: "range", min: 6.5, max: 9.5 });
+    expect(read("Fer max: 5 ppm")).toEqual({ name: "Fer", unit: "ppm", type: "max", min: null, max: 5 });
+    expect(read("Pureté min: 99,5 %")).toEqual({ name: "Pureté", unit: "%", type: "min", min: 99.5, max: null });
+    expect(read("Température min -5 max 10 °C")).toEqual({ name: "Température", unit: "°C", type: "range", min: -5, max: 10 });
+    expect(read("Viscosité 1 000 - 5 000 mPa·s")).toEqual({ name: "Viscosité", unit: "mPa·s", type: "range", min: 1000, max: 5000 });
+    expect(read("Séchage max 30 min")).toEqual({ name: "Séchage", unit: "min", type: "max", min: null, max: 30 });
+  });
+  it.each(["pH min 6 - 8", "pH min 6,5 à 9,5", "Fer max 5 - 7 ppm", "Germes max 1e3 UFC/g", "Fer max 1'000 ppm", "Fer max 1, 5 ppm", "Omega 3 100 - 5000 mg", "Fer max 5 max 7"])("refuses %s, which can be read in two ways", (line) => {
+    expect(read(line)).toBe("number");
+  });
+  it("does not copy a test that is there under another spelling", () => {
+    const t = (name: string) => ({ id: name, name, unit: "", type: "range" as const, min: 5, max: 8, text: "" });
+    expect(testsToCopy({ tests: [t("PH"), t("Densité")] }, { tests: [t("pH"), t("densite")] })).toEqual([]);
+  });
+});
+
+describe("found by the second review: lines a chemist writes", () => {
+  const read = (line: string) => { const p = parseTestLine(line); return p?.ok ? [p.name, p.unit, p.type, p.min, p.max] : p?.why; };
+  it.each<[string, unknown[]]>([
+    ["Germes totaux max 100 UFC/g (ISO 21149-2017)", ["Germes totaux", "UFC/g (ISO 21149-2017)", "max", null, 100]],
+    ["Perte à la dessiccation max 0,5 % (105 °C, 2-3 h)", ["Perte à la dessiccation", "% (105 °C, 2-3 h)", "max", null, 0.5]],
+    ["Viscosité 1 000 - 5000 mPa.s", ["Viscosité", "mPa.s", "range", 1000, 5000]],
+    ["Viscosité max 2 000 cP 20 tr/min 25 °C", ["Viscosité", "cP 20 tr/min 25 °C", "max", null, 2000]],
+    ["Viscosité max 500 mPa.s à 20 °C", ["Viscosité", "mPa.s à 20 °C", "max", null, 500]],
+    ["Temp min −5 max 10 °C", ["Temp", "°C", "range", -5, 10]],
+    ["C12-C14 65 - 75 %", ["C12-C14", "%", "range", 65, 75]],
+    ["Vitamine B5 98 - 102 %", ["Vitamine B5", "%", "range", 98, 102]],
+    ["Densité 0,98 - 1,02 g/cm3", ["Densité", "g/cm3", "range", 0.98, 1.02]],
+  ])("reads %s", (line, out) => { expect(read(line)).toEqual(out); });
+  it.each(["LES min 68 % à 72 %", "Fer max 5 ppm à 10 ppm", "Point de fusion min 32 à 45 °C", "Point min 5 à -5 °C", "Fer max 1/2 %", "Germes max 10 puissance 3", "Fer max 5 (min 2) ppm", "Point de fusion min 32 °C à 45 °C", "Point d'ébullition max 100 °C à 110 °C", "Fer max 5 ppm - 10 ppm", "Fer max 5 ppm ou 7 ppm", "pH max 9,5 ou 10"])("refuses %s, rather than keep half of it", (line) => { expect(read(line)).toBe("number"); });
+  it.each(["Fer: 5 ppm", "Fer: < 5 ppm", "Fer: 5 ppm max"])("refuses %s: a figure is a limit, not a description", (line) => { expect(read(line)).toBe("limit"); });
 });

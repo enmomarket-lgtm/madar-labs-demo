@@ -1,5 +1,5 @@
 /* The pieces of the frame that appear on every page: alerts, language and theme, the demo user, search. */
-import { Bell, Check, ClipboardCheck, FileText, FlaskConical, Globe, Layers, Moon, RotateCw, Search, Sun, TestTube, TriangleAlert, User, Users } from "lucide-react";
+import { BadgeCheck, Bell, Building2, Check, ClipboardCheck, FileText, FlaskConical, Globe, Layers, ListChecks, Moon, RotateCw, Search, Sun, Tag, TestTube, TestTubes, TriangleAlert, User, Users, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
@@ -12,18 +12,18 @@ import { Button } from "@/components/ui/button";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { buildQueues, sortQueue } from "@/domain/queues";
-import { evaluate } from "@/domain/rules";
+import { buildQueues, seesResults, shownState, sortQueue } from "@/domain/queues";
+import { supplierOf } from "@/domain/rules";
 import type { NoticeKind, RoleId } from "@/domain/types";
 import { LANGS, type Lang } from "@/i18n";
-import { formatStamp, normalize } from "@/lib/format";
+import { formatStamp, normalize, resultWord } from "@/lib/format";
 import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 
 export const MODULE_HOME: Record<ModuleId, string> = { raw: "/raw/work", existing: "/existing", new: "/new" };
 const roundBtn = "size-10 rounded-full bg-card text-ink-2 shadow-panel hover:bg-card hover:text-foreground max-md:size-11";
 
-const NOTICE_ICON: Record<NoticeKind, typeof Bell> = { fail: TriangleAlert, remarks: TriangleAlert, corrected: Check, accepted: Check, check: ClipboardCheck, distribute: Users, assigned: TestTube, resample: RotateCw, retest: RotateCw };
+const NOTICE_ICON: Record<NoticeKind, typeof Bell> = { fail: TriangleAlert, remarks: TriangleAlert, corrected: Check, approval: BadgeCheck, triage: TestTubes, uncoded: Tag, newSupplier: Building2, otherSupplier: Building2, noSupplier: Building2, sampleReady: TestTube, whAccepted: Check, whRejected: X, check: ClipboardCheck, distribute: Users, assigned: TestTube, resample: RotateCw, retest: RotateCw };
 
 export function Alerts() {
   const { t } = useTranslation(), navigate = useNavigate();
@@ -43,17 +43,17 @@ export function Alerts() {
         <h2 className="border-b px-4 py-2.5 text-sm font-semibold">{t("top.alerts")}</h2>
         {notices.length ? (
           <ul className="max-h-80 overflow-auto p-1.5">
-            {notices.slice(0, 6).map((n) => {
+            {notices.map((n) => {
               const Icon = NOTICE_ICON[n.kind], r = receipts.find((x) => x.id === n.rid);
-              const good = n.kind === "corrected" || n.kind === "accepted", bad = n.kind === "fail" || n.kind === "remarks";
-              const key = n.kind === "fail" && n.args.test === "trials" ? "alerts.failTrials" : "alerts." + n.kind;
+              const good = n.kind === "corrected" || n.kind === "approval" || n.kind === "whAccepted", bad = n.kind === "fail" || n.kind === "remarks" || n.kind === "whRejected";
+              const key = n.kind === "fail" && n.args.test === "trials" ? "alerts.failTrials" : n.kind === "fail" && n.args.value === "nok" ? "alerts.failText" : "alerts." + n.kind;
               return (
                 <li key={n.id}>
                   <button type="button" className="flex w-full items-start gap-3 rounded-lg px-2.5 py-2 text-start hover:bg-muted" onClick={() => { read.mutate(n.id); setOpen(false); void navigate(`/raw/work/${n.rid}`); }}>
                     <Icon aria-hidden className={cn("mt-0.5 size-4.5 shrink-0", good ? "text-ok" : bad ? "text-bad" : "text-primary-text")} />
                     <span className="min-w-0 flex-1">
                       <b className="block font-semibold"><bdi>{r ? r.name : n.rid}</bdi></b>
-                      <span>{t(key, n.args)}</span>
+                      <span>{t(key, { ...n.args, value: resultWord(t, String(n.args.value ?? "")) })}</span>
                       <small className="block text-xs text-muted-foreground"><Code>{n.rid}</Code> · {formatStamp(n.t)}</small>
                     </span>
                   </button>
@@ -153,18 +153,22 @@ export function SearchButton() {
   const hits = useMemo(() => {
     const n = normalize(q.trim());
     if (!n) return [];
-    const sup = (id: string) => suppliers.find((s) => s.id === id)?.name ?? "";
-    return receipts.filter((r) => normalize(`${r.id} ${r.name} ${r.lot} ${sup(r.supplierId)}`).includes(n)).slice(0, 6).map((r) => ({ r, sub: `${r.id} · ${r.lot} · ${sup(r.supplierId)} · ${t("state." + evaluate(r).state)}` }));
-  }, [q, receipts, suppliers, t]);
+    return receipts.map((r) => {
+      const m = materials.find((x) => x.id === r.materialId);
+      // the coded name is the lab's own; the others find a delivery by the rest
+      return { r, sub: [r.id, r.order, r.trade, r.lot, supplierOf(r, suppliers), r.maker, r.origin].filter(Boolean).join(" · "), find: [m?.code, seesResults(user.id) ? m?.house : ""].filter(Boolean).join(" ") };
+    }).filter(({ r, sub, find }) => normalize(`${r.name} ${sub} ${find}`).includes(n)).slice(0, 6).map(({ r, sub, find }) => ({ r, find, sub: `${sub} · ${t("state." + shownState(r, user.id))}` }));
+  }, [q, receipts, materials, suppliers, user.id, t]);
   const pages: { id: string; icon: typeof Bell; label: string; to: string }[] = [
     { id: "home", icon: Layers, label: t("nav.home"), to: "/" },
     ...(["raw", "existing", "new"] as const).map((m) => ({ id: m, icon: m === "raw" ? FlaskConical : Layers, label: t("mod." + m), to: MODULE_HOME[m] })),
+    ...(user.id === "wh" || user.id === "mgr" ? [{ id: "expected", icon: ListChecks, label: t("nav.expected"), to: "/raw/expected" }] : []),
     { id: "reports", icon: FileText, label: t("nav.reports"), to: "/raw/reports" },
-    { id: "archive", icon: FileText, label: t("nav.register"), to: "/archive" },
+    ...(seesResults(user.id) ? [{ id: "archive", icon: FileText, label: t("nav.register"), to: "/archive" }] : []),
   ];
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={t("search.open")} title={t("search.open")} className="flex items-center gap-2 rounded-full bg-card text-start text-muted-foreground shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:size-11 max-md:flex-none max-md:justify-center max-md:text-ink-2 md:mx-auto md:h-10.5 md:w-[min(420px,100%)] md:px-4.5">
+      <button type="button" onClick={() => setOpen(true)} aria-label={t("search.open")} title={t("search.open")} className="flex items-center gap-2 rounded-full bg-card text-start text-muted-foreground shadow-panel outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-md:size-11 max-md:flex-none max-md:justify-center max-md:text-ink-2 md:mx-auto md:h-10.5 md:min-w-0 md:w-[min(420px,100%)] md:px-4.5">
         <Search aria-hidden className="size-4.5" /><span className="truncate max-md:sr-only">{t("search.open")}</span>
       </button>
       <CommandDialog open={open} onOpenChange={setOpen} title={t("pl.label")} description={t("pl.ph")}>
@@ -173,8 +177,8 @@ export function SearchButton() {
           <CommandEmpty>{t("pl.none")}</CommandEmpty>
           {hits.length ? (
             <CommandGroup heading={t("pl.receipts")}>
-              {hits.map(({ r, sub }) => (
-                <CommandItem key={r.id} value={`${r.id} ${r.name} ${r.lot} ${sub}`} onSelect={() => go(() => void navigate(`/raw/work/${r.id}`))}>
+              {hits.map(({ r, sub, find }) => (
+                <CommandItem key={r.id} value={`${r.id} ${r.name} ${r.lot} ${sub} ${find}`} onSelect={() => go(() => void navigate(`/raw/work/${r.id}`))}>
                   <FileText aria-hidden /><span><bdi>{r.name}</bdi><span className="block text-xs text-muted-foreground"><bdi>{sub}</bdi></span></span>
                 </CommandItem>
               ))}
@@ -183,7 +187,7 @@ export function SearchButton() {
           {user.id === "mgr" && q.trim() ? (
             <CommandGroup heading={t("pl.materials")}>
               {materials.slice(0, 20).map((m) => (
-                <CommandItem key={m.id} value={`${m.name} ${m.code}`} onSelect={() => go(() => void navigate(`/raw/materials/${m.id}`))}>
+                <CommandItem key={m.id} value={`${m.name} ${m.house} ${m.code} ${Object.values(m.sources).map((x) => x.trade).join(" ")}`} onSelect={() => go(() => void navigate(`/raw/materials/${m.id}`))}>
                   <FlaskConical aria-hidden /><span><bdi>{m.name}</bdi><span className="block text-xs text-muted-foreground"><Code>{m.code}</Code></span></span>
                 </CommandItem>
               ))}

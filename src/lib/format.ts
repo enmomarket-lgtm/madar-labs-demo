@@ -15,3 +15,6 @@ export const formatWhen = (t: number) => (new Date(t).toDateString() === new Dat
 export const initialsOf = (name: string) => name.replace(/[^A-Z]/g, "").slice(0, 2) || name.slice(0, 2).toUpperCase();
 /** Case- and accent-insensitive text for searching. */
 export const normalize = (s: string) => s.replace(/\u00a0/g, " ").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** A result as it is read: a descriptive test keeps "ok" or "nok", which nobody should see. */
+export const resultWord = (t: (key: string) => string, value: string) => (value === "ok" ? t("w.conform") : value === "nok" ? t("w.notConform") : value);

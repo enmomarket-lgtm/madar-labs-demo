@@ -1,11 +1,12 @@
-/* Archive: every record of the three systems in one table, with search, filters and saved filters (ARC-01…08). */
-import { ArrowDown, ArrowUp, Download, Search, X } from "lucide-react";
+/* Archive: every record of the three systems and every lab sample in one table, with search, filters and saved filters (ARC-01…08). For the lab only. */
+import { ArrowDown, ArrowUp, Download, Factory, Lock, Search, X } from "lucide-react";
 import { useMemo, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { useDevelopments, useMaterials, useProjects, useReceipts, useSuppliers } from "@/api/hooks";
 import { Card, PageLayout } from "@/app/app-shell";
+import { useSession } from "@/app/session";
 import { Assume } from "@/components/assume";
 import { Code, EmptyState, FileStatus, ReceiptStatus } from "@/components/lab";
 import { Segmented } from "@/components/segmented";
@@ -14,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { seesResults } from "@/domain/queues";
 import { formatDate } from "@/lib/format";
 import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
@@ -25,7 +27,7 @@ import { loadSavedFilters, storeSavedFilters, type SavedFilter } from "./saved-f
 
 const PAGE = 12;
 const COLUMNS: [SortKey, string][] = [["date", "g.col.opened"], ["num", "g.col.num"], ["name", "g.col.name"], ["module", "g.col.module"], ["stage", "g.col.stage"], ["who", "g.col.who"], ["state", "g.col.state"]];
-const MODULE_DOT: Record<Kind, string> = { raw: "bg-primary", existing: "bg-ok-mark", new: "bg-trial-mark" };
+const MODULE_DOT: Record<Kind, string> = { raw: "bg-primary", samples: "bg-warn-mark", existing: "bg-ok-mark", new: "bg-trial-mark" };
 const pill = "h-9 rounded-full";
 
 const ANY = "__any";
@@ -43,6 +45,18 @@ function Pick({ label, any, value, options, onChange }: { label: string; any?: s
 }
 
 export function ArchivePage() {
+  const { t } = useTranslation(), { user } = useSession();
+  if (!seesResults(user.id)) return <div className="flex flex-1 rounded-[18px] bg-card shadow-panel"><EmptyState icon={Lock} title={t("nav.register")} text={t("g.labOnly")} /></div>;
+  return <Archive />;
+}
+
+/** Accepted, then a problem in production: seen at a glance when a supplier is searched. */
+const UsedMark = () => {
+  const { t } = useTranslation();
+  return <span className="inline-flex items-center gap-1 rounded-full bg-warn-soft px-2 py-0.5 text-xs font-medium whitespace-nowrap text-warn"><Factory aria-hidden className="size-3" />{t("u.mark")}</span>;
+};
+
+function Archive() {
   const { t } = useTranslation(), navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const phone = useIsNarrow();
@@ -58,13 +72,13 @@ export function ArchivePage() {
   const limit = shown.for === filterKey ? shown.limit : PAGE; // a new filter starts again from the first rows
   const [saved, setSaved] = useState<SavedFilter[]>(loadSavedFilters);
 
-  const all = useMemo(() => buildRows(receipts.data ?? [], developments.data ?? [], projects.data ?? [], suppliers.data ?? []), [receipts.data, developments.data, projects.data, suppliers.data]);
+  const all = useMemo(() => buildRows(receipts.data ?? [], developments.data ?? [], projects.data ?? [], suppliers.data ?? [], materials.data ?? []), [receipts.data, developments.data, projects.data, suppliers.data, materials.data]);
   const rows = useMemo(() => sortRows(filterRows(all, filter), sort, (kind) => t("mod." + kind)), [all, filter, sort, t]);
   const visible = rows.slice(0, limit);
   // a sample not taken yet is listed under the chemists it was given to, so they can be chosen too
   const chemists = useMemo(() => [...new Set((receipts.data ?? []).flatMap((r) => (r.chemist ? [r.chemist] : r.assigned?.to ?? [])))].sort(), [receipts.data]);
 
-  const stageLabel = (kind: Kind | "", stage: string) => t((kind === "raw" || stage === "result" ? "step." : "dv.s.") + stage);
+  const stageLabel = (kind: Kind | "", stage: string) => t((kind === "raw" || kind === "samples" || stage === "result" ? "step." : "dv.s.") + stage);
   const apply = (next: Filter, order: Sort = sort) => { setTyped(next.q); setParams(writeAddress(params, next, order), { replace: true }); };
   const set = (patch: Partial<Filter>) => apply({ ...filter, ...patch });
   // another system has other stages and statuses, and only raw materials have a supplier, a material and a chemist
@@ -147,7 +161,7 @@ export function ArchivePage() {
                     </span>
                     <span className="text-[0.8125rem] text-muted-foreground"><Code>{r.id}</Code> · <bdi>{r.kind === "existing" ? t("dv.versionsN", { count: r.versions }) : r.sub}</bdi></span>
                     <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem]">
-                      {r.kind === "raw" ? <ReceiptStatus state={r.state} pill /> : <FileStatus status={r.status} />}
+                      {"state" in r ? <ReceiptStatus state={r.state} pill /> : <FileStatus status={r.status} />}{"used" in r && r.used ? <UsedMark /> : null}
                       <span className="inline-flex items-center gap-1.5 text-ink-2"><i aria-hidden className={cn("size-2 rounded-[3px]", MODULE_DOT[r.kind])} />{t("mod." + r.kind)} · {stageLabel(r.kind, r.stage)}</span>
                       {r.who ? <span className="text-muted-foreground"><bdi>{r.who}</bdi></span> : null}
                     </span>
@@ -161,7 +175,7 @@ export function ArchivePage() {
                   {COLUMNS.map(([key, label]) => (
                     <TableHead key={key} scope="col" aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"} className="h-auto p-0">
                       <button type="button" onClick={() => apply(filter, nextSort(sort, key))} title={t("g.sortBy", { col: t(label) })}
-                        className="flex min-h-10 w-full items-center gap-1 px-4 text-start font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
+                        className="flex min-h-10 w-full items-center gap-1 px-3 text-start font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset">
                         {t(label)}{sort.key === key ? (sort.dir === 1 ? <ArrowUp aria-hidden className="size-3.5" /> : <ArrowDown aria-hidden className="size-3.5" />) : null}
                       </button>
                     </TableHead>
@@ -172,16 +186,16 @@ export function ArchivePage() {
                 {visible.map((r) => (
                   // the name is a real link for keyboard and screen reader; the row click only saves the mouse some aiming
                   <TableRow key={r.id} onClick={(e) => openRow(e, r)} className="cursor-pointer border-line">
-                    <TableCell className="num px-4 py-3"><bdi>{formatDate(r.date)}</bdi></TableCell>
-                    <TableCell className="px-4 py-3"><Code>{r.id}</Code></TableCell>
-                    <TableCell className="px-4 py-3">
+                    <TableCell className="num px-3 py-3"><bdi>{formatDate(r.date)}</bdi></TableCell>
+                    <TableCell className="px-3 py-3"><Code>{r.id}</Code></TableCell>
+                    <TableCell className="px-3 py-3 whitespace-normal">
                       <Link to={recordPath(r)} className="rounded-sm font-semibold text-primary-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"><bdi>{r.name}</bdi></Link>
                       <span className="block text-xs text-muted-foreground"><bdi>{r.kind === "existing" ? t("dv.versionsN", { count: r.versions }) : r.sub}</bdi></span>
                     </TableCell>
-                    <TableCell className="px-4 py-3"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i aria-hidden className={cn("size-2 rounded-[3px]", MODULE_DOT[r.kind])} />{t("mod." + r.kind)}</span></TableCell>
-                    <TableCell className="px-4 py-3">{stageLabel(r.kind, r.stage)}</TableCell>
-                    <TableCell className="px-4 py-3"><bdi>{r.who || "—"}</bdi></TableCell>
-                    <TableCell className="px-4 py-3">{r.kind === "raw" ? <ReceiptStatus state={r.state} pill /> : <FileStatus status={r.status} />}</TableCell>
+                    <TableCell className="px-3 py-3 whitespace-normal"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i aria-hidden className={cn("size-2 rounded-[3px]", MODULE_DOT[r.kind])} />{t("mod." + r.kind)}</span></TableCell>
+                    <TableCell className="px-3 py-3 whitespace-normal">{stageLabel(r.kind, r.stage)}</TableCell>
+                    <TableCell className="px-3 py-3 whitespace-normal"><bdi>{r.who || "—"}</bdi></TableCell>
+                    <TableCell className="px-3 py-3 whitespace-normal"><span className="flex flex-col items-start gap-1">{"state" in r ? <ReceiptStatus state={r.state} pill /> : <FileStatus status={r.status} />}{"used" in r && r.used ? <UsedMark /> : null}</span></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

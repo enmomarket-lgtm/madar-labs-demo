@@ -7,7 +7,7 @@ import { afterEach } from "vitest";
 afterEach(() => { cleanup(); toast.dismiss(); localStorage.clear(); });
 
 // Screens are loaded on demand, so the first render of a file can take over a second on a busy machine.
-configure({ asyncUtilTimeout: 4000 });
+configure({ asyncUtilTimeout: 10_000 });
 
 // The router builds a Request with an abort signal. In tests the signal comes from jsdom and Request from Node,
 // and Node refuses a signal it did not make. Navigation in tests never needs to be aborted, so the signal is dropped.

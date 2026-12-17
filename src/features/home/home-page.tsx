@@ -12,7 +12,7 @@ import { Code, Logo, ReceiptStatus } from "@/components/lab";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TestBar } from "@/components/test-bar";
 import { buildQueues, seesResults, shownState, sortQueue, waitingCounts } from "@/domain/queues";
-import { evaluate, isOpen } from "@/domain/rules";
+import { evaluate, isOpen, supplierOf } from "@/domain/rules";
 import type { Receipt } from "@/domain/types";
 import { useIsPhone } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
@@ -52,14 +52,14 @@ function NextCard({ receipt: r }: { receipt: Receipt }) {
   const { t } = useTranslation(), { user } = useSession();
   const { data: suppliers = [] } = useSuppliers();
   const ev = evaluate(r), st = shownState(r, user.id);
-  const mine = st === "testing" && !!r.taken && r.chemist === user.name;
+  const mine = st === "testing" && !!r.taken && r.chemist === user.name, supplier = supplierOf(r, suppliers);
   return (
     <Link to={`/raw/work/${r.id}`} id="next"
       className={cn(nextBox, "flex flex-col gap-3 bg-card p-4 shadow-[0_1px_2px_rgb(20_24_40/0.05),0_14px_30px_-16px_rgb(20_24_40/0.3)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60")}>
       <span className="flex items-center gap-2"><span className="text-[0.8125rem] font-semibold text-primary-text">{t("hm.next")}</span><span className="ms-auto"><ReceiptStatus state={st} pill /></span></span>
       <span className="flex flex-col gap-0.5">
         <b className="text-lg leading-snug font-bold"><bdi>{r.name}</bdi></b>
-        <span className="truncate text-[0.8125rem] text-muted-foreground"><Code>{r.id}</Code> · <bdi>{suppliers.find((s) => s.id === r.supplierId)?.name}</bdi></span>
+        <span className="truncate text-[0.8125rem] text-muted-foreground"><Code>{r.id}</Code>{supplier ? <> · <bdi>{supplier}</bdi></> : null}</span>
       </span>
       {st === "testing" && seesResults(user.id) ? <span className="flex items-center gap-3"><TestBar receipt={r} wide /><span className="num text-xs font-medium text-ink-2"><bdi>{ev.filled}/{ev.total}</bdi></span></span> : null}
       <span className="mt-auto flex h-12 flex-none items-center justify-center gap-2 rounded-full bg-primary text-[0.9375rem] font-semibold text-primary-foreground">{t(mine ? "hm.next.continue" : "hm.next.open")}<ArrowRight aria-hidden className="size-4.5 rtl:-scale-x-100" /></span>
@@ -134,7 +134,7 @@ export function HomePage() {
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Link to="/archive" className="inline-flex h-9 items-center gap-2 rounded-full px-3 font-medium text-primary-text outline-none hover:bg-primary-soft focus-visible:ring-3 focus-visible:ring-ring/50"><Archive aria-hidden className="size-4" />{t("hm.archive")}</Link>
+            {seesResults(user.id) ? <Link to="/archive" className="inline-flex h-9 items-center gap-2 rounded-full px-3 font-medium text-primary-text outline-none hover:bg-primary-soft focus-visible:ring-3 focus-visible:ring-ring/50"><Archive aria-hidden className="size-4" />{t("hm.archive")}</Link> : null}
             <span className="flex-1" /><SimTag />
           </div>
           </>}

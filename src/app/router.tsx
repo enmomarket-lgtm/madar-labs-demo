@@ -7,6 +7,7 @@ import { HomePage } from "@/features/home/home-page";
 const WorkPage = lazy(() => import("@/features/work/work-page").then((m) => ({ default: m.WorkPage })));
 const MaterialsPage = lazy(() => import("@/features/materials/materials-page").then((m) => ({ default: m.MaterialsPage })));
 const SamplesPage = lazy(() => import("@/features/samples/samples-page").then((m) => ({ default: m.SamplesPage })));
+const ExpectedPage = lazy(() => import("@/features/expected/expected-page").then((m) => ({ default: m.ExpectedPage })));
 const ReportsPage = lazy(() => import("@/features/reports/reports-page").then((m) => ({ default: m.ReportsPage })));
 const ArchivePage = lazy(() => import("@/features/archive/archive-page").then((m) => ({ default: m.ArchivePage })));
 const DevelopmentPage = lazy(() => import("@/features/development/development-page").then((m) => ({ default: m.DevelopmentPage })));
@@ -21,6 +22,7 @@ export const routes = [
       { path: "/raw/work/:id?", element: <WorkPage /> },
       { path: "/raw/materials/:id?", element: <MaterialsPage /> },
       { path: "/raw/samples/:id?", element: <SamplesPage /> },
+      { path: "/raw/expected", element: <ExpectedPage /> },
       { path: "/raw/reports", element: <ReportsPage /> },
       { path: "/existing/:id?", element: <DevelopmentPage kind="existing" /> },
       { path: "/new/:id?", element: <DevelopmentPage kind="new" /> },
