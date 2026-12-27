@@ -81,14 +81,14 @@ export interface NewProjectInput {
   brief: string;
 }
 
+/** Said by `watch` when the server will not tell it about changes any more: the session may have ended. The screen then asks who is signed in. */
+export const STREAM_REFUSED = "refused";
+
 /**
  * Why a request was refused. The screens tell the person in their own language from this word, never from the message.
  * `unauthorized`: nobody is signed in any more. `conflict`: someone else changed the record meanwhile.
  * `network`: the server could not be reached. `server`: it was reached and had a fault of its own.
  */
-/** Said by `watch` when the server will not tell it about changes any more: the session may have ended. The screen then asks who is signed in. */
-export const STREAM_REFUSED = "refused";
-
 export type ApiErrorCode = "forbidden" | "not_found" | "invalid" | "nothing_to_undo" | "unauthorized" | "conflict" | "too_many" | "network" | "server";
 
 export class ApiError extends Error {

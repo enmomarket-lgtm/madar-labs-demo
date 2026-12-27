@@ -65,7 +65,7 @@ describe("beside the lab's own list", () => {
     await act(() => router.navigate(`/raw/work/${r.id}`));
     expect(await screen.findByRole("heading", { name: "Give this material a code" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create the material" })).not.toBeInTheDocument();
-    expect(screen.getByText("MP-023 is already in the list of materials, without its tests. Add its tests and their limits, then come back here.")).toBeInTheDocument();
+    expect(screen.getByText("MP-023 is already in the list of materials, but its tests are not complete. Add its tests and their limits, then come back here.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Finish the material" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/raw/materials/lab-023"));
     expect(await api.listMaterials()).toHaveLength(62);
@@ -73,11 +73,20 @@ describe("beside the lab's own list", () => {
 
   it("the warehouse is shown the number its first delivery will get", async () => {
     const { user } = await renderApp("/raw/work/new", { user: "wh" });
-    await user.type(await screen.findByRole("combobox", { name: "Material name or code" }), "glyceri");
+    await user.type(await screen.findByRole("combobox", { name: "Material name or code" }), "glycerine");
     await user.click(screen.getByRole("button", { name: "Register it without a code" }));
     expect(await screen.findByText("R-0001")).toBeInTheDocument();
-    // what was typed found one material of the list, still without its tests: its own name is proposed, so the two can be matched later
+    // what was typed is the whole name of a listed material, capitals and accents apart: the list's own spelling is kept
     expect(screen.getByDisplayValue("Glycérine")).toBeInTheDocument();
+  });
+
+  it("letters found inside another material's name do not put that material's name on the delivery", async () => {
+    const { user } = await renderApp("/raw/work/new", { user: "wh" });
+    // calcium carbonate arrives; the list holds "Hypochlorite de calcium"
+    await user.type(await screen.findByRole("combobox", { name: "Material name or code" }), "calcium");
+    await user.click(screen.getByRole("button", { name: "Register it without a code" }));
+    expect(await screen.findByDisplayValue("calcium")).toBeInTheDocument();
+    expect(screen.queryByDisplayValue("Hypochlorite de calcium")).not.toBeInTheDocument();
   });
 
   it("the search finds any material of the list, not only the first twenty", async () => {

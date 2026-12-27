@@ -14,7 +14,7 @@ Limits of the lab's list, as long as there is no server:
 - Each browser holds its own copy. Two people on two computers do not see each other's entries.
 - Nothing can be taken out of it: there is no export, and a later change to the list itself will need a fresh start.
 - Choosing the demo in the menu, or opening a `?data=demo` link, moves that browser to the demo until it is changed back. What is entered there is gone the next day. The line under the menu says which data is shown, on a wide screen only.
-- If the browser does not keep what is entered (private window, storage switched off or full), the program says so.
+- If the browser does not keep what is entered (storage switched off or full), the program says so. It cannot tell a private window, which keeps everything until it is closed and then nothing.
 
 ## Run it
 
