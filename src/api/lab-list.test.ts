@@ -1,5 +1,6 @@
 /* The lab's own list as starting data: what it says, and nothing it does not say. */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { LAB_LIST } from "./client";
 import { createLabList, LAB_LIST_SOURCE } from "./lab-list";
 import { createMockApi } from "./mock-api";
 import { PEOPLE } from "./seed";
@@ -105,5 +106,37 @@ describe("the list as the starting data of the trial", () => {
     const again = lab();
     await again.reset();
     expect(await again.listSuppliers()).toHaveLength(101);
+  });
+
+  it("as the program itself wires it: a place of its own, kept from day to day, and opened as the lab manager, whose list it is", async () => {
+    let clock = new Date(2026, 11, 28, 10, 0, 0).getTime();
+    const storage = memory(), lab = () => createMockApi({ storage, now: () => clock, ...LAB_LIST });
+    // nobody was chosen in this browser before: the materials are the lab manager's to see and to complete
+    expect((await lab().me())?.id).toBe("mgr");
+    await lab().addSupplier(mgr, "Nouveau fournisseur");
+    expect(storage.getItem("madar-labs-db-lab-v1")).toContain("Nouveau fournisseur");
+    expect(storage.getItem("madar-labs-db-v5")).toBeNull();
+    clock += 3 * 24 * 3600_000;
+    expect((await lab().listSuppliers()).map((s) => s.name)).toContain("Nouveau fournisseur");
+    // the demo still opens as its chemist, in the middle of its story
+    expect((await createMockApi({ storage: memory() }).me())?.id).toBe("chem");
+  });
+
+  it("says so when the browser does not keep what is entered: with nowhere to keep it, or when the browser refuses", async () => {
+    const refusing = { ...memory(), setItem: () => { throw new Error("QuotaExceededError"); } };
+    for (const storage of [refusing, null]) {
+      const told = vi.fn(), api = createMockApi({ storage, ...LAB_LIST, onNotKept: told });
+      expect(told).not.toHaveBeenCalled();
+      await api.addSupplier(mgr, "Nouveau fournisseur");
+      expect(told).toHaveBeenCalled();
+    }
+    // kept: nothing to say
+    const told = vi.fn();
+    await createMockApi({ storage: memory(), ...LAB_LIST, onNotKept: told }).addSupplier(mgr, "Nouveau fournisseur");
+    expect(told).not.toHaveBeenCalled();
+    // the demo starts again each day anyway
+    const demo = vi.fn();
+    await createMockApi({ storage: refusing, onNotKept: demo }).addSupplier(mgr, "Fournisseur du jour");
+    expect(demo).not.toHaveBeenCalled();
   });
 });

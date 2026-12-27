@@ -20,6 +20,10 @@ export interface MockOptions {
   key?: string;
   /** Kept from one day to the next. The demo's story is told relative to "today", so it starts again every day; what a lab entered must not. */
   lasting?: boolean;
+  /** Who a first visit opens as, where nobody was chosen before. Without it: the chemist, in the middle of the demo's story. */
+  first?: RoleId;
+  /** Called when data that is to last could not be kept: there is nowhere to keep it, or the browser refused. */
+  onNotKept?: () => void;
 }
 
 // the number changes whenever the stored shape does, so an older visit's data is never read as the new shape
@@ -42,7 +46,7 @@ const userIdOf = (name: string): RoleId | undefined => Object.values(PEOPLE).fin
 
 export function createMockApi(options: MockOptions = {}): LabApi {
   // read the clock at call time: a kept reference to Date.now would ignore a test's fixed date
-  const { storage = null, latency = 0, now = () => Date.now(), releaseDelay = 10_000, seed = createSeed, key: KEY = DEMO_KEY, lasting = false } = options;
+  const { storage = null, latency = 0, now = () => Date.now(), releaseDelay = 10_000, seed = createSeed, key: KEY = DEMO_KEY, lasting = false, first = "chem", onNotKept } = options;
   const today = () => new Date(now()).toDateString();
   let db: Database = load();
   // Who is "signed in": the demo person last chosen here. Nobody only after signing out, which the demo's own menu never offers.
@@ -55,8 +59,8 @@ export function createMockApi(options: MockOptions = {}): LabApi {
         if (!own) storage?.setItem(USER_KEY, kept);
         return kept as RoleId;
       }
-    } catch { /* unreadable storage: the first person of the demo */ }
-    return "chem";
+    } catch { /* unreadable storage: the first person */ }
+    return first;
   }
   /** What a step looked like before it was done, and who did it: only that person can take it back. One step can touch several lots. */
   interface Snap { before: string; notices: string; by: string; /** the records the step left behind */ touched: string[]; /** what the step changed beside the records */ restore?: () => void }
@@ -81,7 +85,13 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     return seed(now());
   }
   function persist() {
-    try { storage?.setItem(KEY, JSON.stringify({ day: today(), db })); } catch { /* storage full or unavailable: the demo still works */ }
+    try {
+      if (!storage) throw new Error("nowhere to keep it");
+      storage.setItem(KEY, JSON.stringify({ day: today(), db }));
+    } catch {
+      // storage full or unavailable: the program still works for this visit. Where the data is to last, the person must know.
+      if (lasting) onNotKept?.();
+    }
   }
   const wait = () => (latency ? new Promise<void>((r) => setTimeout(r, latency)) : Promise.resolve());
 

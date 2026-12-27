@@ -21,9 +21,13 @@ test.describe("the lab's own list of materials", () => {
     expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
     // no delivery waits for anybody, and none of the demo's records exists
     await page.goto("/raw/work");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
     await expect(page.getByText("R-0412")).toHaveCount(0);
     await shot(page, "lab-work");
     await page.goto("/raw/work/R-0412");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
     await expect(page.getByRole("heading", { name: /Sodium lauryl/ })).toHaveCount(0);
   });
 

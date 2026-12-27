@@ -19,7 +19,11 @@ export function readDataset(search: string, storage: Kept | null, fallback: Data
 
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 // tests are written against the invented story; a build can ask for it too (VITE_DATA=demo)
-const first: Dataset = import.meta.env.VITE_DATA === "demo" || import.meta.env.MODE === "test" ? "demo" : "lab";
+export const defaultDataset = (mode: string, asked: string | undefined): Dataset => (asked === "demo" || mode === "test" ? "demo" : "lab");
+const first = defaultDataset(import.meta.env.MODE, import.meta.env.VITE_DATA as string | undefined);
+
+/** Said to the window when the browser does not keep what is entered on the lab's list. */
+export const NOT_KEPT = "madar-labs-not-kept";
 
 /** The data this page was opened with. Null with a real server. */
 export const dataset: Dataset | null = import.meta.env.VITE_API === "http" ? null : readDataset(window.location.search, storage, first);

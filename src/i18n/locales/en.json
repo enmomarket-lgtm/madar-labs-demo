@@ -959,5 +959,7 @@
   "data.title": "Data shown",
   "data.lab": "The lab’s own list of materials",
   "data.demo": "Invented demo data",
-  "sim.tag.lab": "Trial · kept in this browser only"
+  "sim.tag.lab": "Trial · kept in this browser only",
+  "c.listed": "{{code}} is already in the list of materials, without its tests. Add its tests and their limits, then come back here.",
+  "data.notKept": "This browser is not keeping what you enter. It will be gone when the page is closed."
 }

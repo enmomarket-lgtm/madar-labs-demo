@@ -1,9 +1,10 @@
 import { MutationCache, notifyManager, QueryCache, QueryClient, QueryClientProvider, useQueryClient, type Query } from "@tanstack/react-query";
 import { RotateCw, TriangleAlert } from "lucide-react";
-import { useCallback, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { forgetEverythingBut, meKey } from "@/api/auth";
+import { NOT_KEPT } from "@/api/dataset";
 import { codeOf, problemKey } from "@/api/errors";
 import { refetchOnReturn } from "@/api/live";
 import { SessionProvider, useSession } from "@/app/session";
@@ -52,6 +53,12 @@ function DataProblem() {
 function Chrome({ children }: { children: ReactNode }) {
   const { dir, theme } = useSession();
   const phone = useIsPhone();
+  // The lab's own list lives in this browser. If the browser will not keep it, the person must know before they enter more: it stays until closed.
+  useEffect(() => {
+    const say = () => toast.error(i18n.t("data.notKept"), { id: "not-kept", duration: Infinity, closeButton: true });
+    window.addEventListener(NOT_KEPT, say);
+    return () => window.removeEventListener(NOT_KEPT, say);
+  }, []);
   return (
     <DirectionProvider dir={dir}>
       <DataProblem />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readDataset } from "./dataset";
+import { defaultDataset, readDataset } from "./dataset";
 
 const memory = (first: Record<string, string> = {}) => { const kept = new Map(Object.entries(first)); return { kept, getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
 
@@ -28,5 +28,14 @@ describe("which data the trial shows", () => {
     expect(readDataset("?data=demo", closed, "lab")).toBe("demo");
     expect(readDataset("", closed, "lab")).toBe("lab");
     expect(readDataset("?data=demo", null, "lab")).toBe("demo");
+  });
+});
+
+describe("the data a first visit opens on", () => {
+  it("is the lab's own list on the published program, and the invented story where the tests run or a build asks for it", () => {
+    expect(defaultDataset("production", undefined)).toBe("lab");
+    expect(defaultDataset("development", undefined)).toBe("lab");
+    expect(defaultDataset("test", undefined)).toBe("demo");
+    expect(defaultDataset("production", "demo")).toBe("demo");
   });
 });

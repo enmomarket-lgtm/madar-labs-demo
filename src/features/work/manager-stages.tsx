@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { evaluate, ruleText, testsReady } from "@/domain/rules";
 import { isGood, parseQuick, testFromLine, testsToCopy } from "@/domain/test-lines";
 import type { Receipt, TestSpec } from "@/domain/types";
-import { formatStamp } from "@/lib/format";
+import { formatStamp, normalize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Bar, barNote, Body, ChoiceCard, mainButton, sideButton, ShipmentPanel } from "./detail-parts";
 
@@ -33,7 +33,9 @@ export function CodeStage({ receipt: r, lead, onDone }: StageProps) {
   const { t } = useTranslation(), navigate = useNavigate();
   const code = useCodeMaterial(), create = useCreateMaterial(), { data: materials = [] } = useMaterials();
   // created from this delivery a moment ago: it is the one to choose as soon as it has its tests
-  const made = materials.find((m) => m.fromRecord === r.delivery), ready = materials.filter((m) => testsReady(m.tests));
+  const fromHere = materials.find((m) => m.fromRecord === r.delivery), ready = materials.filter((m) => testsReady(m.tests));
+  // already in the list under this name (capitals and accents apart): it is that one, not a second one to create
+  const name = normalize(r.name).trim(), made = fromHere ?? (name ? materials.find((m) => normalize(m.name).trim() === name) : undefined);
   const [picked, setPicked] = useState(""), [tried, setTried] = useState(false);
   const id = picked || (made && testsReady(made.tests) ? made.id : ""), chosen = ready.find((m) => m.id === id);
   const error = tried && !chosen ? t("c.err") : "";
@@ -63,7 +65,7 @@ export function CodeStage({ receipt: r, lead, onDone }: StageProps) {
             </Field>
             <Button type="button" variant="outline" className="rounded-full" disabled={create.isPending} onClick={open}>{made ? <FlaskConical aria-hidden /> : <Plus aria-hidden />}{t(made ? "c.finish" : "c.create")}</Button>
           </div>
-          {made && !testsReady(made.tests) ? <FieldMessage warning={t("c.needTests", { code: made.code })} /> : null}
+          {made && !testsReady(made.tests) ? <FieldMessage warning={t(fromHere ? "c.needTests" : "c.listed", { code: made.code })} /> : null}
         </Section>
         <ShipmentPanel receipt={r} />
       </Body>

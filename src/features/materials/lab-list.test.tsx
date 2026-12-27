@@ -1,13 +1,14 @@
 /* The screens beside the lab's own list: what the list says is shown, and nothing invented is offered with it. */
-import { screen, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { api } from "@/api/client";
-import { showDataset } from "@/api/dataset";
+import { NOT_KEPT, showDataset } from "@/api/dataset";
+import type { RegisterInput } from "@/api/lab-api";
 import { PEOPLE } from "@/api/seed";
 import { renderApp } from "@/test/render";
 
 // as the program is when it was opened on the lab's list
-vi.mock("@/api/dataset", () => ({ dataset: "lab", invented: false, showDataset: vi.fn() }));
+vi.mock("@/api/dataset", () => ({ dataset: "lab", invented: false, showDataset: vi.fn(), NOT_KEPT: "madar-labs-not-kept" }));
 
 const LACKS = "Not ready: add its tests";
 
@@ -54,5 +55,43 @@ describe("beside the lab's own list", () => {
     await user.click(screen.getByTitle("Switch demo user"));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitemradio", { name: "Invented demo data" }));
     expect(showDataset).toHaveBeenCalledWith("demo");
+  });
+
+  it("a delivery registered under the name of a listed material leads the lab manager to that material, not to a second one", async () => {
+    const { user, router } = await renderApp("/raw/work", { user: "mgr" });
+    // as the warehouse types it: no capital, no accent
+    const r = await api.registerReceipt(PEOPLE.wh, { materialId: "", supplierId: "", name: "glycerine", details: "", supplier: "Manuchar", trade: "", maker: "", origin: "", qty: "1 000", unit: "kg", order: "", prodDate: "", expDate: "", obs: "", coa: "", application: "" } as RegisterInput);
+    act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-lab-v1" })); });
+    await act(() => router.navigate(`/raw/work/${r.id}`));
+    expect(await screen.findByRole("heading", { name: "Give this material a code" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create the material" })).not.toBeInTheDocument();
+    expect(screen.getByText("MP-023 is already in the list of materials, without its tests. Add its tests and their limits, then come back here.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Finish the material" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/raw/materials/lab-023"));
+    expect(await api.listMaterials()).toHaveLength(62);
+  });
+
+  it("the warehouse is shown the number its first delivery will get", async () => {
+    const { user } = await renderApp("/raw/work/new", { user: "wh" });
+    await user.type(await screen.findByRole("combobox", { name: "Material name or code" }), "glyceri");
+    await user.click(screen.getByRole("button", { name: "Register it without a code" }));
+    expect(await screen.findByText("R-0001")).toBeInTheDocument();
+    // what was typed found one material of the list, still without its tests: its own name is proposed, so the two can be matched later
+    expect(screen.getByDisplayValue("Glycérine")).toBeInTheDocument();
+  });
+
+  it("the search finds any material of the list, not only the first twenty", async () => {
+    const { user } = await renderApp("/raw/materials", { user: "mgr" });
+    await user.click(await screen.findByRole("button", { name: "Search receipts, materials, actions" }));
+    await user.type(await screen.findByPlaceholderText("Search a receipt, lot, material or action"), "glycerine");
+    const found = await screen.findByRole("option", { name: /Glycérine/ });
+    expect(found).toHaveTextContent("MP-023");
+  });
+
+  it("tells the person when the browser is not keeping what they enter", async () => {
+    await renderApp("/raw/materials", { user: "mgr" });
+    await screen.findByRole("button", { name: "New material" });
+    act(() => { window.dispatchEvent(new Event(NOT_KEPT)); });
+    expect(await screen.findByText("This browser is not keeping what you enter. It will be gone when the page is closed.")).toBeInTheDocument();
   });
 });

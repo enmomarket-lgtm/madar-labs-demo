@@ -178,6 +178,11 @@ export function SearchButton() {
       return { r, sub: [r.id, r.order, r.trade, r.lot, supplierOf(r, suppliers), r.maker, r.origin].filter(Boolean).join(" · "), find: [m?.code, seesResults(user.id) ? m?.house : ""].filter(Boolean).join(" ") };
     }).filter(({ r, sub, find }) => normalize(`${r.name} ${sub} ${find}`).includes(n)).slice(0, 6).map(({ r, sub, find }) => ({ r, find, sub: `${sub} · ${t("state." + shownState(r, user.id))}` }));
   }, [q, receipts, materials, suppliers, user.id, t]);
+  // looked for in every material, then the first twenty shown: cut before the search, a long list hid most of itself
+  const found = useMemo(() => {
+    const n = normalize(q.trim());
+    return n ? materials.filter((m) => normalize(`${m.name} ${m.house} ${m.code} ${Object.values(m.sources).map((x) => x.trade).join(" ")}`).includes(n)).slice(0, 20) : [];
+  }, [q, materials]);
   const pages: { id: string; icon: typeof Bell; label: string; to: string }[] = [
     { id: "home", icon: Layers, label: t("nav.home"), to: "/" },
     ...(["raw", "existing", "new"] as const).map((m) => ({ id: m, icon: m === "raw" ? FlaskConical : Layers, label: t("mod." + m), to: MODULE_HOME[m] })),
@@ -205,7 +210,7 @@ export function SearchButton() {
           ) : null}
           {user.id === "mgr" && q.trim() ? (
             <CommandGroup heading={t("pl.materials")}>
-              {materials.slice(0, 20).map((m) => (
+              {found.map((m) => (
                 <CommandItem key={m.id} value={`${m.name} ${m.house} ${m.code} ${Object.values(m.sources).map((x) => x.trade).join(" ")}`} onSelect={() => go(() => void navigate(`/raw/materials/${m.id}`))}>
                   <FlaskConical aria-hidden /><span><bdi>{m.name}</bdi><span className="block text-xs text-muted-foreground"><Code>{m.code}</Code></span></span>
                 </CommandItem>
