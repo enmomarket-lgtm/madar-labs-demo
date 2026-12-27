@@ -146,6 +146,20 @@ Asked by the owner before a server is connected. Nothing here changes what the d
 85. **A second implementation of the interface, over HTTP,** exists and is chosen at build time. Each of its 40 requests is checked against the agreed route, method and body; who acts is never sent.
 86. **A change made by someone else** reaches the screen through one place, whatever tells it: another tab of the browser today, the server's stream of changes tomorrow.
 
+## The lab's own list (27 December 2026)
+
+Asked by the owner: the lab's sheet "Matières premières & Fournisseurs" of 22 December 2026 as the data of the trial.
+
+87. **The trial opens on the lab's list:** its 62 materials, its 101 supplier names with the country the sheet gives for each material, and what each material is used in. The invented demo stays one choice away, in the person's menu; the choice is kept in the browser.
+88. **Nothing is invented beside it.** A material of the list has no test, no standard, no coded name; there is no delivery, sample or file. The two simulated Excel files, with their invented rows, are not offered there.
+89. **A material of the list cannot be received by its code** until the lab manager has entered its tests and limits. Until then a delivery is registered by name, as for any material without a code.
+90. **What is entered on the lab's list is kept from day to day,** in that browser only. The invented demo still starts again each day. The two never share their data.
+91. **The code is ours, not the lab's:** `MP-001` to `MP-062`, in the order of the sheet. The unit is `kg` until corrected.
+92. **A listed material is not made twice.** A delivery registered under the name of a material of the list, capitals and accents apart, leads the lab manager to that material to add its tests, not to "Create the material". When the letters the warehouse typed find one listed material, its own name is proposed for the delivery.
+93. **A first visit to the lab's list opens as the lab manager,** whose list it is. A person chosen before in that browser is kept.
+94. **When the browser does not keep what is entered,** because it has nowhere to keep it or refuses, the person is told, and the message stays until they close it.
+95. **The register form shows the number the delivery will get** (`R-0001` on an empty list), and **the search finds any material,** not only the first twenty.
+
 ## How it is checked
 
 - `npm run check`: lint, type check, unit and component tests, production build.

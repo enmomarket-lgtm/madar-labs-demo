@@ -18,6 +18,7 @@ import { normalize } from "@/lib/format";
 import { useIsNarrow } from "@/lib/use-screen";
 import { cn } from "@/lib/utils";
 import { MaterialDetail, type ChangeMaterial } from "./material-detail";
+import { invented } from "@/api/dataset";
 import { IMPORT_FILE, IMPORT_PREVIEW, IMPORT_ROWS, importInto, lacks } from "./model";
 
 export function MaterialsPage() {
@@ -67,7 +68,8 @@ function ManagerView() {
     <SplitLayout listLabel={t("m.list")} open={!!id} list={<>
       <div className="flex flex-none flex-col gap-3 px-3.5 pt-4 pb-2 max-md:px-0.5 max-md:pt-1 max-md:pb-3">
         <Button type="button" onClick={createMaterial} disabled={create.isPending} className="h-10 rounded-full shadow-[0_6px_16px_-8px_var(--primary)]"><Plus aria-hidden />{t("m.new")}</Button>
-        <Button type="button" variant="outline" onClick={() => setImporting(true)} className="h-9 rounded-full border-control bg-card hover:bg-secondary"><Upload aria-hidden />{t("m.import")}</Button>
+        {/* the file is a picture of one, with invented standards: never offered beside a lab's own materials */}
+        {invented ? <Button type="button" variant="outline" onClick={() => setImporting(true)} className="h-9 rounded-full border-control bg-card hover:bg-secondary"><Upload aria-hidden />{t("m.import")}</Button> : null}
         <Input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("m.find")} placeholder={t("m.find")} className="h-9 rounded-full bg-card px-4 max-md:h-11" />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-3 max-md:px-0.5 max-md:pb-6">

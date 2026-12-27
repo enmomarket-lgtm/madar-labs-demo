@@ -2,7 +2,19 @@
 
 A front-end trial of the lab system: receiving and quality control of raw materials, plus an early concept of the two product-development systems. It is here to test the interactions with the client.
 
-**Everything is simulated.** There is no server and no database. All suppliers, people, lots and results are invented and live in the browser. Nothing is sent anywhere.
+**There is no server and no database.** The data lives in the browser. Nothing is sent anywhere.
+
+It opens on one of two sets of data, chosen in the person's menu (or `?data=lab`, `?data=demo` in the address):
+
+- **The lab's own list** (the default): the lab's 62 raw materials, their suppliers and what each is used in, from its sheet of 22 December 2026 (`src/api/lab-list.json`). Nothing else: the sheet gives no code, unit, test or standard, so a material cannot be received by its code until the lab manager has entered its tests. What is entered is kept in that browser from day to day, and nowhere else. The five people are still demo users.
+- **The invented demo:** the story used to show the program. Every supplier, lot and result is invented, and it starts again each day.
+
+Limits of the lab's list, as long as there is no server:
+
+- Each browser holds its own copy. Two people on two computers do not see each other's entries.
+- Nothing can be taken out of it: there is no export, and a later change to the list itself will need a fresh start.
+- Choosing the demo in the menu, or opening a `?data=demo` link, moves that browser to the demo until it is changed back. What is entered there is gone the next day. The line under the menu says which data is shown, on a wide screen only.
+- If the browser does not keep what is entered (private window, storage switched off or full), the program says so.
 
 ## Run it
 

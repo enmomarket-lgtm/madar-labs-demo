@@ -18,6 +18,7 @@ import { testsReady } from "@/domain/rules";
 import type { Expected } from "@/domain/types";
 import { formatDate, formatStamp } from "@/lib/format";
 import { useIsNarrow } from "@/lib/use-screen";
+import { invented } from "@/api/dataset";
 import { IMPORT_FILE, importRows, isLate } from "./model";
 
 export function ExpectedPage() {
@@ -49,7 +50,8 @@ function List() {
 
   return (
     <PageLayout title={t("ex.title")} text={<span className="inline-flex flex-wrap items-center gap-1.5">{t("ex.sub")}<Assume id="expected" /></span>}
-      actions={<Button type="button" className="h-10 rounded-full px-5" onClick={() => setImporting(true)}><Upload aria-hidden />{t("ex.import")}</Button>}>
+      // the weekly file is a picture of one, with invented orders: never offered beside a lab's own materials
+      actions={invented ? <Button type="button" className="h-10 rounded-full px-5" onClick={() => setImporting(true)}><Upload aria-hidden />{t("ex.import")}</Button> : undefined}>
       <Card className="mb-1">
         <div className="flex flex-wrap items-center gap-3 px-4.5 py-3.5">
           <Segmented size="sm" name="expected-view" label={t("ex.title")} value={view} onChange={setView}
@@ -57,7 +59,7 @@ function List() {
           {late ? <span className="text-[0.8125rem] font-medium text-warn">{t("ex.lateN", { count: late })}</span> : null}
         </div>
         {isPending ? <div className="flex flex-col gap-3 border-t border-line px-4.5 py-4" aria-busy="true">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-9" />)}</div>
-          : !rows.length ? <div className="border-t border-line"><EmptyState icon={ListChecks} title={t(view === "open" ? "ex.noneOpen" : "ex.noneArrived")} /></div>
+          : !rows.length ? <div className="border-t border-line"><EmptyState icon={ListChecks} title={t(!data.length ? "ex.noneYet" : view === "open" ? "ex.noneOpen" : "ex.noneArrived")} /></div>
             : phone ? (
               <ul aria-label={t("ex.title")} className="flex flex-col border-t border-line">
                 {rows.map((x) => (

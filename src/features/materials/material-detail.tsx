@@ -403,6 +403,7 @@ export function MaterialDetail({ material: m, materials, suppliers, change, star
               <div><dt>{t("m.code")}</dt><dd><Code>{m.code}</Code></dd></div>
               <div><dt>{t("m.kind")}</dt><dd>{t("m.kind." + m.kind)}</dd></div>
               <div><dt>{t("m.unit")}</dt><dd><bdi>{m.unit}</bdi></dd></div>
+              {m.uses?.length ? <div><dt>{t("m.uses")}</dt><dd><bdi>{m.uses.join(", ")}</bdi></dd></div> : null}
               {m.fromRecord ? <div><dt>{t("m.from")}</dt><dd><Link to={(m.fromRecord.startsWith("ECH") ? "/raw/samples/" : "/raw/work/") + m.fromRecord} className="underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"><Code>{m.fromRecord}</Code></Link></dd></div> : null}
             </dl>
           </div>

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useSignOut } from "@/api/auth";
+import { dataset, showDataset, type Dataset } from "@/api/dataset";
 import { useMarkNoticeRead, useMaterials, useNotices, useReceipts, useSuppliers } from "@/api/hooks";
 import { useSession, type ModuleId } from "@/app/session";
 import { Code, PersonAvatar } from "@/components/lab";
@@ -141,6 +142,16 @@ export function UserMenu({ side = "top", compact, settings, className }: { side?
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("user.demoNote")}</p>
+            {dataset ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t("data.title")}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={dataset} onValueChange={(next) => { if (next !== dataset) showDataset(next as Dataset); }}>
+                  <DropdownMenuRadioItem value="lab" data-set="lab">{t("data.lab")}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="demo" data-set="demo">{t("data.demo")}</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </>
+            ) : null}
           </>
         ) : (
           // signed out on this screen only once the server has ended the session; if it did not, the person is told they are still in
@@ -167,6 +178,11 @@ export function SearchButton() {
       return { r, sub: [r.id, r.order, r.trade, r.lot, supplierOf(r, suppliers), r.maker, r.origin].filter(Boolean).join(" · "), find: [m?.code, seesResults(user.id) ? m?.house : ""].filter(Boolean).join(" ") };
     }).filter(({ r, sub, find }) => normalize(`${r.name} ${sub} ${find}`).includes(n)).slice(0, 6).map(({ r, sub, find }) => ({ r, find, sub: `${sub} · ${t("state." + shownState(r, user.id))}` }));
   }, [q, receipts, materials, suppliers, user.id, t]);
+  // looked for in every material, then the first twenty shown: cut before the search, a long list hid most of itself
+  const found = useMemo(() => {
+    const n = normalize(q.trim());
+    return n ? materials.filter((m) => normalize(`${m.name} ${m.house} ${m.code} ${Object.values(m.sources).map((x) => x.trade).join(" ")}`).includes(n)).slice(0, 20) : [];
+  }, [q, materials]);
   const pages: { id: string; icon: typeof Bell; label: string; to: string }[] = [
     { id: "home", icon: Layers, label: t("nav.home"), to: "/" },
     ...(["raw", "existing", "new"] as const).map((m) => ({ id: m, icon: m === "raw" ? FlaskConical : Layers, label: t("mod." + m), to: MODULE_HOME[m] })),
@@ -194,7 +210,7 @@ export function SearchButton() {
           ) : null}
           {user.id === "mgr" && q.trim() ? (
             <CommandGroup heading={t("pl.materials")}>
-              {materials.slice(0, 20).map((m) => (
+              {found.map((m) => (
                 <CommandItem key={m.id} value={`${m.name} ${m.house} ${m.code} ${Object.values(m.sources).map((x) => x.trade).join(" ")}`} onSelect={() => go(() => void navigate(`/raw/materials/${m.id}`))}>
                   <FlaskConical aria-hidden /><span><bdi>{m.name}</bdi><span className="block text-xs text-muted-foreground"><Code>{m.code}</Code></span></span>
                 </CommandItem>

@@ -1,0 +1,1513 @@
+{
+ "source": {
+  "file": "Matiéres premiéres & utilisations.xlsx",
+  "sheet": "Feuil1",
+  "title": "Recherche & Développement · Matières premières & Fournisseurs",
+  "dated": "2026-12-22"
+ },
+ "materials": [
+  {
+   "n": [
+    1
+   ],
+   "name": "Acide sulfonique LABSA 96%",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Alsama",
+     "origin": "Egypte"
+    },
+    {
+     "name": "Fogla",
+     "origin": "Inde"
+    },
+    {
+     "name": "Qatar",
+     "origin": ""
+    },
+    {
+     "name": "UCF",
+     "origin": "U.A.E"
+    },
+    {
+     "name": "IGL",
+     "origin": "Saudi Arabia"
+    },
+    {
+     "name": "Galaxy",
+     "origin": "Egypte"
+    },
+    {
+     "name": "SCE",
+     "origin": "Maroc"
+    },
+    {
+     "name": "NIDL",
+     "origin": "Inde"
+    }
+   ],
+   "uses": [
+    "Détergent poudre",
+    "Liquide vaisselle"
+   ]
+  },
+  {
+   "n": [
+    2
+   ],
+   "name": "Texapon gel 70%",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Prakash",
+     "origin": "Chine"
+    },
+    {
+     "name": "Miwon",
+     "origin": "Korea"
+    },
+    {
+     "name": "UCF",
+     "origin": "U.A.E"
+    },
+    {
+     "name": "Galaxy",
+     "origin": "Egypte"
+    },
+    {
+     "name": "Guangzou",
+     "origin": "Chine"
+    },
+    {
+     "name": "Chemfield",
+     "origin": "Korea"
+    },
+    {
+     "name": "Snetor",
+     "origin": "Chine"
+    },
+    {
+     "name": "Shah",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Liquide vaisselle",
+    "Lave mains",
+    "Lave vitres"
+   ]
+  },
+  {
+   "n": [
+    3
+   ],
+   "name": "SLS Needles 94%",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Manuchar",
+     "origin": "Chine"
+    },
+    {
+     "name": "Expan",
+     "origin": "Malaisie"
+    },
+    {
+     "name": "RNM",
+     "origin": "Portugal"
+    }
+   ],
+   "uses": [
+    "Dentifrice",
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    4
+   ],
+   "name": "Coco Amidopropyl Betaine",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "MSD",
+     "origin": "Inde"
+    },
+    {
+     "name": "Transmare",
+     "origin": "Belgique"
+    },
+    {
+     "name": "Cemp",
+     "origin": "Malaisie"
+    },
+    {
+     "name": "Olivia",
+     "origin": "Malaisie"
+    },
+    {
+     "name": "Prakash",
+     "origin": "Inde"
+    },
+    {
+     "name": "Global MSD",
+     "origin": "Malaisie"
+    },
+    {
+     "name": "EchoChem",
+     "origin": "Malaisie"
+    },
+    {
+     "name": "Madar",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Liquide vaisselle",
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    5
+   ],
+   "name": "Coco Diethanol Amide",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Global MSD",
+     "origin": "Malaisie"
+    },
+    {
+     "name": "Galaxy",
+     "origin": "Egypte"
+    },
+    {
+     "name": "Diterol",
+     "origin": "Italie"
+    },
+    {
+     "name": "EchoChem",
+     "origin": "Malaisie"
+    },
+    {
+     "name": "Oleopalm",
+     "origin": ""
+    },
+    {
+     "name": "Transmare",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Liquide vaisselle",
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    6
+   ],
+   "name": "Ethanol 96%",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "S3S",
+     "origin": "Senegal"
+    },
+    {
+     "name": "CSS",
+     "origin": "Senegal"
+    }
+   ],
+   "uses": [
+    "GetTol classic",
+    "Désodorisant"
+   ]
+  },
+  {
+   "n": [
+    7
+   ],
+   "name": "Isopropyl alcool",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Reuse",
+     "origin": "Chine"
+    },
+    {
+     "name": "Expan",
+     "origin": "Korea"
+    },
+    {
+     "name": "Aumex",
+     "origin": "Germany"
+    },
+    {
+     "name": "Chemfield",
+     "origin": "Korea"
+    },
+    {
+     "name": "Guangzou",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "GetTol classic",
+    "Lave vitres"
+   ]
+  },
+  {
+   "n": [
+    8
+   ],
+   "name": "Propyléne glycol",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Cemp",
+     "origin": "Chine"
+    },
+    {
+     "name": "Reuse",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Lave mains",
+    "Désodorisant",
+    "Gel éco"
+   ]
+  },
+  {
+   "n": [
+    9
+   ],
+   "name": "Huile de castor",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Silverline",
+     "origin": "Inde"
+    },
+    {
+     "name": "Transmare",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "GetTol classic"
+   ]
+  },
+  {
+   "n": [
+    10
+   ],
+   "name": "Huile de Pin",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Silverline",
+     "origin": "Inde"
+    },
+    {
+     "name": "Transmare",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "GetTol classic"
+   ]
+  },
+  {
+   "n": [
+    11
+   ],
+   "name": "Parmetol A26",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "EuroChem",
+     "origin": "Gmbh"
+    },
+    {
+     "name": "Vink",
+     "origin": "Germany"
+    },
+    {
+     "name": "Transmare",
+     "origin": "Belgique"
+    }
+   ],
+   "uses": [
+    "Liquide vaisselle",
+    "Lave mains",
+    "Lave bois",
+    "Adoucissant"
+   ]
+  },
+  {
+   "n": [
+    12
+   ],
+   "name": "Formol",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Senegal",
+     "origin": ""
+    },
+    {
+     "name": "Pangea",
+     "origin": "Inde"
+    },
+    {
+     "name": "Prakash",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Liquide vaisselle"
+   ]
+  },
+  {
+   "n": [
+    13
+   ],
+   "name": "Ammonyx M",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Stepan",
+     "origin": "France (Azelis)"
+    }
+   ],
+   "uses": [
+    "Javel"
+   ]
+  },
+  {
+   "n": [
+    14
+   ],
+   "name": "Praepagen TQ (Esterquat)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Clariant Transmare",
+     "origin": "Gmbh"
+    }
+   ],
+   "uses": [
+    "Adoucissant linge"
+   ]
+  },
+  {
+   "n": [
+    15
+   ],
+   "name": "Oparol (opacifiant)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Cisme",
+     "origin": "Italie"
+    }
+   ],
+   "uses": [
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    16
+   ],
+   "name": "Huile blanche (antimousse): Wacker Silfoam SC 132/Esquim DP-461",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Wacker",
+     "origin": "Germany"
+    },
+    {
+     "name": "Corquimia",
+     "origin": "Barcelone"
+    }
+   ],
+   "uses": [
+    "Détergent poudre Automatique"
+   ]
+  },
+  {
+   "n": [
+    17
+   ],
+   "name": "Assouplissant auto: Wacker FC 207/Esquim ME-201",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Wacker",
+     "origin": "Germany"
+    },
+    {
+     "name": "Corquimia",
+     "origin": "Barcelone"
+    }
+   ],
+   "uses": [
+    "Détergent poudre Automatique"
+   ]
+  },
+  {
+   "n": [
+    18
+   ],
+   "name": "Antimousse cosmétique Esquim A-175 (A-135)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Corquimia",
+     "origin": "Barcelone"
+    }
+   ],
+   "uses": [
+    "Désodorisant"
+   ]
+  },
+  {
+   "n": [
+    19
+   ],
+   "name": "Acide Chlorhydrique",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Solevo & Niayes",
+     "origin": "Local"
+    },
+    {
+     "name": "Sasko",
+     "origin": "Algérie"
+    },
+    {
+     "name": "Reuse",
+     "origin": "Inde"
+    },
+    {
+     "name": "SCE",
+     "origin": "Maroc"
+    },
+    {
+     "name": "Prakash",
+     "origin": "Inde"
+    }
+   ],
+   "uses": [
+    "Flash"
+   ]
+  },
+  {
+   "n": [
+    20
+   ],
+   "name": "Dehydol LS7 TH (Actif 7)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Transmare",
+     "origin": "Belgique"
+    },
+    {
+     "name": "Thai Ethoxylate",
+     "origin": "Thailand"
+    },
+    {
+     "name": "Guangzou",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Flash",
+    "Désodorisant",
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    21
+   ],
+   "name": "Dehyquart CC7",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Basf",
+     "origin": "Barcelone"
+    },
+    {
+     "name": "Cisme",
+     "origin": "Italie"
+    }
+   ],
+   "uses": [
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    22
+   ],
+   "name": "TEA",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Senegal",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "GetTol(touch)",
+    "Gel éco"
+   ]
+  },
+  {
+   "n": [
+    23
+   ],
+   "name": "Glycérine",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Manuchar",
+     "origin": "Brésil"
+    },
+    {
+     "name": "Lukem",
+     "origin": "Brésil (via Senegal)"
+    },
+    {
+     "name": "MSD",
+     "origin": "Malaisie"
+    }
+   ],
+   "uses": [
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    24
+   ],
+   "name": "Parfum",
+   "kind": "perfume",
+   "suppliers": [
+    {
+     "name": "Iberchem",
+     "origin": ""
+    },
+    {
+     "name": "Givaudan",
+     "origin": ""
+    },
+    {
+     "name": "Sozio",
+     "origin": ""
+    },
+    {
+     "name": "Symrise",
+     "origin": ""
+    },
+    {
+     "name": "Mai",
+     "origin": ""
+    },
+    {
+     "name": "Fragrance Science",
+     "origin": ""
+    },
+    {
+     "name": "Keva",
+     "origin": ""
+    },
+    {
+     "name": "TechnicoFlor",
+     "origin": ""
+    },
+    {
+     "name": "Firmenich",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Tout"
+   ]
+  },
+  {
+   "n": [
+    25
+   ],
+   "name": "Hydroxyde de sodium",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Cemp",
+     "origin": "Inde"
+    },
+    {
+     "name": "Elfil",
+     "origin": "Inde"
+    },
+    {
+     "name": "Expan",
+     "origin": "Pologne"
+    },
+    {
+     "name": "Prakash",
+     "origin": "Inde"
+    },
+    {
+     "name": "Shah",
+     "origin": "U.A.E Dubai"
+    },
+    {
+     "name": "Snetor",
+     "origin": "Poland / Chine"
+    },
+    {
+     "name": "Solevo",
+     "origin": "Pakistan"
+    },
+    {
+     "name": "Leaderchem",
+     "origin": "UAE"
+    },
+    {
+     "name": "Manuchar",
+     "origin": "Inde"
+    }
+   ],
+   "uses": [
+    "Détergent poudre",
+    "Liquide vaisselle"
+   ]
+  },
+  {
+   "n": [
+    26,
+    46
+   ],
+   "name": "Chlorure de sodium",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "S3S",
+     "origin": "Senegal"
+    },
+    {
+     "name": "Patisen SA",
+     "origin": "Senegal"
+    }
+   ],
+   "uses": [
+    "Détergent poudre",
+    "Liquide vaisselle",
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    27
+   ],
+   "name": "Hydroxyde de potassium",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "TAM",
+     "origin": "Turquie"
+    },
+    {
+     "name": "Transmare",
+     "origin": "Belgique"
+    },
+    {
+     "name": "Stepan",
+     "origin": "France (Azelis)"
+    }
+   ],
+   "uses": [
+    "GetTol classic"
+   ]
+  },
+  {
+   "n": [
+    28
+   ],
+   "name": "Sulfate de sodium",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Manuchar",
+     "origin": "Espagne / Chine"
+    },
+    {
+     "name": "ALM",
+     "origin": "Espagne"
+    },
+    {
+     "name": "Prakash",
+     "origin": "Inde"
+    },
+    {
+     "name": "Sulquisa",
+     "origin": "Espagne"
+    },
+    {
+     "name": "Skystep",
+     "origin": "Russie"
+    },
+    {
+     "name": "Sichuan",
+     "origin": "Chine"
+    },
+    {
+     "name": "Alkim Elfil",
+     "origin": "Turquie"
+    },
+    {
+     "name": "Crimidesa",
+     "origin": "Espagne"
+    },
+    {
+     "name": "YUE",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    null
+   ],
+   "name": "Sulfate coloré (Spekles)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "YUE",
+     "origin": "Chine"
+    },
+    {
+     "name": "Zhejiang",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    29
+   ],
+   "name": "Carbonate de sodium",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Sisecam",
+     "origin": "Turquie"
+    },
+    {
+     "name": "Kasan soda (Saf)",
+     "origin": "Turquie"
+    },
+    {
+     "name": "Alkimia",
+     "origin": "Tunisie"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    30
+   ],
+   "name": "Zéolite",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Quimicas",
+     "origin": "Espagne"
+    },
+    {
+     "name": "Manuchar",
+     "origin": "Chine"
+    },
+    {
+     "name": "Guangzhou",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    31
+   ],
+   "name": "Sodium toluéne sulfonate",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Navdeep",
+     "origin": "Inde"
+    },
+    {
+     "name": "Guangzhou",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    32
+   ],
+   "name": "Sodium tripoly phosphate",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Alkimia",
+     "origin": "Tunisie"
+    },
+    {
+     "name": "Manuchar",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    33
+   ],
+   "name": "Carboxylméthyl cellulose Tour",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Denkim",
+     "origin": "Turquie"
+    },
+    {
+     "name": "Leaderchem",
+     "origin": "Dubai"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    34
+   ],
+   "name": "Acide citrique",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Guangzhou",
+     "origin": "Chine"
+    },
+    {
+     "name": "Manuchar",
+     "origin": "Chine"
+    },
+    {
+     "name": "Prakash",
+     "origin": "Chine"
+    },
+    {
+     "name": "Label IMP",
+     "origin": "Senegal"
+    }
+   ],
+   "uses": [
+    "Liquide vaisselle",
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    35
+   ],
+   "name": "Silicate de sodium",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Intermédiate",
+     "origin": "Egypte"
+    },
+    {
+     "name": "European",
+     "origin": "Egypte"
+    },
+    {
+     "name": "Global",
+     "origin": "Egypte"
+    },
+    {
+     "name": "Elamria",
+     "origin": "Egypte"
+    },
+    {
+     "name": "Leaderchem",
+     "origin": "Pakistan"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    36
+   ],
+   "name": "Hypochlorite de calcium",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Sree",
+     "origin": "Inde (via Senegal)"
+    }
+   ],
+   "uses": [
+    "Javel"
+   ]
+  },
+  {
+   "n": [
+    37
+   ],
+   "name": "Percarbonate de sodium",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "ALM",
+     "origin": "France"
+    },
+    {
+     "name": "Evonik",
+     "origin": "Germany"
+    },
+    {
+     "name": "Solvay",
+     "origin": "Belgique"
+    },
+    {
+     "name": "Zhejiang",
+     "origin": "Chine (Jinke)"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    38
+   ],
+   "name": "EDTA-Na",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Protelor",
+     "origin": "France"
+    },
+    {
+     "name": "YUE",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Liquide vaisselle",
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    39
+   ],
+   "name": "Benzophenol 4",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "EchoChem",
+     "origin": "Malaisie"
+    },
+    {
+     "name": "Basf",
+     "origin": "Germany"
+    },
+    {
+     "name": "Cisme",
+     "origin": "Italie"
+    }
+   ],
+   "uses": [
+    "Netoyant meubles",
+    "Désodorisant"
+   ]
+  },
+  {
+   "n": [
+    40
+   ],
+   "name": "BHT",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Lluch Essence",
+     "origin": "Espagne"
+    },
+    {
+     "name": "Transmare",
+     "origin": "Belgique"
+    }
+   ],
+   "uses": [
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    41
+   ],
+   "name": "PCMX & DCMX",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "TNJ",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "GetTol classic"
+   ]
+  },
+  {
+   "n": [
+    42
+   ],
+   "name": "Medley Power 100T (Enzyme)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Novozyme",
+     "origin": "Danmark"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    43
+   ],
+   "name": "Additif 1: Optical Brightener CBS-X",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Shanxi",
+     "origin": "Chine"
+    },
+    {
+     "name": "Xian",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    44
+   ],
+   "name": "Additif 2: DMA-X",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Basf",
+     "origin": "Inde"
+    }
+   ],
+   "uses": [
+    "Détergent poudre"
+   ]
+  },
+  {
+   "n": [
+    45
+   ],
+   "name": "Cetostearyl alcohol (30/70)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Transmare",
+     "origin": "Belgique"
+    }
+   ],
+   "uses": [
+    "Adoucissant linge"
+   ]
+  },
+  {
+   "n": [
+    47
+   ],
+   "name": "Sorbate de potassium",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Senegal",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Lave mains"
+   ]
+  },
+  {
+   "n": [
+    48
+   ],
+   "name": "TAED (Activateur)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "weylchem",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Détergent poudre Automatique"
+   ]
+  },
+  {
+   "n": [
+    49
+   ],
+   "name": "Sorbitol 70%",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Ambuja (Manuchar)",
+     "origin": "Inde"
+    },
+    {
+     "name": "TNJ",
+     "origin": "Chine"
+    },
+    {
+     "name": "ALM",
+     "origin": "Inde"
+    },
+    {
+     "name": "Prakash",
+     "origin": "Chine"
+    },
+    {
+     "name": "Cemp",
+     "origin": "Inde"
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    50
+   ],
+   "name": "PEG 1500",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Dyna glycols",
+     "origin": "Inde"
+    },
+    {
+     "name": "Transmare",
+     "origin": "Belgique"
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    51
+   ],
+   "name": "Saccharine",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "TNJ",
+     "origin": "Chine"
+    },
+    {
+     "name": "Henan",
+     "origin": "Chine"
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    52
+   ],
+   "name": "Silice précipité léger (167;22S;43)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Grace",
+     "origin": "Germany"
+    },
+    {
+     "name": "Evonik",
+     "origin": "Germany"
+    },
+    {
+     "name": "Prakash",
+     "origin": "Inde"
+    },
+    {
+     "name": "Solvay",
+     "origin": "France"
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    53
+   ],
+   "name": "Silice précipité lourd (120;63;9)",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Grace",
+     "origin": "Germany"
+    },
+    {
+     "name": "Evonik",
+     "origin": "Germany"
+    },
+    {
+     "name": "Prakash",
+     "origin": "Inde"
+    },
+    {
+     "name": "Solvay",
+     "origin": "France"
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    54
+   ],
+   "name": "Fluor",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Transmare",
+     "origin": "Germany"
+    },
+    {
+     "name": "Phoskadent Na211",
+     "origin": "Germany"
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    55
+   ],
+   "name": "Carboxylméthyl cellulose Dentifrice CMC",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "TNJ",
+     "origin": "Chine"
+    },
+    {
+     "name": "Ashland (Transmare)",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    56
+   ],
+   "name": "Oxyde de titan",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Kronos",
+     "origin": "Germany"
+    },
+    {
+     "name": "TNJ",
+     "origin": "Chine"
+    },
+    {
+     "name": "Tinox",
+     "origin": "Chine"
+    },
+    {
+     "name": "Venator",
+     "origin": "Germany"
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    57
+   ],
+   "name": "Charbon actif",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Transmare",
+     "origin": "Germany"
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    58
+   ],
+   "name": "Colorant Rouge : poudre UNIPURE RED LC300",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Sensient",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    59
+   ],
+   "name": "Colorant Bleu : pate Unicert Blue 05601",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Sensient",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    60
+   ],
+   "name": "Parfum: Charcoal Charm EAM I0073/00",
+   "kind": "perfume",
+   "suppliers": [
+    {
+     "name": "Givaudan",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    61
+   ],
+   "name": "Parfum: Soft Mint",
+   "kind": "perfume",
+   "suppliers": [
+    {
+     "name": "Iberchem",
+     "origin": ""
+    },
+    {
+     "name": "Givaudan",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Dentifrice"
+   ]
+  },
+  {
+   "n": [
+    62
+   ],
+   "name": "Colorants",
+   "kind": "raw",
+   "suppliers": [
+    {
+     "name": "Vibfast",
+     "origin": "Inde"
+    },
+    {
+     "name": "Symrise",
+     "origin": "Germany"
+    },
+    {
+     "name": "Sensient",
+     "origin": "France"
+    },
+    {
+     "name": "Chine",
+     "origin": ""
+    }
+   ],
+   "uses": [
+    "Tout"
+   ]
+  }
+ ]
+}
