@@ -16,6 +16,7 @@ import { mayCorrect, seesResults, shownState, type Queues } from "@/domain/queue
 import { awaitsRelease, evaluate, isOpen, isUncoded, supplierOf, wantsNewSample } from "@/domain/rules";
 import type { Receipt } from "@/domain/types";
 import { formatStamp } from "@/lib/format";
+import { focusSoon } from "@/lib/focus";
 import { useIsPhone } from "@/lib/use-screen";
 import { DecisionStage } from "./decision-stage";
 import { Bar, Body, CoaButton, KnownName, LotLinks, ShipmentPanel, SupplierQuestion, Tags, WaitBanner } from "./detail-parts";
@@ -59,7 +60,7 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
   useEffect(() => {
     if (was.current === correcting) return;
     was.current = correcting;
-    const id = window.setTimeout(() => document.getElementById("detail-title")?.focus(), 60);
+    const id = focusSoon("detail-title");
     return () => window.clearTimeout(id);
   }, [correcting]);
 
@@ -110,7 +111,7 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
       toast(t("toast.undoneStep"), { id: "stage" });
       // the lots of a quality check become one delivery again: the record has another number
       if (out.id !== r.id) void navigate(pathname.replace(/[^/]+$/, out.id));
-      window.setTimeout(() => document.getElementById("detail-title")?.focus(), 120);
+      focusSoon("detail-title", 120);
     },
     onError: () => void askUndo(),
   });

@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { judge, looksLikeSlip, parseValue, seriesOf, type Series } from "@/domain/rules";
 import type { Receipt, TestSpec } from "@/domain/types";
 import { announce } from "@/lib/announce";
+import { focusSoon } from "@/lib/focus";
 import { formatDayMonth, resultWord } from "@/lib/format";
 import { useAutosave, useSaveOnLeave } from "@/lib/use-autosave";
 import { cn } from "@/lib/utils";
@@ -130,9 +131,9 @@ function SupplierCell({ receipt: r, test }: { receipt: Receipt; test: TestSpec }
 function useObservation(r: Receipt, test: TestSpec) {
   const save = useSaveObservation(), saved = r.results[test.id].obs ?? "", id = `obs-${test.id}`;
   const { draft, type, leave } = useAutosave(saved, (text) => save.mutateAsync({ id: r.id, testId: test.id, text }));
-  // the button is back once the text is saved: the keyboard goes on from there
-  const toButton = () => window.setTimeout(() => document.getElementById(id)?.focus());
-  return { id, saved, draft, type, leave, enter: () => leave(toButton), escape: () => { type(null); toButton(); } };
+  // the button is back once the text is saved: the keyboard goes on from there, unless the chemist went on to a result while it was being saved
+  const toButton = (from: Element | null) => focusSoon(id, 0, from);
+  return { id, saved, draft, type, leave, enter: () => { const from = document.activeElement; leave(() => toButton(from)); }, escape: () => { type(null); toButton(document.activeElement); } };
 }
 type Observation = ReturnType<typeof useObservation>;
 

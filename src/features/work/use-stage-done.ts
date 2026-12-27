@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useUndo } from "@/api/hooks";
 import { sortQueue } from "@/domain/queues";
 import type { Receipt } from "@/domain/types";
+import { focusSoon } from "@/lib/focus";
 import { useIsNarrow } from "@/lib/use-screen";
 
 /** `stay`: the record stays open after the step, for a page that is not a work list. */
@@ -16,7 +17,7 @@ export function useStageDone(todo: Receipt[], stay = false) {
       void navigate(next && !narrow ? `/raw/work/${next.id}` : "/raw/work");
     }
     // the button that was pressed is gone: reading continues at the next record, or at the page
-    window.setTimeout(() => (document.getElementById("detail-title") ?? document.getElementById("content"))?.focus(), 120);
+    focusSoon(() => document.getElementById("detail-title") ?? document.getElementById("content"), 120);
     // the lots of a delivery become one record again when the check is undone, so the address comes from the answer
     const takeBack = () => void undo.mutateAsync(doneId).then((r) => { if (!stay) void navigate(`/raw/work/${r.id}`); }).catch(() => undefined);
     toast(message, { id: "stage", duration: 10_000, action: { label: t("f.undo"), onClick: takeBack } });

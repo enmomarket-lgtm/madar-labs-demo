@@ -265,3 +265,57 @@ describe("a registration form left by mistake", () => {
     expect(screen.queryByText("New receipt discarded")).not.toBeInTheDocument();
   });
 });
+
+describe("the keyboard, moved to a title when a screen changes", () => {
+  it("is left where the person already put it: typing that began as the correction form opened is not cut short", async () => {
+    const { user } = await renderApp("/raw/work/R-0415", { user: "wh" });
+    await screen.findByRole("heading", { level: 2, name: "Parfum citron vert" });
+    // The move to the title waits 60 ms. On a busy machine that moment falls anywhere, also between two keys:
+    // here it is held back and let go in the middle of a number.
+    const held: (() => void)[] = [], real = window.setTimeout;
+    const spy = vi.spyOn(window, "setTimeout").mockImplementation(((run: TimerHandler, ms?: number, ...rest: unknown[]) => (ms === 60 && typeof run === "function" ? held.push(run as () => void) : real(run, ms, ...rest))) as typeof window.setTimeout);
+    let qty: HTMLElement;
+    try {
+      await user.click(screen.getByRole("link", { name: "Correct the registration" }));
+      qty = await screen.findByLabelText("Quantity");
+      await user.clear(qty);
+      await user.type(qty, "20");
+    } finally { spy.mockRestore(); }
+    expect(held.length).toBeGreaterThan(0);
+    act(() => held.forEach((run) => run()));
+    await user.keyboard("5");
+    expect(qty).toHaveValue("205");
+    expect(qty).toHaveFocus();
+  });
+
+  it("still goes to the title when the person is nowhere in particular", async () => {
+    const { user } = await renderApp("/raw/work/R-0415", { user: "wh" });
+    await screen.findByRole("heading", { level: 2, name: "Parfum citron vert" });
+    await user.click(screen.getByRole("link", { name: "Correct the registration" }));
+    await waitFor(() => expect(screen.getByRole("heading", { level: 2, name: "Correct the registration" })).toHaveFocus());
+  });
+
+  it("is not taken back by an observation that was saved slowly, once the chemist has gone on to a result", async () => {
+    const { user } = await renderApp("/raw/work/R-0412");
+    await user.click(await screen.findByRole("button", { name: "Observation on pH" }));
+    // a server that takes its time: the observation is still on its way when the chemist goes on
+    const real = api.saveObservation.bind(api);
+    let answer = () => {};
+    const held = new Promise<void>((go) => { answer = go; });
+    const slow = vi.spyOn(api, "saveObservation").mockImplementation(async (...args) => { await held; return real(...args); });
+    try {
+      await user.type(screen.getByRole("textbox", { name: "Observation on pH" }), "à 25 °C{Enter}");
+      await waitFor(() => expect(slow).toHaveBeenCalled());
+      const fer = screen.getByLabelText("Lab result for Fer");
+      await user.click(fer);
+      await user.keyboard("1");
+      answer();
+      // saved: the button is back in the place of the field
+      expect(await screen.findByRole("button", { name: "Observation on pH: à 25 °C" })).toBeInTheDocument();
+      await new Promise((r) => setTimeout(r, 30));
+      await user.keyboard("2");
+      expect(fer).toHaveFocus();
+      expect(fer).toHaveValue("12");
+    } finally { slow.mockRestore(); }
+  });
+});

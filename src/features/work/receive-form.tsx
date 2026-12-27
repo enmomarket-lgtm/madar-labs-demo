@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { answers, isQuantity, matchExpected, parseDate, testsReady } from "@/domain/rules";
 import { UNITS, type Expected, type Material, type Receipt } from "@/domain/types";
 import { formatDate, normalize } from "@/lib/format";
+import { focusSoon } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 import { paneBody } from "@/app/app-shell";
 import { AttachField, Bar, barButtons, mainButton, sideButton } from "./detail-parts";
@@ -165,7 +166,6 @@ export function ReceiveForm({ choice, correct, onClose, kept, onKeep, onSending 
   const announced = correct ? undefined : expected.find((x) => x.id === d.expectedId && !x.arrived && answers(x, arrival)) ?? matchExpected(expected, arrival);
   /** Another material or supplier than the line this form was opened from: the line and its order number no longer belong to it. */
   const letGo = (): Partial<Draft> => (d.expectedId ? { expectedId: undefined, order: "" } : {});
-  const focusSoon = (id: string) => window.setTimeout(() => document.getElementById(id)?.focus(), 60);
   const isNew = (sid: string) => receipts.length > 0 && !receipts.some((r) => r.supplierId === sid);
 
   const pickSupplier = (materialId: string, supplierId: string) => {
@@ -174,20 +174,20 @@ export function ReceiveForm({ choice, correct, onClose, kept, onKeep, onSending 
     // the unit is the one used last time for this material from this supplier
     const last = receipts.find((r) => r.materialId === materialId && r.supplierId === supplierId);
     set({ ...(arriving?.line.supplierId === supplierId ? {} : letGo()), supplierId, other: false, supplier: "", trade: source?.trade ?? "", maker: source?.maker ?? "", origin: source?.origin ?? "", ...(last ? { unit: last.unit, from: formatDate(last.createdAt) } : { from: "" }) });
-    window.setTimeout(() => document.getElementById("n-qty")?.focus(), 60);
+    focusSoon("n-qty");
   };
   const pickOther = () => { set({ ...letGo(), other: true, supplierId: "", supplier: "", trade: "", maker: "", origin: "", from: "" }); focusSoon("n-supplier"); };
   const pickMaterial = (mat: Material) => {
     set({ materialId: mat.id, query: "", unit: mat.unit, supplierId: "", from: "" });
     if (!mat.suppliers.length) pickOther();
     else if (mat.suppliers.length === 1) pickSupplier(mat.id, mat.suppliers[0]);
-    else window.setTimeout(() => document.getElementById(`sup-${mat.suppliers[0]}`)?.focus(), 60);
+    else focusSoon(`sup-${mat.suppliers[0]}`);
   };
   const setUncoded = (uncoded: boolean) => {
     if (uncoded === d.uncoded) return;
     // what was typed to find the material is most likely its name
     set(uncoded ? { uncoded, name: d.name || d.query.trim(), materialId: "", supplierId: "", other: false, from: "" } : { uncoded, supplier: "" });
-    window.setTimeout(() => document.getElementById(uncoded ? "n-name" : "material")?.focus(), 60);
+    focusSoon(uncoded ? "n-name" : "material");
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -242,7 +242,7 @@ export function ReceiveForm({ choice, correct, onClose, kept, onKeep, onSending 
               <div className="flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3">
                 <FlaskConical aria-hidden className="size-5 text-primary-text" />
                 <div className="min-w-0 flex-1"><b className="font-semibold"><bdi>{m.name}</bdi></b><span className="block text-[0.8125rem] text-muted-foreground"><Code>{m.code}</Code>{m.house ? <> · <Code>{m.house}</Code></> : null} · {t("m.kind." + m.kind)}</span></div>
-                <Button type="button" variant="outline" size="sm" id="change-material" className="rounded-full" onClick={() => { set({ materialId: "", supplierId: "", other: false, supplier: "", from: "", ...letGo() }); window.setTimeout(() => document.getElementById("material")?.focus(), 60); }}>{t("n.change")}</Button>
+                <Button type="button" variant="outline" size="sm" id="change-material" className="rounded-full" onClick={() => { set({ materialId: "", supplierId: "", other: false, supplier: "", from: "", ...letGo() }); focusSoon("material"); }}>{t("n.change")}</Button>
               </div>
             ) : <MaterialPicker query={d.query} onQuery={(query) => set({ query })} onPick={pickMaterial} onUncoded={() => setUncoded(true)} invalid={tried && !d.materialId} />}
           </Step>

@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { seriesOf } from "@/domain/rules";
 import type { ExtraTrials, ProductionTrial, Receipt, StabilityRow, Verdict } from "@/domain/types";
 import { formatDate } from "@/lib/format";
+import { focusSoon } from "@/lib/focus";
 import { useSaveOnLeave } from "@/lib/use-autosave";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
@@ -86,12 +87,12 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
     // under the same condition as the line before it
     const cond = s.rows.findLast((row) => row.kind === kind)?.cond ?? (kind === "thermal" ? "oven" : "uv");
     onChange({ ...x, stab: { ...s, rows: [...s.rows, { kind, cond, prop: "", before: "", after: "", verdict: "" }] } });
-    window.setTimeout(() => document.getElementById(`prop-${s.rows.length}`)?.focus(), 60);
+    focusSoon(`prop-${s.rows.length}`);
   };
   const removeRow = (i: number) => {
     if (!s) return;
     onChange({ ...x, stab: { ...s, rows: s.rows.filter((_, k) => k !== i) } });
-    window.setTimeout(() => document.getElementById(`prop-${Math.max(0, i - 1)}`)?.focus(), 60);
+    focusSoon(`prop-${Math.max(0, i - 1)}`);
   };
   const input = "h-9 bg-card max-md:h-11";
 

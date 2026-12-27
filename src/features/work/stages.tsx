@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isUncoded, evaluate, parseDate } from "@/domain/rules";
 import type { Receipt, ReceiptState } from "@/domain/types";
 import { announce } from "@/lib/announce";
+import { focusSoon } from "@/lib/focus";
 import { initialsOf, normalize } from "@/lib/format";
 import { Bar, barNote, Body, ChoiceCard, mainButton, ShipmentPanel, WaitBanner } from "./detail-parts";
 
@@ -52,9 +53,9 @@ export function CheckStage({ receipt: r, lead, onDone }: StageProps) {
   const addLot = () => {
     const key = Math.max(...lots.map((x) => x.key)) + 1;
     setLots([...lots, { key, lot: "", prodDate: "", expDate: "" }]);
-    window.setTimeout(() => focus(`lot-${key}`), 60);
+    focusSoon(`lot-${key}`);
   };
-  const removeLot = (key: number) => { setLots(lots.filter((x) => x.key !== key)); window.setTimeout(() => focus("lot-add"), 60); };
+  const removeLot = (key: number) => { setLots(lots.filter((x) => x.key !== key)); focusSoon("lot-add"); };
 
   const issues = lots.map((x) => {
     const lot = normalize(x.lot.trim()), prod = parseDate(x.prodDate), exp = parseDate(x.expDate);
@@ -203,7 +204,7 @@ export function TakeStage({ receipt: r, lead, forColleague }: Omit<StageProps, "
   const [code, setCode] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    take.mutate({ id: r.id, code }, { onSuccess: () => { announce(t("t.done")); window.setTimeout(() => focus(`lab-${r.tests[0]?.id}`), 60); } });
+    take.mutate({ id: r.id, code }, { onSuccess: () => { announce(t("t.done")); focusSoon(`lab-${r.tests[0]?.id}`); } });
   };
   return (
     <form className="contents" noValidate onSubmit={submit}>
