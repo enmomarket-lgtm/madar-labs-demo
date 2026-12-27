@@ -2,9 +2,8 @@
 import { ArrowRight, Plus, RotateCw, TriangleAlert, Users, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useAssignSample, useCheckQuality, useDeliveries, useReceipts, useTakeNewSample, useTakeSample } from "@/api/hooks";
+import { useAssignSample, useCheckQuality, useDeliveries, useLookups, useReceipts, useTakeNewSample, useTakeSample } from "@/api/hooks";
 import type { LotInput } from "@/api/lab-api";
-import { CHEMISTS } from "@/api/seed";
 import { Assume } from "@/components/assume";
 import { Field, messageId } from "@/components/field";
 import { Banner, Count, PersonAvatar, ReceiptStatus, Section } from "@/components/lab";
@@ -18,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { isUncoded, evaluate, parseDate } from "@/domain/rules";
 import type { Receipt, ReceiptState } from "@/domain/types";
 import { announce } from "@/lib/announce";
+import { focusSoon } from "@/lib/focus";
 import { initialsOf, normalize } from "@/lib/format";
 import { Bar, barNote, Body, ChoiceCard, mainButton, ShipmentPanel, WaitBanner } from "./detail-parts";
 
@@ -52,9 +52,9 @@ export function CheckStage({ receipt: r, lead, onDone }: StageProps) {
   const addLot = () => {
     const key = Math.max(...lots.map((x) => x.key)) + 1;
     setLots([...lots, { key, lot: "", prodDate: "", expDate: "" }]);
-    window.setTimeout(() => focus(`lot-${key}`), 60);
+    focusSoon(`lot-${key}`);
   };
-  const removeLot = (key: number) => { setLots(lots.filter((x) => x.key !== key)); window.setTimeout(() => focus("lot-add"), 60); };
+  const removeLot = (key: number) => { setLots(lots.filter((x) => x.key !== key)); focusSoon("lot-add"); };
 
   const issues = lots.map((x) => {
     const lot = normalize(x.lot.trim()), prod = parseDate(x.prodDate), exp = parseDate(x.expDate);
@@ -157,9 +157,9 @@ export function NewSampleStage({ receipt: r, lead, onDone }: StageProps) {
 /** Stage 3: the lab manager or the deputy gives the sample to one chemist or several. The whole team still sees it. */
 export function AssignStage({ receipt: r, lead, onDone }: StageProps) {
   const { t } = useTranslation(), assign = useAssignSample();
-  const { data: receipts = [] } = useReceipts();
+  const { data: receipts = [] } = useReceipts(), chemists = useLookups().data?.chemists ?? [];
   const [to, setTo] = useState<string[]>([]), [tried, setTried] = useState(false);
-  const toggle = (name: string) => setTo((list) => (list.includes(name) ? list.filter((x) => x !== name) : CHEMISTS.filter((x) => x === name || list.includes(x))));
+  const toggle = (name: string) => setTo((list) => (list.includes(name) ? list.filter((x) => x !== name) : chemists.filter((x) => x === name || list.includes(x))));
   // a sample counts for the chemist who took it; before that, for those it was given to
   const inHand = (name: string) => receipts.filter((x) => (x.taken ? x.chemist === name : !!x.assigned?.to.includes(name)) && (["take", "testing", "trials"] as ReceiptState[]).includes(evaluate(x).state)).length;
   const names = to.join(", ");
@@ -179,7 +179,7 @@ export function AssignStage({ receipt: r, lead, onDone }: StageProps) {
         <fieldset className="flex flex-col gap-2.5" aria-describedby="as-hint">
           <legend className="mb-2.5 flex items-center gap-1.5 text-base font-bold">{t("a.title")}<Assume id="assign" /></legend>
           <div className="grid grid-cols-3 gap-3 @max-[640px]/detail:grid-cols-1">
-            {CHEMISTS.map((name, i) => { const n = inHand(name); return (
+            {chemists.map((name, i) => { const n = inHand(name); return (
               <ChoiceCard key={name} multiple name="chemist" id={`as-${i}`} value={name} checked={to.includes(name)} onChange={toggle} visual={<PersonAvatar initials={initialsOf(name)} className="size-9" />}
                 title={<bdi>{name}</bdi>} text={n ? t("a.load", { count: n }) : t("a.free")} />
             ); })}
@@ -203,7 +203,7 @@ export function TakeStage({ receipt: r, lead, forColleague }: Omit<StageProps, "
   const [code, setCode] = useState("");
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    take.mutate({ id: r.id, code }, { onSuccess: () => { announce(t("t.done")); window.setTimeout(() => focus(`lab-${r.tests[0]?.id}`), 60); } });
+    take.mutate({ id: r.id, code }, { onSuccess: () => { announce(t("t.done")); focusSoon(`lab-${r.tests[0]?.id}`); } });
   };
   return (
     <form className="contents" noValidate onSubmit={submit}>
@@ -213,7 +213,7 @@ export function TakeStage({ receipt: r, lead, forColleague }: Omit<StageProps, "
         <Section title={t("t.title")} marks={<Assume id="assign" />}>
           <p>{t("t.text")}</p>
           <Field id="take-code" label={t("t.code")} optional className="max-w-56" marks={<Assume id="samplecode" />}>
-            <Input id="take-code" dir="ltr" autoComplete="off" className="h-9 bg-card" placeholder={t("t.codePh")} value={code} onChange={(e) => setCode(e.target.value)} />
+            <Input id="take-code" dir="ltr" autoComplete="off" className="h-9 bg-card max-md:h-11" placeholder={t("t.codePh")} value={code} onChange={(e) => setCode(e.target.value)} />
           </Field>
           <ul className="flex flex-col divide-y divide-line rounded-2xl bg-secondary px-4 py-1">
             {r.tests.map((x) => <li key={x.id} className="flex items-center justify-between gap-4 py-2"><span><bdi>{x.name}</bdi></span><span className="text-ink-2"><bdi>{rule(x)}</bdi></span></li>)}

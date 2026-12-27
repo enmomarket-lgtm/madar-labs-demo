@@ -69,6 +69,13 @@ function ReportDocument({ receipt: r, supplier }: { receipt: Receipt; supplier: 
         <span>Quantité : <b>{r.qty} {r.unit}</b>{r.lotCount > 1 ? ` (les ${r.lotCount} lots ensemble)` : ""}</span><span>Date sortie analyse : <b>{r.decision || r.approved ? formatDate(analysed) : "—"}</b></span>
         <span>Prod : <b>{r.prodDate || "—"}</b> · Exp : <b>{r.expDate || "—"}</b></span><span>Société : ________________</span>
       </div>
+      {/* what was written about it before the bench, at the gate and at the quality check: the paper carries every note of the record */}
+      {r.obs.trim() || r.qc?.notes.trim() ? (
+        <div>
+          {r.obs.trim() ? <div>{sample ? "Note à l’enregistrement" : "Observations à la réception"} : <bdi>{r.obs}</bdi></div> : null}
+          {r.qc?.notes.trim() ? <div>Remarques du contrôle qualité : <bdi>{r.qc.notes}</bdi> (<bdi>{r.qc.by}</bdi>)</div> : null}
+        </div>
+      ) : null}
       <table className="w-full border-collapse">
         <thead><tr><th className={head}>TESTS</th><th className={head}>RÉSULTATS FOURNISSEUR</th>{series.map((s, i) => <th key={i} className={head}>RÉSULTATS LABO{several ? <><br /><span className="font-normal">{frSeries(s)}</span></> : null}</th>)}<th className={head}>NORMES</th><th className={head}>OBSERVATIONS</th></tr></thead>
         <tbody>{r.tests.map((x) => { const c = source[x.id]; return (
@@ -97,6 +104,12 @@ function ReportDocument({ receipt: r, supplier }: { receipt: Receipt; supplier: 
         {r.rounds.length ? <div>Séries précédentes : {r.rounds.map((x, i) => { const failed = [...x.failed, ...frFailed(x.extras)]; return `${i + 1}. ${frDecision[x.kind]}${failed.length ? ` (${failed.join(", ")})` : ""}`; }).join(" ; ")}</div> : null}
         {r.rounds.map((x, i) => (x.extras && x.extras !== extras ? <div key={x.at}>Essais de la série {i + 1} : {frTrials(x.extras)}</div> : null))}
       </div>
+      {/* what production found while using the delivery, written after it was accepted: it belongs to the same paper */}
+      {r.remarks.length ? (
+        <div><b>Remarques de la production, après acceptation :</b>
+          <ul className="list-disc ps-5">{r.remarks.map((x) => <li key={x.id}>{formatDate(x.at)} · <bdi>{x.text}</bdi> (<bdi>{x.by}</bdi>)</li>)}</ul>
+        </div>
+      ) : null}
       <div className="grid grid-cols-2 gap-6 pt-6"><div>Chimiste : <b>{analysts(r).join(", ") || r.chemist}</b></div><div>Responsable R&amp;D : {r.decision || r.approved ? <b>{r.decision?.by ?? r.approved?.by}</b> : null}{r.approved ? `, approuvé le ${formatDate(r.approved.at)}` : null}</div></div>
     </article>
   );

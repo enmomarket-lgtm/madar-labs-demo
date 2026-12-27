@@ -3,7 +3,6 @@ import { Info, Layers, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { toast } from "sonner";
 import { useCreateProject, useDevelopments, useProjects } from "@/api/hooks";
 import { listCard, SplitLayout } from "@/app/app-shell";
 import { useSession } from "@/app/session";
@@ -42,7 +41,7 @@ function NewRequest({ onOpened }: { onOpened: (id: string) => void }) {
     setTried(true);
     const first = REQUEST_FIELDS.find((k) => !form[k].trim());
     if (first) { e.currentTarget.querySelector<HTMLElement>(`#rq-${first}`)?.focus(); return; }
-    create.mutate(form, { onSuccess: (p) => { setOpen(false); onOpened(p.id); }, onError: () => toast.error(t("dvx.saveErr")) });
+    create.mutate(form, { onSuccess: (p) => { setOpen(false); onOpened(p.id); } });
   };
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (o) { setForm(BLANK); setTried(false); } }}>

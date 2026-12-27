@@ -1,9 +1,8 @@
 /* Extra trials some materials need before they can be accepted: a production trial and a stability test. */
 import { ChevronDown, Plus, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useSaveTrials } from "@/api/hooks";
-import { DEPARTMENTS, PROPERTIES } from "@/api/seed";
+import { useLookups, useSaveTrials } from "@/api/hooks";
 import { Field, FieldMessage, NativeSelect } from "@/components/field";
 import { Section } from "@/components/lab";
 import { Segmented } from "@/components/segmented";
@@ -12,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { seriesOf } from "@/domain/rules";
 import type { ExtraTrials, ProductionTrial, Receipt, StabilityRow, Verdict } from "@/domain/types";
 import { formatDate } from "@/lib/format";
+import { focusSoon } from "@/lib/focus";
+import { useSaveOnLeave } from "@/lib/use-autosave";
 import { useNow } from "@/lib/use-now";
 import { cn } from "@/lib/utils";
 import { useSeriesName } from "./tests-table";
@@ -23,11 +24,15 @@ export function useTrialsDraft(r: Receipt) {
   const [draft, setDraft] = useState({ stamp, extras: r.extras });
   if (draft.stamp !== stamp) setDraft({ stamp, extras: r.extras });
   const extras = draft.stamp === stamp ? draft.extras : r.extras;
+  /** Typed and not sent yet. */
+  const unsent = useRef(false);
+  // the browser's Back sends no blur: what is still in a field is saved as the page goes
+  useSaveOnLeave(() => { if (unsent.current && extras) save.mutate({ id: r.id, extras }); });
   return {
     extras,
     /** `keep`: also send it to the server now (choices). Typing is sent when the field is left. */
-    change: (next: ExtraTrials, keep = true) => { setDraft({ stamp, extras: next }); if (keep) save.mutate({ id: r.id, extras: next }); },
-    flush: () => (extras ? save.mutateAsync({ id: r.id, extras }) : Promise.resolve(r)),
+    change: (next: ExtraTrials, keep = true) => { setDraft({ stamp, extras: next }); unsent.current = !keep; if (keep) save.mutate({ id: r.id, extras: next }); },
+    flush: () => { unsent.current = false; return extras ? save.mutateAsync({ id: r.id, extras }) : Promise.resolve(r); },
   };
 }
 
@@ -70,9 +75,11 @@ interface Props {
 }
 
 export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: Props) {
-  const { t } = useTranslation(), now = useNow(60_000);
+  const { t } = useTranslation(), now = useNow(60_000), { data: lookups } = useLookups();
   const miss = (k: string) => missing.includes(k);
   const p = x.prod, s = x.stab;
+  // a department that is saved stays in the list, also when the lab has since taken it out of it
+  const departments = [...new Set([...(lookups?.departments ?? []), ...(p?.dept ? [p.dept] : [])])];
   const setProd = (patch: Partial<ProductionTrial>, keep = true) => { if (p) onChange({ ...x, prod: { ...p, ...patch } }, keep); };
   const setRow = (i: number, patch: Partial<StabilityRow>, keep = true) => { if (s) onChange({ ...x, stab: { ...s, rows: s.rows.map((row, k) => (k === i ? { ...row, ...patch } : row)) } }, keep); };
   const setDays = (days: number) => { if (s) onChange({ ...x, stab: { ...s, days } }); };
@@ -81,14 +88,14 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
     // under the same condition as the line before it
     const cond = s.rows.findLast((row) => row.kind === kind)?.cond ?? (kind === "thermal" ? "oven" : "uv");
     onChange({ ...x, stab: { ...s, rows: [...s.rows, { kind, cond, prop: "", before: "", after: "", verdict: "" }] } });
-    window.setTimeout(() => document.getElementById(`prop-${s.rows.length}`)?.focus(), 60);
+    focusSoon(`prop-${s.rows.length}`);
   };
   const removeRow = (i: number) => {
     if (!s) return;
     onChange({ ...x, stab: { ...s, rows: s.rows.filter((_, k) => k !== i) } });
-    window.setTimeout(() => document.getElementById(`prop-${Math.max(0, i - 1)}`)?.focus(), 60);
+    focusSoon(`prop-${Math.max(0, i - 1)}`);
   };
-  const input = "h-9 bg-card";
+  const input = "h-9 bg-card max-md:h-11";
 
   const kindOf = (row: StabilityRow) => <><span className="text-trial">{t("x." + row.kind)}</span> · {t("x.prop")}</>;
   const named = (row: StabilityRow, when: string) => (row.prop.trim() ? <><bdi>{row.prop}</bdi> · {when}</> : when);
@@ -147,7 +154,7 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
           ))}
         </div>
         {editable ? <div className="flex flex-wrap gap-1">
-          <datalist id="x-props">{PROPERTIES.map((p) => <option key={p} value={p} />)}</datalist>
+          <datalist id="x-props">{(lookups?.properties ?? []).map((p) => <option key={p} value={p} />)}</datalist>
           <Button type="button" variant="ghost" size="sm" className="text-primary-text" onClick={() => addRow("thermal")}><Plus aria-hidden />{t("x.addHeat")}</Button>
           <Button type="button" variant="ghost" size="sm" className="text-primary-text" onClick={() => addRow("light")}><Plus aria-hidden />{t("x.addLight")}</Button>
         </div> : null}
@@ -165,7 +172,7 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
                 <Field id="p-dept" label={t("x.dept")} error={miss("dept") ? t("x.required") : ""}>
                   <NativeSelect id="p-dept" value={p.dept} aria-invalid={miss("dept") || undefined} onChange={(e) => setProd({ dept: e.target.value })}>
                     <option value="">{t("w.choose")}</option>
-                    {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
                   </NativeSelect>
                 </Field>
                 <Field id="p-qty" label={t("x.qtySent")} error={miss("qty") ? t("x.required") : ""}>

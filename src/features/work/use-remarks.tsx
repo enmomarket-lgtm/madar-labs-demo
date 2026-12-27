@@ -10,6 +10,7 @@ import { Banner, Count, Section } from "@/components/lab";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { Receipt } from "@/domain/types";
+import { focusSoon } from "@/lib/focus";
 import { formatStamp } from "@/lib/format";
 
 export function UseRemarks({ receipt: r }: { receipt: Receipt }) {
@@ -26,7 +27,7 @@ export function UseRemarks({ receipt: r }: { receipt: Receipt }) {
   };
   return (
     <Section title={<>{t("u.title")} {r.remarks.length ? <Count>{r.remarks.length}</Count> : null}</>} marks={<Assume id="useremark" />}
-      aside={open ? null : <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => { setOpen(true); window.setTimeout(() => document.getElementById("use-text")?.focus(), 60); }}><Plus aria-hidden />{t("u.add")}</Button>}>
+      aside={open ? null : <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => { setOpen(true); focusSoon("use-text"); }}><Plus aria-hidden />{t("u.add")}</Button>}>
       {r.remarks.map((x) => <Banner key={x.id} icon={Factory} tone="warn" title={<bdi>{x.text}</bdi>}><bdi>{x.by}</bdi> · {formatStamp(x.at)} · {t("u.told")}</Banner>)}
       {open ? (
         <form noValidate onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-secondary p-4">

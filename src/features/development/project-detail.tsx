@@ -1,5 +1,5 @@
 /* A new product: from the request, through research, raw materials and trial formulas, to the manager's decision. It can be stopped on the way. */
-import { FlaskConical, Plus, Square, TestTubes } from "lucide-react";
+import { FlaskConical, Plus, RotateCcw, Square, TestTubes } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { seesResults } from "@/domain/queues";
 import type { Project } from "@/domain/types";
 import { formatDate } from "@/lib/format";
+import { useSaveOnLeave } from "@/lib/use-autosave";
 import { cn } from "@/lib/utils";
 import { btn, Decided, DecisionForm, Fact, Field, FieldError, FileFrame, fileSteps, Modal, useCommit, type Choice } from "./parts";
 
@@ -92,10 +93,17 @@ export function ProjectDetail({ file }: { file: Project }) {
     setNoTrial(false);
     trialNote.current?.focus();
   };
+  // the browser's Back sends no blur: notes still in the field are saved as the page goes
+  useSaveOnLeave(() => { if (editable && research !== null && research !== file.research) change((p) => p); });
   const send = () => {
-    if (!file.trials.length) { setNoTrial(true); return; }
-    change((p) => ({ ...p, status: "decision" }), () => { toast(t("dv.sent")); backToTitle(); });
+    // a trial typed and not added yet goes with the file: the manager decides on all of it
+    const note = trial.note.trim(), result = trial.result.trim();
+    if (!note && result) { setTrialTried(true); trialNote.current?.focus(); return; }
+    if (!file.trials.length && !note) { setNoTrial(true); return; }
+    change((p) => ({ ...p, trials: note ? [...p.trials, { code: "V" + String(p.trials.length).padStart(2, "0"), note, result }] : p.trials, status: "decision" }), () => { setTrial({ note: "", result: "" }); setTrialTried(false); toast(t("dv.sent")); backToTitle(); });
   };
+  // sent by mistake: the chemist takes the file back, as long as the manager has not decided
+  const takeBack = () => change((p) => (p.status === "decision" ? { ...p, status: "testing" } : p), () => { toast(t("dvx.tookBack")); backToTitle(); });
   const stop = (why: string) => change(
     (p) => ({ ...p, status: "stopped", stage, decision: { kind: "stop", why, by: user.name, at: Date.now() } }),
     () => toast(t("dv.stopped")),
@@ -116,7 +124,10 @@ export function ProjectDetail({ file }: { file: Project }) {
           <div className="ms-auto"><Button type="button" className={btn.primary} onClick={send}>{t("dv.send")}</Button></div>
         </>
       ) : (
-        <><FileStatus status={file.status} />{file.status === "decision" && !mgr ? <span className="text-muted-foreground">{t("dv.waiting")}</span> : null}</>
+        <>
+          <FileStatus status={file.status} />{file.status === "decision" && !mgr ? <span className="text-muted-foreground">{t("dv.waiting")}</span> : null}
+          {file.status === "decision" && user.id === "chem" ? <Button type="button" variant="outline" className={cn(btn.plain, "ms-auto")} onClick={takeBack}><RotateCcw aria-hidden />{t("dvx.takeBack")}</Button> : null}
+        </>
       )}>
       <Decided status={file.status} decision={file.decision} />
       {file.status === "decision" && mgr ? <DecisionForm withMore={false} onDecide={decide} /> : null}

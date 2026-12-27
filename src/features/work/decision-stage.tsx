@@ -41,7 +41,7 @@ export function DecisionStage({ receipt: r, lead, onDone }: { receipt: Receipt; 
     if (!kind) return document.getElementById("dec-resample")?.focus();
     if (needWhy && !why.trim()) return document.getElementById("why")?.focus();
     if (kind === "approve") return approve.mutate(r.id, { onSuccess: () => announce(t("d.done.approve")) });
-    decide.mutate({ id: r.id, kind, why: why.trim() }, {
+    decide.mutate({ id: r.id, kind, why: needWhy ? why.trim() : "" }, {
       onSuccess: () => {
         // sent back to the chemists: it leaves this list. A final decision stays open, with its countdown.
         if (kind === "resample" || kind === "retest") onDone(t("d.done." + kind), r.id);

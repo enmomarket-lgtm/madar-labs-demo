@@ -184,10 +184,14 @@ describe("stages before the bench", () => {
     expect(await screen.findByText("R-0415 checked: 2 lots sent for distribution")).toBeInTheDocument();
     expect(await title("Gomme xanthane")).toBeInTheDocument();
     expect((await api.listReceipts(PEOPLE.mgr)).filter((r) => r.delivery === "R-0415").map((r) => r.lot)).toEqual(["LA-1", "LA-1B"]);
-    // the step can be taken back
+    // the step can be taken back: the delivery is open again, at its quality check
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/raw/work/R-0415"));
-    expect(await screen.findByRole("button", { name: /Checked · send to the lab/ })).toBeInTheDocument();
+    // the record shown until then waits for the same check and has the same button: the name says which one this is
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { level: 2, name: "Parfum citron vert" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Checked · send to the lab/ })).toBeInTheDocument();
+    });
   });
 
   it("distribution: the deputy sees the remarks and gives the sample to a chemist", async () => {

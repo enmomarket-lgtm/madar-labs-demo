@@ -15,9 +15,10 @@ import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { answers, matchExpected, parseDate, testsReady } from "@/domain/rules";
+import { answers, isQuantity, matchExpected, parseDate, testsReady } from "@/domain/rules";
 import { UNITS, type Expected, type Material, type Receipt } from "@/domain/types";
 import { formatDate, normalize } from "@/lib/format";
+import { focusSoon } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 import { paneBody } from "@/app/app-shell";
 import { AttachField, Bar, barButtons, mainButton, sideButton } from "./detail-parts";
@@ -61,7 +62,7 @@ function useIssues(d: Draft) {
     if (!d.materialId) errors.material = t("n.errMaterial");
     if (d.other ? !d.supplier.trim() : !d.supplierId) errors.supplier = t(d.other ? "n.errSupplierName" : "n.errSupplier");
   }
-  if (!/^\d[\d\s.,]*$/.test(d.qty.trim())) errors.qty = t("n.errQty");
+  if (!isQuantity(d.qty)) errors.qty = t("n.errQty");
   const prod = parseDate(d.prodDate), exp = parseDate(d.expDate);
   if (d.prodDate.trim() && !prod) errors.prodDate = t("n.errDate");
   if (d.expDate.trim() && !exp) errors.expDate = t("n.errDate");
@@ -135,9 +136,11 @@ interface FormProps {
   /** What was typed before the switch to a lab sample, and where to keep it. */
   kept?: Draft;
   onKeep?: (draft: Draft) => void;
+  /** The delivery is registered: the form holds nothing to give back. */
+  onSending?: (going: boolean) => void;
 }
 
-export function ReceiveForm({ choice, correct, onClose, kept, onKeep }: FormProps) {
+export function ReceiveForm({ choice, correct, onClose, kept, onKeep, onSending }: FormProps) {
   const { t } = useTranslation(), { user } = useSession(), navigate = useNavigate();
   const { data: materials = [] } = useMaterials(), { data: suppliers = [] } = useSuppliers(), { data: receipts = [] } = useDeliveries(), { data: expected = [] } = useExpected();
   const arriving = useLocation().state as FromExpected | null;
@@ -163,7 +166,6 @@ export function ReceiveForm({ choice, correct, onClose, kept, onKeep }: FormProp
   const announced = correct ? undefined : expected.find((x) => x.id === d.expectedId && !x.arrived && answers(x, arrival)) ?? matchExpected(expected, arrival);
   /** Another material or supplier than the line this form was opened from: the line and its order number no longer belong to it. */
   const letGo = (): Partial<Draft> => (d.expectedId ? { expectedId: undefined, order: "" } : {});
-  const focusSoon = (id: string) => window.setTimeout(() => document.getElementById(id)?.focus(), 60);
   const isNew = (sid: string) => receipts.length > 0 && !receipts.some((r) => r.supplierId === sid);
 
   const pickSupplier = (materialId: string, supplierId: string) => {
@@ -172,20 +174,20 @@ export function ReceiveForm({ choice, correct, onClose, kept, onKeep }: FormProp
     // the unit is the one used last time for this material from this supplier
     const last = receipts.find((r) => r.materialId === materialId && r.supplierId === supplierId);
     set({ ...(arriving?.line.supplierId === supplierId ? {} : letGo()), supplierId, other: false, supplier: "", trade: source?.trade ?? "", maker: source?.maker ?? "", origin: source?.origin ?? "", ...(last ? { unit: last.unit, from: formatDate(last.createdAt) } : { from: "" }) });
-    window.setTimeout(() => document.getElementById("n-qty")?.focus(), 60);
+    focusSoon("n-qty");
   };
   const pickOther = () => { set({ ...letGo(), other: true, supplierId: "", supplier: "", trade: "", maker: "", origin: "", from: "" }); focusSoon("n-supplier"); };
   const pickMaterial = (mat: Material) => {
     set({ materialId: mat.id, query: "", unit: mat.unit, supplierId: "", from: "" });
     if (!mat.suppliers.length) pickOther();
     else if (mat.suppliers.length === 1) pickSupplier(mat.id, mat.suppliers[0]);
-    else window.setTimeout(() => document.getElementById(`sup-${mat.suppliers[0]}`)?.focus(), 60);
+    else focusSoon(`sup-${mat.suppliers[0]}`);
   };
   const setUncoded = (uncoded: boolean) => {
     if (uncoded === d.uncoded) return;
     // what was typed to find the material is most likely its name
     set(uncoded ? { uncoded, name: d.name || d.query.trim(), materialId: "", supplierId: "", other: false, from: "" } : { uncoded, supplier: "" });
-    window.setTimeout(() => document.getElementById(uncoded ? "n-name" : "material")?.focus(), 60);
+    focusSoon(uncoded ? "n-name" : "material");
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -197,7 +199,8 @@ export function ReceiveForm({ choice, correct, onClose, kept, onKeep }: FormProp
       qty: d.qty, unit: d.unit, order: d.order, prodDate: d.prodDate, expDate: d.expDate, obs: d.obs, coa: d.coa, application: d.application, expectedId: d.expectedId,
     };
     if (correct) return save.mutate({ id: correct.receipt.id, input }, { onSuccess: (r) => { toast(t("fix.done", { id: r.id }), { id: "registered" }); onClose(); } });
-    register.mutate(input, { onSuccess: (r) => { toast(t(d.uncoded ? "n.registeredUncoded" : "n.registered", { id: r.id }), { id: "registered" }); void navigate(`/raw/work/${r.id}`); } });
+    onSending?.(true);
+    register.mutate(input, { onSuccess: (r) => { toast(t(d.uncoded ? "n.registeredUncoded" : "n.registered", { id: r.id }), { id: "registered" }); void navigate(`/raw/work/${r.id}`); }, onError: () => onSending?.(false) });
   };
 
   const text = (id: "name" | "supplier" | "trade" | "maker" | "origin" | "order" | "prodDate" | "expDate" | "obs" | "application", label: string, o: { required?: boolean; dir?: "ltr" | "auto"; date?: boolean; className?: string; marks?: ReactNode; hint?: string; list?: string } = {}) => {
@@ -239,7 +242,7 @@ export function ReceiveForm({ choice, correct, onClose, kept, onKeep }: FormProp
               <div className="flex items-center gap-3 rounded-2xl bg-secondary px-4 py-3">
                 <FlaskConical aria-hidden className="size-5 text-primary-text" />
                 <div className="min-w-0 flex-1"><b className="font-semibold"><bdi>{m.name}</bdi></b><span className="block text-[0.8125rem] text-muted-foreground"><Code>{m.code}</Code>{m.house ? <> · <Code>{m.house}</Code></> : null} · {t("m.kind." + m.kind)}</span></div>
-                <Button type="button" variant="outline" size="sm" id="change-material" className="rounded-full" onClick={() => { set({ materialId: "", supplierId: "", other: false, supplier: "", from: "", ...letGo() }); window.setTimeout(() => document.getElementById("material")?.focus(), 60); }}>{t("n.change")}</Button>
+                <Button type="button" variant="outline" size="sm" id="change-material" className="rounded-full" onClick={() => { set({ materialId: "", supplierId: "", other: false, supplier: "", from: "", ...letGo() }); focusSoon("material"); }}>{t("n.change")}</Button>
               </div>
             ) : <MaterialPicker query={d.query} onQuery={(query) => set({ query })} onPick={pickMaterial} onUncoded={() => setUncoded(true)} invalid={tried && !d.materialId} />}
           </Step>

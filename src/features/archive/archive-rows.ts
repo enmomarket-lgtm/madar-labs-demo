@@ -1,6 +1,6 @@
 /** The archive's list: one row shape for the three systems and the lab samples, with its filters and sorting (ARC-01…08). Pure functions, no React. */
-import { evaluate, supplierOf } from "@/domain/rules";
-import type { Development, DevStatus, Material, Project, Receipt, ReceiptState, Supplier } from "@/domain/types";
+import { evaluate, supplierOf, wantsNewSample } from "@/domain/rules";
+import type { Development, DevStatus, Material, Project, Receipt, ReceiptState, Role, Supplier } from "@/domain/types";
 import { normalize } from "@/lib/format";
 
 const DAY = 864e5;
@@ -16,6 +16,8 @@ export const STAGES: Record<Kind, string[]> = {
   new: ["research", "materials", "trials", "decision", "result"],
 };
 const RAW_STAGE: Partial<Record<ReceiptState, string>> = { triage: "triage", library: "library", coding: "coding", approval: "approval", check: "check", distribute: "distribute", take: "take", testing: "tests", trials: "trials", decision: "decision" };
+/** Whose turn it is while a record waits for a role and not for a named person. From the sample receipt on, it is with its chemists. */
+const TURN: Partial<Record<ReceiptState, Role>> = { triage: "manager", coding: "manager", check: "qc", distribute: "deputy", decision: "manager", approval: "manager" };
 
 /** One status filter serves the three systems: "accepted" also means an approved file. */
 export type StatusGroup = "open" | "decision" | "accepted" | "concession" | "rejected" | "stopped" | "library";
@@ -55,7 +57,11 @@ interface RowBase {
   id: string;
   date: number;
   name: string;
+  /** Who has the record now, by name. Empty while it waits for a role: then `role` says which. On a closed record, who worked on it. */
   who: string;
+  role?: Role;
+  /** The chemists the record was given to, or the one who took it; the owner of a file. What the chemist filter looks in. */
+  chemists: string[];
   stage: string;
   group: StatusGroup;
   /** What the search box looks in. Never a test result. */
@@ -67,22 +73,26 @@ export type ArchiveRow =
   | (RowBase & { kind: "new"; status: DevStatus; sub: string });
 
 const fileStage = (status: DevStatus, working: string) => (status === "decision" ? "decision" : status !== "testing" ? "result" : working);
+/** A file is with its chemist, and with the lab manager while it waits for his decision. */
+const fileTurn = (x: { status: DevStatus; owner: string }): Pick<RowBase, "who" | "role" | "chemists"> => ({ who: x.status === "decision" ? "" : x.owner, ...(x.status === "decision" ? { role: "manager" as const } : {}), chemists: [x.owner] });
 
 export function buildRows(receipts: Receipt[], developments: Development[], projects: Project[], suppliers: Supplier[], materials: Material[] = []): ArchiveRow[] {
   const raw = receipts.map((r): ArchiveRow => {
     const state = evaluate(r).state, sup = supplierOf(r, suppliers), m = materials.find((x) => x.id === r.materialId);
+    // a new sample asked for by the lab manager is the quality officer's to take, though the record stands at the bench
+    const chemists = r.chemist ? [r.chemist] : r.assigned?.to ?? [], role = wantsNewSample(r) ? "qc" : TURN[state];
     return {
-      kind: r.kind === "sample" ? "samples" : "raw", id: r.id, date: r.createdAt, name: r.name, who: r.chemist || r.assigned?.to.join(", ") || r.registeredBy, state, group: GROUP_OF[state], stage: RAW_STAGE[state] ?? "result",
+      kind: r.kind === "sample" ? "samples" : "raw", id: r.id, date: r.createdAt, name: r.name, who: role ? "" : chemists.join(", ") || r.registeredBy, ...(role ? { role } : {}), chemists, state, group: GROUP_OF[state], stage: RAW_STAGE[state] ?? "result",
       supplierId: r.supplierId, materialId: r.materialId, sub: [sup, r.maker, r.origin, r.lot, `${r.qty} ${r.unit}`].filter(Boolean).join(" · "), used: r.remarks.length > 0,
       text: `${r.id} ${r.order} ${r.name} ${m ? `${m.code} ${m.house} ${m.name}` : ""} ${r.trade} ${r.lot} ${sup} ${r.maker} ${r.origin} ${r.application ?? ""} ${r.kind === "sample" ? r.obs : ""} ${r.remarks.map((x) => x.text).join(" ")}`,
     };
   });
   const existing = developments.map((d): ArchiveRow => ({
-    kind: "existing", id: d.id, date: d.createdAt, name: d.name, who: d.owner, status: d.status, group: GROUP_OF[d.status], stage: fileStage(d.status, "testing"),
+    kind: "existing", id: d.id, date: d.createdAt, name: d.name, ...fileTurn(d), status: d.status, group: GROUP_OF[d.status], stage: fileStage(d.status, "testing"),
     versions: d.versions.length, text: `${d.id} ${d.name} ${d.owner} ${d.versions.map((v) => v.code).join(" ")}`,
   }));
   const fresh = projects.map((p): ArchiveRow => ({
-    kind: "new", id: p.id, date: p.createdAt, name: p.name, who: p.owner, status: p.status, group: GROUP_OF[p.status],
+    kind: "new", id: p.id, date: p.createdAt, name: p.name, ...fileTurn(p), status: p.status, group: GROUP_OF[p.status],
     stage: fileStage(p.status, p.materials.length ? (p.trials.length ? "trials" : "materials") : "research"),
     sub: p.requester, text: `${p.id} ${p.name} ${p.owner} ${p.trials.map((v) => v.code).join(" ")}`,
   }));
@@ -95,13 +105,13 @@ export function filterRows(rows: ArchiveRow[], f: Filter, now = Date.now()): Arc
   return rows.filter((r) =>
     r.date >= since && (!f.module || r.kind === f.module) && (!f.stage || r.stage === f.stage) && (!f.state || r.group === f.state) &&
     (!f.supplier || (r.kind === "raw" && r.supplierId === f.supplier)) && (!f.material || (r.kind === "raw" && r.materialId === f.material)) &&
-    (!f.chemist || r.who.split(", ").includes(f.chemist)) && (!q || normalize(r.text).includes(q)));
+    (!f.chemist || r.chemists.includes(f.chemist)) && (!q || normalize(r.text).includes(q)));
 }
 
-export function sortRows(rows: ArchiveRow[], sort: Sort, moduleLabel: (kind: Kind) => string): ArchiveRow[] {
+export function sortRows(rows: ArchiveRow[], sort: Sort, moduleLabel: (kind: Kind) => string, whoLabel: (r: ArchiveRow) => string = (r) => r.who): ArchiveRow[] {
   const value: Record<SortKey, (r: ArchiveRow) => string | number> = {
     date: (r) => r.date, num: (r) => r.id, name: (r) => r.name, module: (r) => moduleLabel(r.kind),
-    stage: (r) => STAGES[r.kind].indexOf(r.stage), who: (r) => r.who, state: (r) => r.group,
+    stage: (r) => STAGES[r.kind].indexOf(r.stage), who: whoLabel, state: (r) => r.group,
   };
   const of = value[sort.key];
   return rows.slice().sort((a, b) => {
@@ -127,10 +137,11 @@ export function readFilter(params: URLSearchParams): Filter {
     module,
     stage: module && STAGES[module].includes(stage) ? stage : "",
     state: oneOf<StatusGroup | "">(GROUPS, params.get("state"), ""),
-    // these three only exist for raw materials
+    // these two only exist for raw materials
     supplier: raw ? params.get("supplier") ?? "" : "",
     material: raw ? params.get("material") ?? "" : "",
-    chemist: raw ? params.get("chemist") ?? "" : "",
+    // a delivery, a sample and a file all have their chemist
+    chemist: params.get("chemist") ?? "",
   };
 }
 export function readSort(params: URLSearchParams): Sort {

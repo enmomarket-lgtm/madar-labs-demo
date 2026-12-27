@@ -18,6 +18,7 @@ export const keys = {
   developments: ["developments"] as const,
   projects: ["projects"] as const,
   undo: (id: string) => ["undo", id] as const,
+  lookups: ["lookups"] as const,
 };
 
 /* ---------- reading ---------- */
@@ -31,8 +32,8 @@ export function useReceipts() {
     queryFn: async () => {
       const waiting = (list: Receipt[] | undefined) => list?.filter(awaitsRelease).map((r) => r.id) ?? [];
       const before = waiting(qc.getQueryData<Receipt[]>(queryKey)), now = await api.listReceipts(user), still = waiting(now);
-      // a decision was passed on meanwhile: it brought alerts, and an approved sample brought a material and perhaps a supplier
-      if (before.some((id) => !still.includes(id))) [keys.allNotices, keys.materials, keys.suppliers].forEach((key) => void qc.invalidateQueries({ queryKey: key }));
+      // a decision was passed on meanwhile: it brought alerts, an approved sample brought a material and perhaps a supplier, and it can no longer be undone
+      if (before.some((id) => !still.includes(id))) [keys.allNotices, keys.materials, keys.suppliers, ["undo"]].forEach((key) => void qc.invalidateQueries({ queryKey: key }));
       return now;
     },
     // while a final result waits to be passed on, look again every second so the countdown ends by itself
@@ -46,6 +47,8 @@ export function useReceipt(id: string | undefined) {
 }
 export const useMaterials = () => useQuery({ queryKey: keys.materials, queryFn: () => api.listMaterials() });
 export const useSuppliers = () => useQuery({ queryKey: keys.suppliers, queryFn: () => api.listSuppliers() });
+/** The short lists the forms offer: chemists, departments, properties. They change rarely. */
+export const useLookups = () => useQuery({ queryKey: keys.lookups, queryFn: () => api.listLookups(), staleTime: 60_000 });
 /** Deliveries only, without the lab's own samples. */
 export function useDeliveries() {
   const q = useReceipts();

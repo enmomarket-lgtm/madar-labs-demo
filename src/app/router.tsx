@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { createBrowserRouter, Navigate } from "react-router";
 import { AppShell } from "@/app/app-shell";
+import { ErrorScreen } from "@/app/error-screen";
 import { HomePage } from "@/features/home/home-page";
 
 // Each screen is loaded when it is first opened, so the first page stays light as the product grows.
@@ -14,10 +15,12 @@ const DevelopmentPage = lazy(() => import("@/features/development/development-pa
 
 /** One address per screen, so any record can be linked, reloaded or shared. */
 export const routes = [
-  { path: "/", element: <HomePage /> },
+  { path: "/", element: <HomePage />, errorElement: <ErrorScreen whole /> },
   {
     element: <AppShell />,
-    children: [
+    errorElement: <ErrorScreen whole />,
+    // a page that breaks or cannot be loaded says so in its own place: the menu stays, so the person can go on elsewhere
+    children: [{ errorElement: <ErrorScreen />, children: [
       { path: "/raw", element: <Navigate to="/raw/work" replace /> },
       { path: "/raw/work/:id?", element: <WorkPage /> },
       { path: "/raw/materials/:id?", element: <MaterialsPage /> },
@@ -27,7 +30,7 @@ export const routes = [
       { path: "/existing/:id?", element: <DevelopmentPage kind="existing" /> },
       { path: "/new/:id?", element: <DevelopmentPage kind="new" /> },
       { path: "/archive", element: <ArchivePage /> },
-    ],
+    ] }],
   },
   { path: "*", element: <Navigate to="/" replace /> },
 ];

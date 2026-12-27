@@ -20,5 +20,13 @@ export default tseslint.config(
       "jsx-a11y/label-has-associated-control": ["error", { depth: 4 }],
     },
   },
+  {
+    // The screens know the interface and its hooks, never what stands behind them. This is what lets a server take the stand-in's place.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/api/**", "src/test/**", "src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [{ group: ["@/api/seed", "@/api/mock-api", "@/api/http-api", "@/api/client", "**/api/seed", "**/api/mock-api", "**/api/http-api", "**/api/client"], message: "Screens read and change data only through the hooks of src/api. Lists the lab owns come from useLookups; who is signed in from useSession." }] }],
+    },
+  },
   { files: ["scripts/**", "*.config.{js,ts}"], languageOptions: { globals: globals.node } },
 );

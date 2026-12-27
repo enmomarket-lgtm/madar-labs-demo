@@ -84,7 +84,7 @@ export function HomePage() {
         <Alerts />{phone ? null : <LanguageMenu />}<UserMenu side="bottom" compact={phone} settings={phone} />
       </header>
       {/* auto margins centre the content and still let it scroll from its top when the screen is short */}
-      <main id="content" className="flex min-h-0 flex-1 flex-col overflow-auto px-4 pt-2 pb-6 md:px-7 md:pb-10">
+      <main id="content" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-auto px-4 pt-2 pb-6 outline-none md:px-7 md:pb-10">
         <div className="flex w-[min(1100px,100%)] flex-col gap-5 md:m-auto md:gap-6.5">
           <div>
             <span className="mb-1 block text-[0.8125rem] font-semibold text-primary-text">{today}</span>

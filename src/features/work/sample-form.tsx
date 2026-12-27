@@ -17,12 +17,12 @@ import { Code } from "@/components/lab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { isQuantity } from "@/domain/rules";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { AttachField, Bar, barButtons, mainButton, sideButton } from "./detail-parts";
 import { PurposeField } from "./sample-panel";
 
-const isQuantity = (text: string) => /^\d[\d\s.,]*$/.test(text.trim());
 /** A field that takes the whole row where the form has two columns. */
 const wide = "@[520px]/detail:col-span-2";
 const input = "h-9 bg-card max-md:h-11";
@@ -39,9 +39,11 @@ interface Props {
   /** What was typed before the switch to a delivery, and where to keep it. */
   kept?: SampleInput;
   onKeep?: (draft: SampleInput) => void;
+  /** The sample is registered: the form holds nothing to give back. */
+  onSending?: (going: boolean) => void;
 }
 
-export function SampleForm({ choice, back = "/raw/work", correct, onClose, kept, onKeep }: Props) {
+export function SampleForm({ choice, back = "/raw/work", correct, onClose, kept, onKeep, onSending }: Props) {
   const { t } = useTranslation(), { user } = useSession(), navigate = useNavigate();
   const add = useRegisterSample(), save = useSaveSample(), { data: samples = [] } = useSamples(), { data: suppliers = [] } = useSuppliers();
   const [d, setD] = useState<SampleInput>(() => kept ?? (correct ? { name: correct.name, kind: correct.materialKind ?? "raw", trade: correct.trade, source: correct.source, maker: correct.maker, origin: correct.origin, qty: correct.qty, unit: correct.unit, coa: correct.coa, purpose: correct.purpose, note: correct.obs } : { name: "", kind: "raw", trade: "", source: "", maker: "", origin: "", qty: "", unit: "kg", coa: "", purpose: "later", note: "" }));
@@ -65,7 +67,8 @@ export function SampleForm({ choice, back = "/raw/work", correct, onClose, kept,
       const { name, kind, trade, source, maker, origin, qty, unit } = d, patch = { name, kind, trade, source, maker, origin, qty, unit };
       return save.mutate({ id: correct.id, patch }, { onSuccess: (s) => { toast(t("fix.done", { id: s.id }), { id: "ls-added" }); onClose(); } });
     }
-    add.mutate(d, { onSuccess: (s) => { toast(t("ls.added", { id: s.id }), { id: "ls-added" }); void navigate(lab ? `/raw/samples/${s.id}` : back); } });
+    onSending?.(true);
+    add.mutate(d, { onSuccess: (s) => { toast(t("ls.added", { id: s.id }), { id: "ls-added" }); void navigate(lab ? `/raw/samples/${s.id}` : back); }, onError: () => onSending?.(false) });
   };
   const text = (id: "name" | "trade" | "source" | "maker" | "origin", label: string, o: { className?: string; list?: string } = {}) => {
     const error = id === "name" ? show("name") : "";

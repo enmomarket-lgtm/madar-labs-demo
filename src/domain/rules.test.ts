@@ -1,6 +1,6 @@
 import { testsToCopy } from "./test-lines";
 import { describe, expect, it } from "vitest";
-import { evaluate, failedTrials, formulaTotal, hasLimits, isLocked, judge, looksLikeSlip, margin, markDuplicates, matchExpected, parseDate, parseTestLine, parseValue, ruler, trialsMissing } from "./rules";
+import { evaluate, failedTrials, formulaTotal, hasLimits, isLocked, isQuantity, judge, latinDigits, looksLikeSlip, margin, markDuplicates, matchExpected, parseDate, parseTestLine, parseValue, ruler, trialsMissing } from "./rules";
 import type { ParsedLine } from "./rules";
 import type { Expected, Receipt, TestSpec } from "./types";
 
@@ -266,4 +266,32 @@ describe("found by the second review: lines a chemist writes", () => {
   ])("reads %s", (line, out) => { expect(read(line)).toEqual(out); });
   it.each(["LES min 68 % à 72 %", "Fer max 5 ppm à 10 ppm", "Point de fusion min 32 à 45 °C", "Point min 5 à -5 °C", "Fer max 1/2 %", "Germes max 10 puissance 3", "Fer max 5 (min 2) ppm", "Point de fusion min 32 °C à 45 °C", "Point d'ébullition max 100 °C à 110 °C", "Fer max 5 ppm - 10 ppm", "Fer max 5 ppm ou 7 ppm", "pH max 9,5 ou 10"])("refuses %s, rather than keep half of it", (line) => { expect(read(line)).toBe("number"); });
   it.each(["Fer: 5 ppm", "Fer: < 5 ppm", "Fer: 5 ppm max"])("refuses %s: a figure is a limit, not a description", (line) => { expect(read(line)).toBe("limit"); });
+});
+
+describe("figures typed on an Arabic keypad", () => {
+  it.each([["١٢٫٥", 12.5, 1], ["۷٫۰۵", 7.05, 2], ["<٠٫١", 0.1, 1], ["١٢,٥", 12.5, 1], ["٩٦", 96, 0]])("reads %s as a measurement", (typed, n, decimals) => {
+    expect(parseValue(typed)).toMatchObject({ n, decimals });
+  });
+  it("judges such a result like the same figure in Latin", () => {
+    const test: TestSpec = { id: "ph", name: "pH", unit: "", type: "range", min: 6.5, max: 9.5, text: "" };
+    expect(judge(test, "٧٫٢")).toBe(true);
+    expect(judge(test, "١٠")).toBe(false);
+  });
+  it("reads a date and a quantity too, and still refuses words", () => {
+    expect(parseDate("١٩/١٠/٢٠٢٦")?.text).toBe("19/10/2026");
+    expect(parseDate("٠٩/٢٠٢٦")?.text).toBe("09/2026");
+    expect(isQuantity("٢٥٠")).toBe(true);
+    expect(isQuantity("٧ ٥٠٠")).toBe(true);
+    expect(isQuantity("كثير")).toBe(false);
+    expect(parseValue("اثنان")).toBeNull();
+  });
+  it("reads the comma of an Arabic keyboard between two figures as the decimal sign, and leaves it alone in a sentence", () => {
+    expect(parseValue("١٢،٥")).toMatchObject({ n: 12.5, decimals: 1 });
+    expect(isQuantity("١٢،٥")).toBe(true);
+    expect(latinDigits("Lot ١٢٣ reçu، ok")).toBe("Lot 123 reçu، ok");
+  });
+  it("reads the limits of a test typed with such figures", () => {
+    expect(parseTestLine("pH ٦٫٥ - ٩٫٥")).toMatchObject({ ok: true, name: "pH", type: "range", min: 6.5, max: 9.5 });
+    expect(parseTestLine("Fer max ٥ ppm")).toMatchObject({ ok: true, name: "Fer", type: "max", max: 5, unit: "ppm" });
+  });
 });

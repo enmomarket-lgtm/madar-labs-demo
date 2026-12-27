@@ -9,9 +9,18 @@ export interface ParsedValue {
   decimals: number;
 }
 
+/**
+ * A phone's Arabic keyboard gives ٠ to ٩ (or ۰ to ۹) and the decimal sign "٫": they are the same figures.
+ * Its comma key gives "،": between two figures it is the decimal comma, anywhere else it stays the comma of a sentence.
+ */
+export const latinDigits = (text: string) =>
+  text.replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) & 0xf)).replace(/\u066b/g, ".").replace(/\u066c/g, " ").replace(/(\d)\u060c(?=\d)/g, "$1,");
+/** "250", "7 500" or "1,5": a quantity starts with a figure. */
+export const isQuantity = (text: string) => /^\d[\d\s.,]*$/.test(latinDigits(text).trim());
+
 /** "1,5" -> 1.5. Accepts a leading < or >. Returns null when the text is not a measurement. */
 export function parseValue(raw: string | null | undefined): ParsedValue | null {
-  const s = String(raw ?? "")
+  const s = latinDigits(String(raw ?? ""))
     .trim()
     .replace(/\s+/g, "")
     .replace(",", ".");
@@ -133,7 +142,7 @@ export type ParsedLine =
 
 /** One typed line such as "Fer max 5 ppm", "pH 6,5 - 9,5" or "Aspect: poudre blanche". */
 export function parseTestLine(line: string): ParsedLine | null {
-  const s = String(line || "").trim().replace(/\s+/g, " ").replace(/−/g, "-"); // the long minus of Word and PDF files
+  const s = latinDigits(String(line || "")).trim().replace(/\s+/g, " ").replace(/−/g, "-"); // the long minus of Word and PDF files
   if (!s) return null;
   // "1 000" is one number: a space may stand between groups of three figures
   const num = "(\\d{1,3}(?: \\d{3})+(?!\\d)(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?)", signed = num.replace("(", "(-?(?:") + ")";
@@ -308,7 +317,7 @@ export interface ParsedDate {
 
 /** "19/10/2026", "19102026", "09/2026" or "092026". */
 export function parseDate(raw: string | null | undefined): ParsedDate | null {
-  const s = String(raw ?? "").trim().replace(/[.\-\s]/g, "/");
+  const s = latinDigits(String(raw ?? "")).trim().replace(/[.\-\s]/g, "/");
   let m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(s);
   let day: number | null = null, month: number, year: number;
   if (m) { day = +m[1]; month = +m[2]; year = +m[3]; }

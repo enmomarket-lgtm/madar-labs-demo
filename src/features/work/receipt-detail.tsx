@@ -1,10 +1,11 @@
 /* The open receipt: who it is, where it stands on the six stages, and the one thing this person can do now.
    On a phone: the name, one line for the stage, and three tabs (this step, details, log). */
-import { FileText, PanelRight, TriangleAlert } from "lucide-react";
+import { FileText, PanelRight, RotateCcw, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
-import { useMaterials, useReceipts, useSuppliers } from "@/api/hooks";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { toast } from "sonner";
+import { useCanUndo, useMaterials, useReceipts, useSuppliers, useUndo } from "@/api/hooks";
 import { useSession } from "@/app/session";
 import { Banner, Code, ReceiptStatus } from "@/components/lab";
 import { ReportDialog } from "@/components/report-dialog";
@@ -12,9 +13,10 @@ import { Segmented } from "@/components/segmented";
 import { StageLine, Tracker } from "@/components/tracker";
 import { Button } from "@/components/ui/button";
 import { mayCorrect, seesResults, shownState, type Queues } from "@/domain/queues";
-import { evaluate, isOpen, isUncoded, supplierOf, wantsNewSample } from "@/domain/rules";
+import { awaitsRelease, evaluate, isOpen, isUncoded, supplierOf, wantsNewSample } from "@/domain/rules";
 import type { Receipt } from "@/domain/types";
 import { formatStamp } from "@/lib/format";
+import { focusSoon } from "@/lib/focus";
 import { useIsPhone } from "@/lib/use-screen";
 import { DecisionStage } from "./decision-stage";
 import { Bar, Body, CoaButton, KnownName, LotLinks, ShipmentPanel, SupplierQuestion, Tags, WaitBanner } from "./detail-parts";
@@ -37,7 +39,15 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
   const { data: suppliers = [] } = useSuppliers(), { data: materials = [] } = useMaterials(), { data: receipts = [] } = useReceipts();
   const [params, setParams] = useSearchParams();
   const [inspect, setInspect] = useState(false), [report, setReport] = useState(false);
+  const { data: canUndo, refetch: askUndo } = useCanUndo(r.id), undo = useUndo(), navigate = useNavigate(), { pathname } = useLocation();
   const phone = useIsPhone(), [view, setView] = useState<"step" | "details" | "log">("step");
+  // taking a step back has no way back itself: the button asks for a second press, and forgets the first after a few seconds
+  const [sureFor, setSureFor] = useState(""), sure = sureFor === r.id;
+  useEffect(() => {
+    if (!sureFor) return;
+    const id = window.setTimeout(() => setSureFor(""), 6000);
+    return () => window.clearTimeout(id);
+  }, [sureFor]);
   const ev = evaluate(r), st = ev.state, role = user.id;
   const lab = seesResults(role), chem = role === "chem";
   // the lab's management gives the samples out: the manager or the deputy
@@ -50,7 +60,7 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
   useEffect(() => {
     if (was.current === correcting) return;
     was.current = correcting;
-    const id = window.setTimeout(() => document.getElementById("detail-title")?.focus(), 60);
+    const id = focusSoon("detail-title");
     return () => window.clearTimeout(id);
   }, [correcting]);
 
@@ -93,6 +103,24 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
 
   const supplier = supplierOf(r, suppliers);
   const steps = receiptSteps(r, materials.find((m) => m.id === r.materialId), t, seen, lab);
+  // The step this person did last on this record stays his to take back while nobody has gone on from it: the message that offers it lasts ten seconds, a mistake is often seen later.
+  // A decision on its way to the warehouse has its own button, beside the countdown.
+  const takeBack = () => undo.mutate(r.id, {
+    onSuccess: (out) => {
+      setSureFor("");
+      toast(t("toast.undoneStep"), { id: "stage" });
+      // the lots of a quality check become one delivery again: the record has another number
+      if (out.id !== r.id) void navigate(pathname.replace(/[^/]+$/, out.id));
+      focusSoon("detail-title", 120);
+    },
+    onError: () => void askUndo(),
+  });
+  const undoButton = canUndo && !awaitsRelease(r) ? (
+    <Button type="button" variant={sure ? "destructive" : "outline"} size="sm" className="rounded-full" disabled={undo.isPending} aria-label={sure ? undefined : t("f.undoStep")} title={sure ? undefined : t("f.undoStep")}
+      onClick={sure ? takeBack : () => setSureFor(r.id)} onBlur={() => setSureFor("")}>
+      <RotateCcw aria-hidden />{t(sure ? "f.undoSure" : "f.undo")}
+    </Button>
+  ) : null;
   const reportButton = lab && r.taken && st !== "testing" ? <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setReport(true)}><FileText aria-hidden />{t("w.report")}</Button> : null;
 
   if (phone) return (
@@ -105,7 +133,7 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
         <div className="flex flex-wrap items-center gap-2">
           <ReceiptStatus state={seen} pill /><Tags receipt={r} />
           {/* a closed record has the report as its main button, at the bottom */}
-          {reportButton && isOpen(st) ? <span className="ms-auto">{reportButton}</span> : null}
+          {undoButton || (reportButton && isOpen(st)) ? <span className="ms-auto flex flex-wrap items-center gap-2">{undoButton}{isOpen(st) ? reportButton : null}</span> : null}
         </div>
         <LotLinks receipt={r} />
         <StageLine steps={steps} label={t("w.progress")} />
@@ -131,6 +159,7 @@ export function ReceiptDetail({ receipt: r, queues, onStageDone }: Props) {
             <ReceiptStatus state={seen} pill />
             <CoaButton receipt={r} />
             {reportButton}
+            {undoButton}
             <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setInspect(true)}><PanelRight aria-hidden className="rtl:-scale-x-100" />{t("w.details")}</Button>
           </div>
         </div>

@@ -111,7 +111,8 @@ describe("client review of 1 December", () => {
     expect(await api.canUndo(dep, "R-0414")).toBe(true);
     await api.takeSample(chem, "R-0414", "");
     expect(await api.canUndo(dep, "R-0414")).toBe(false);
-    await expect(api.undo(dep, "R-0414")).rejects.toMatchObject({ code: "nothing_to_undo" });
+    // the last step is now the chemist's, and only his to take back
+    await expect(api.undo(dep, "R-0414")).rejects.toMatchObject({ code: "forbidden" });
     expect((await api.listReceipts(mgr)).find((r) => r.id === "R-0414")!.chemist).toBe(chem.name);
   });
 
@@ -947,5 +948,124 @@ describe("found by the second review", () => {
     const fixed = await api.correctReceipt(wh, r.id, delivery({ coa: "" }));
     expect(fixed.coa).toBe("");
     expect(fixed.log.at(-1)?.key).toBe("log.coaRemoved");
+  });
+});
+
+describe("faults found before the lab's own trial, 26 December", () => {
+  /** One browser's storage, shared by two tabs; each tab is its own copy of the program. */
+  const shared = () => {
+    const mem = new Map<string, string>(), now = () => new Date(2026, 10, 30, 15, 0, 0).getTime();
+    const storage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    /** What a browser does when another tab has written. */
+    const heard = () => window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v5" }));
+    return { mem, storage, now, heard, tab: () => createMockApi({ storage, now }) };
+  };
+
+  it("keeps a figure typed on an Arabic keypad as the paper writes it, and judges it", async () => {
+    const { api } = setup();
+    const out = await api.setResult(chem, "R-0412", "ss", "lab", "١٫١");
+    expect(out.receipt.results.ss.lab).toBe("1.1");
+    const r = await api.registerReceipt(wh, delivery({ qty: "٧ ٥٠٠", prodDate: "٠١/١١/٢٠٢٦" }));
+    expect(r.qty).toBe("7 500");
+    expect(r.prodDate).toBe("01/11/2026");
+    // an order or a lot number is the same number whatever keyboard typed it: Purchasing's line and the drum's label are in Latin figures
+    const o = await api.registerReceipt(wh, delivery({ order: "BC-١٢٠١" }));
+    expect(o.order).toBe("BC-1201");
+    const lot = await api.checkQuality(qc, o.id, { quantity: true, packaging: true, prodDates: true, expDates: true, notes: "", samples: 1, lots: [{ lot: "L-٧٧", prodDate: "", expDate: "" }] });
+    expect(lot.lot).toBe("L-77");
+  });
+
+  it("does not let one tab take a step back over what another tab did to the same record since", async () => {
+    const { tab, heard } = shared(), a = tab(), b = tab();
+    // tab A: the deputy gives the sample out. Tab B: the chemist receives it and writes a result.
+    await a.assignSample(dep, "R-0414", [chem.name]);
+    heard();
+    await b.takeSample(chem, "R-0414", "5A");
+    const test = (await b.listReceipts(mgr)).find((r) => r.id === "R-0414")!.tests[0];
+    await b.setResult(chem, "R-0414", test.id, "lab", test.type === "text" ? "ok" : String(test.min ?? test.max ?? 1));
+    heard();
+    expect(await a.canUndo(dep, "R-0414")).toBe(false);
+    await expect(a.undo(dep, "R-0414")).rejects.toMatchObject({ code: "nothing_to_undo" });
+    const after = (await a.listReceipts(mgr)).find((r) => r.id === "R-0414")!;
+    expect(after.taken).not.toBeNull();
+    expect(after.results[test.id].lab).not.toBe("");
+  });
+
+  it("still lets that tab take its step back when the other tab worked on another record", async () => {
+    const { tab, heard } = shared(), a = tab(), b = tab();
+    await a.assignSample(dep, "R-0414", [chem.name]);
+    heard();
+    await b.setResult(chem, "R-0412", "ss", "lab", "1.1");
+    heard();
+    expect(await a.canUndo(dep, "R-0414")).toBe(true);
+    await a.undo(dep, "R-0414");
+    expect((await a.listReceipts(mgr)).find((r) => r.id === "R-0412")!.results.ss.lab).toBe("1.1");
+  });
+
+  it("starts from fresh data when what the browser kept has another shape, instead of failing on every list", async () => {
+    const { mem, tab, now } = shared();
+    mem.set("madar-labs-db-v5", JSON.stringify({ day: new Date(now()).toDateString(), db: { receipts: "broken" } }));
+    const receipts = await tab().listReceipts(mgr);
+    expect(receipts.length).toBeGreaterThan(5);
+    expect(await tab().listMaterials()).not.toHaveLength(0);
+  });
+});
+
+describe("what a server answers beside the records", () => {
+  /** A browser's storage, in memory. */
+  const memory = () => { const kept = new Map<string, string>(); return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } }; };
+
+  it("somebody is always signed in to the demo: the chemist at first, then the person last chosen", async () => {
+    const storage = memory(), api = createMockApi({ storage });
+    expect(await api.me()).toMatchObject({ id: "chem", name: "A. Diop" });
+    expect(await api.signIn({ username: "mgr", password: "" })).toMatchObject({ id: "mgr" });
+    expect((await api.me())?.id).toBe("mgr");
+    // the next visit starts as that person
+    expect((await createMockApi({ storage }).me())?.id).toBe("mgr");
+  });
+
+  it("a returning visitor stays who they were when that was still kept with the language", async () => {
+    const storage = memory();
+    storage.setItem("madar-labs-prefs-v1", JSON.stringify({ userId: "wh", lang: "fr", theme: "light" }));
+    expect((await createMockApi({ storage }).me())?.id).toBe("wh");
+    // the language is then saved again without the person: they are still who they were
+    storage.setItem("madar-labs-prefs-v1", JSON.stringify({ lang: "fr", theme: "light" }));
+    expect((await createMockApi({ storage }).me())?.id).toBe("wh");
+    // what is kept there may be anything: the demo still opens
+    const empty = memory();
+    empty.setItem("madar-labs-prefs-v1", "null");
+    expect((await createMockApi({ storage: empty }).me())?.id).toBe("chem");
+  });
+
+  it("refuses a person the demo does not have, and knows nobody after signing out", async () => {
+    const api = createMockApi();
+    await expect(api.signIn({ username: "nobody", password: "" })).rejects.toMatchObject({ code: "unauthorized" });
+    expect((await api.me())?.id).toBe("chem");
+    await api.signOut();
+    expect(await api.me()).toBeNull();
+  });
+
+  it("names its five people in the order of the flow, and the short lists of the forms", async () => {
+    const api = createMockApi();
+    expect((await api.listDemoPeople()).map((p) => p.id)).toEqual(["wh", "qc", "dep", "chem", "mgr"]);
+    const lookups = await api.listLookups();
+    expect(lookups.chemists).toEqual(["A. Diop", "S. Fall", "N. Kane"]);
+    expect(lookups.departments).toHaveLength(3);
+    expect(lookups.properties).toContain("pH");
+    // a copy each time: a screen cannot change the server's list
+    lookups.chemists.push("X");
+    expect((await api.listLookups()).chemists).toHaveLength(3);
+  });
+
+  it("tells when another tab changed the data, until it is told to stop; without storage there is nothing to watch", () => {
+    const api = createMockApi({ storage: memory() }), heard: string[] = [];
+    const stop = api.watch((topic) => heard.push(topic));
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v5" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
+    expect(heard).toEqual(["all"]);
+    stop();
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v5" }));
+    expect(heard).toEqual(["all"]);
+    expect(() => createMockApi().watch(() => undefined)()).not.toThrow();
   });
 });

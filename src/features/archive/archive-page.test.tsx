@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "@/api/client";
 import { PEOPLE } from "@/api/seed";
 import { renderApp } from "@/test/render";
+import { buildRows, type ArchiveRow } from "./archive-rows";
 
 const rowOf = (text: string | RegExp) => screen.getByText(text).closest("tr")!;
 
@@ -152,5 +153,66 @@ describe("archive", () => {
       expect(screen.queryByRole("link", { name: "Archive" })).not.toBeInTheDocument();
       view.unmount();
     }
+  });
+});
+
+describe("after the review of 26 December", () => {
+  const built = async () => {
+    const [receipts, developments, projects, suppliers, materials] = await Promise.all([api.listReceipts(PEOPLE.mgr), api.listDevelopments(), api.listProjects(), api.listSuppliers(), api.listMaterials()]);
+    return buildRows(receipts, developments, projects, suppliers, materials);
+  };
+  const rows = async () => { await api.reset(); return built(); };
+  const row = (list: ArchiveRow[], id: string) => { const r = list.find((x) => x.id === id)!; return { who: r.who, role: r.role }; };
+
+  it("names whose turn it is on an open record, not who registered it", async () => {
+    const list = await rows();
+    // waiting for the quality check, for distribution, for the manager's decision and for his approval
+    expect(row(list, "R-0415")).toEqual({ who: "", role: "qc" });
+    expect(row(list, "R-0414")).toEqual({ who: "", role: "deputy" });
+    expect(row(list, "R-0411")).toEqual({ who: "", role: "manager" });
+    expect(row(list, "R-0417-1")).toEqual({ who: "", role: "manager" });
+    expect(row(list, "PRJ-006")).toEqual({ who: "", role: "manager" });
+    // with the chemists once they are named, and on a closed record the chemist who analysed it
+    expect(row(list, "R-0413")).toEqual({ who: "A. Diop, S. Fall", role: undefined });
+    expect(row(list, "R-0412").role).toBeUndefined();
+    expect(row(list, "R-0408").role).toBeUndefined();
+    expect(row(list, "DEV-014")).toEqual({ who: "A. Diop", role: undefined });
+  });
+
+  it("gives a delivery that waits for a new sample to the quality officer, who takes it", async () => {
+    await api.reset();
+    await api.decide(PEOPLE.mgr, "R-0411", "resample", "Sac ouvert");
+    expect(row(await built(), "R-0411")).toEqual({ who: "", role: "qc" });
+  });
+
+  it("shows it in the table, and sorts on it", async () => {
+    await renderApp("/archive?module=raw&state=open&sort=who&dir=asc", { user: "mgr" });
+    await screen.findByText(/10 records/);
+    expect(within(rowOf("R-0414")).getByText("Deputy lab manager")).toBeInTheDocument();
+    expect(within(rowOf("R-0414")).queryByText("K. Sow")).not.toBeInTheDocument();
+    expect(within(rowOf("R-0415")).getByText("Quality officer")).toBeInTheDocument();
+    // names and roles are sorted together, as they are read
+    const who = screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[5].textContent!);
+    expect(who).toEqual(who.slice().sort((a, b) => a.localeCompare(b, "fr")));
+  });
+
+  it("offers the chemist and the stage before a system is chosen", async () => {
+    const { user, router } = await renderApp("/archive", { user: "mgr" });
+    await screen.findByText(/63 records/);
+    await user.click(screen.getByRole("combobox", { name: "Chemist" }));
+    await user.click(await screen.findByRole("option", { name: "S. Fall" }));
+    expect(router.state.location.search).toBe("?chemist=S.+Fall");
+    // the files of the other two systems belong to a chemist too
+    await user.click(screen.getByRole("radio", { name: "Existing products" }));
+    expect(await screen.findByText(/1 record ·/)).toBeInTheDocument();
+    expect(screen.getByText("DEV-013")).toBeInTheDocument();
+    expect(router.state.location.search).toContain("chemist=S.+Fall");
+    await user.click(screen.getByRole("radio", { name: "All systems" }));
+    // a stage belongs to one system: choosing it chooses the system with it
+    await user.click(screen.getByRole("combobox", { name: "Stage" }));
+    await user.click(within(await screen.findByRole("group", { name: "Raw materials" })).getByRole("option", { name: "Distribution" }));
+    expect(screen.getByRole("radio", { name: "Raw materials" })).toBeChecked();
+    expect(router.state.location.search).toContain("module=raw");
+    expect(router.state.location.search).toContain("stage=distribute");
   });
 });

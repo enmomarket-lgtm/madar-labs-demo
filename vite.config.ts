@@ -9,6 +9,8 @@ export default defineConfig({
   base: process.env.VITE_BASE ?? "/",
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  // `npm run dev:live`: the screens talk to a real server, as if both were one site
+  server: { proxy: { "/api": process.env.API_TARGET ?? "http://127.0.0.1:8787" } },
   test: {
     globals: true,
     environment: "jsdom",

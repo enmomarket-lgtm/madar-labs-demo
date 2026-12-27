@@ -133,6 +133,19 @@ Found by checking the program against what the lab has said, before the first co
 77. **Search works** by number, order, lot, supplier, code and (for the lab) coded name, without accents, in the top bar and the archive.
 78. **The report prints only what has happened:** no trial before it has begun, no end date before the approval or the decision.
 
+## Ready for a server (27 December 2026)
+
+Asked by the owner before a server is connected. Nothing here changes what the demo does; it changes what the screens rest on. The contract is in [BACKEND.md](BACKEND.md).
+
+79. **No screen knows where the data comes from.** No screen imports the invented data, the stand-in server or the HTTP client; the linter refuses it. The chemists, the departments and the proposed properties come from the server like any other list.
+80. **Who is signed in comes from the server.** Nobody signed in: the sign-in page, and nothing about the lab is asked for. The demo has nobody to sign in: it opens as the person last chosen, and its menu still offers its five people.
+81. **Where there are accounts the menu offers to sign out** instead of the demo's people. The person is signed out on screen only once the server has confirmed it; then nothing of the lab stays on screen.
+82. **A session that has ended** is noticed on the next request, a list or a change alike: the sign-in page comes up.
+83. **A refused change says why,** in the person's language: not allowed, no longer there, changed by someone else, server out of reach, server fault. After "changed by someone else" the data is asked for again.
+84. **A list that cannot be loaded says so,** with a way to ask again, instead of a page that waits for ever. What was already on screen stays.
+85. **A second implementation of the interface, over HTTP,** exists and is chosen at build time. Each of its 40 requests is checked against the agreed route, method and body; who acts is never sent.
+86. **A change made by someone else** reaches the screen through one place, whatever tells it: another tab of the browser today, the server's stream of changes tomorrow.
+
 ## How it is checked
 
 - `npm run check`: lint, type check, unit and component tests, production build.
@@ -141,4 +154,4 @@ Found by checking the program against what the lab has said, before the first co
 
 ## Not in this trial
 
-Sign-in, a server, a database, real notifications, file upload, Excel import and export (shown as simulated), keyboard shortcuts, the prototype's demo guide, a test on a real phone or tablet (the small screens were checked in a desktop browser set to their size).
+A server and a database (the screens are ready for one: criteria 79 to 86), a sign-in beyond one step, real notifications, file upload, Excel import and export (shown as simulated), keyboard shortcuts, the prototype's demo guide, a test on a real phone or tablet (the small screens were checked in a desktop browser set to their size).
