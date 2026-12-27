@@ -953,5 +953,11 @@
   "err.api.server": "Le serveur a rencontré un problème. Réessayez dans un instant.",
   "err.data.title": "Les données n’ont pas pu être chargées.",
   "err.data.other": "Ce que vous voyez est peut-être incomplet ou plus à jour.",
-  "err.data.retry": "Réessayer"
+  "err.data.retry": "Réessayer",
+  "m.uses": "Utilisée dans",
+  "ex.noneYet": "Aucune liste hebdomadaire n’a été chargée",
+  "data.title": "Données affichées",
+  "data.lab": "La liste de matières du laboratoire",
+  "data.demo": "Données de démonstration inventées",
+  "sim.tag.lab": "Essai · conservé dans ce navigateur seulement"
 }

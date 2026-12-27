@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
 import { toast } from "sonner";
 import { useSignOut } from "@/api/auth";
+import { dataset, showDataset, type Dataset } from "@/api/dataset";
 import { useMarkNoticeRead, useMaterials, useNotices, useReceipts, useSuppliers } from "@/api/hooks";
 import { useSession, type ModuleId } from "@/app/session";
 import { Code, PersonAvatar } from "@/components/lab";
@@ -141,6 +142,16 @@ export function UserMenu({ side = "top", compact, settings, className }: { side?
             </DropdownMenuRadioGroup>
             <DropdownMenuSeparator />
             <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("user.demoNote")}</p>
+            {dataset ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{t("data.title")}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={dataset} onValueChange={(next) => { if (next !== dataset) showDataset(next as Dataset); }}>
+                  <DropdownMenuRadioItem value="lab" data-set="lab">{t("data.lab")}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="demo" data-set="demo">{t("data.demo")}</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </>
+            ) : null}
           </>
         ) : (
           // signed out on this screen only once the server has ended the session; if it did not, the person is told they are still in

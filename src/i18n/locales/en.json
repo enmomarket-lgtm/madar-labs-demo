@@ -953,5 +953,11 @@
   "err.api.server": "The server had a problem. Try again in a moment.",
   "err.data.title": "The data could not be loaded.",
   "err.data.other": "What you see may be missing or out of date.",
-  "err.data.retry": "Try again"
+  "err.data.retry": "Try again",
+  "m.uses": "Used in",
+  "ex.noneYet": "No weekly list has been loaded",
+  "data.title": "Data shown",
+  "data.lab": "The lab’s own list of materials",
+  "data.demo": "Invented demo data",
+  "sim.tag.lab": "Trial · kept in this browser only"
 }

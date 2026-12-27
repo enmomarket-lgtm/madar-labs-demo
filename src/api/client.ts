@@ -1,6 +1,8 @@
+import { dataset } from "./dataset";
 import { createHttpApi } from "./http-api";
 import type { LabApi } from "./lab-api";
-import { createMockApi } from "./mock-api";
+import { createLabList } from "./lab-list";
+import { createMockApi, type MockOptions } from "./mock-api";
 
 const storage = (() => { try { return window.localStorage; } catch { return null; } })();
 
@@ -10,5 +12,8 @@ const storage = (() => { try { return window.localStorage; } catch { return null
  */
 export const LIVE = import.meta.env.VITE_API === "http";
 
+/** The lab's own list has a place of its own in the browser, and what is entered on it is kept from day to day. A change of the stored shape needs a new number here. */
+const LAB_LIST: MockOptions = { seed: () => createLabList(), key: "madar-labs-db-lab-v1", lasting: true };
+
 /** The one place that decides where data comes from. Nothing outside `src/api` imports it: the screens use the hooks. */
-export const api: LabApi = LIVE ? createHttpApi() : createMockApi({ storage, latency: import.meta.env.MODE === "test" ? 0 : 90 });
+export const api: LabApi = LIVE ? createHttpApi() : createMockApi({ storage, latency: import.meta.env.MODE === "test" ? 0 : 90, ...(dataset === "lab" ? LAB_LIST : {}) });

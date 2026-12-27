@@ -14,10 +14,16 @@ export interface MockOptions {
   now?: () => number;
   /** How long after a final result the warehouse and Purchasing are told, so a slip can be undone. */
   releaseDelay?: number;
+  /** What a first visit starts from. Without it: the invented story of the demo. */
+  seed?: (now: number) => Database;
+  /** Where in the storage the data is kept. Each set of starting data needs its own place. */
+  key?: string;
+  /** Kept from one day to the next. The demo's story is told relative to "today", so it starts again every day; what a lab entered must not. */
+  lasting?: boolean;
 }
 
 // the number changes whenever the stored shape does, so an older visit's data is never read as the new shape
-const KEY = "madar-labs-db-v5";
+const DEMO_KEY = "madar-labs-db-v5";
 /** The demo person last chosen in this browser. */
 const USER_KEY = "madar-labs-user-v1";
 /** Where that person was kept before they had a key of their own: read once, so a returning visitor stays who they were. */
@@ -36,7 +42,7 @@ const userIdOf = (name: string): RoleId | undefined => Object.values(PEOPLE).fin
 
 export function createMockApi(options: MockOptions = {}): LabApi {
   // read the clock at call time: a kept reference to Date.now would ignore a test's fixed date
-  const { storage = null, latency = 0, now = () => Date.now(), releaseDelay = 10_000 } = options;
+  const { storage = null, latency = 0, now = () => Date.now(), releaseDelay = 10_000, seed = createSeed, key: KEY = DEMO_KEY, lasting = false } = options;
   const today = () => new Date(now()).toDateString();
   let db: Database = load();
   // Who is "signed in": the demo person last chosen here. Nobody only after signing out, which the demo's own menu never offers.
@@ -68,11 +74,11 @@ export function createMockApi(options: MockOptions = {}): LabApi {
   function load(): Database {
     try {
       const raw = storage ? JSON.parse(storage.getItem(KEY) ?? "null") : null;
-      // the story is told relative to "today", so data from another day starts fresh
+      // the story is told relative to "today", so data from another day starts fresh; data that is to last has no such story
       // kept data of another shape (an older version, or a damaged copy) is not trusted: every list would fail on it
-      if (raw && raw.day === today() && LISTS.every((k) => Array.isArray(raw.db?.[k]))) return raw.db as Database;
+      if (raw && (lasting || raw.day === today()) && LISTS.every((k) => Array.isArray(raw.db?.[k]))) return raw.db as Database;
     } catch { /* unreadable storage: start fresh */ }
-    return createSeed(now());
+    return seed(now());
   }
   function persist() {
     try { storage?.setItem(KEY, JSON.stringify({ day: today(), db })); } catch { /* storage full or unavailable: the demo still works */ }
@@ -347,7 +353,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
 
     async registerReceipt(actor, d) {
       only(actor, "wh", "mgr");
-      const arrival = readArrival(d), r = blankRecord("R-0" + db.nextReceipt++, actor);
+      const arrival = readArrival(d), r = blankRecord("R-" + String(db.nextReceipt++).padStart(4, "0"), actor);
       Object.assign(r, arrival);
       r.newSupplier = isNewSupplier(r, r.supplierId);
       log(r, actor.name, r.materialId ? "log.registered" : "log.registeredUncoded");
@@ -764,6 +770,6 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       return done(db.projects[i]);
     },
 
-    async reset() { storage?.removeItem(KEY); db = createSeed(now()); undoSnaps.clear(); persist(); },
+    async reset() { storage?.removeItem(KEY); db = seed(now()); undoSnaps.clear(); persist(); },
   };
 }

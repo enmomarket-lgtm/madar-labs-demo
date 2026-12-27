@@ -62,6 +62,8 @@ export interface Material {
   /** The approved sample or the uncoded delivery this material was created from. */
   fromRecord?: string;
   tests: TestSpec[];
+  /** The finished products it goes into, in the lab's own words. From the lab's list; the screens only show it. */
+  uses?: string[];
   /** Needs a production trial before acceptance. */
   prod: boolean;
   /** Needs a stability test before acceptance. */
