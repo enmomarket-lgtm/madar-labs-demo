@@ -48,6 +48,7 @@ test.describe("the lab's own list of materials", () => {
     await page.goto("/raw/materials");
     await expect(page.getByRole("list", { name: "Materials" }).getByRole("link", { name: /Glycérine végétale/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Import from Excel" })).toBeVisible();
+    await expect(page.getByText("Demo · simulated data").first()).toBeVisible();
     await page.getByTitle("Switch demo user").click();
     await page.locator('[data-set="lab"]').click();
     await page.goto("/raw/materials");

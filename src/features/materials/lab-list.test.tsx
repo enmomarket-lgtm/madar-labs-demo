@@ -23,6 +23,12 @@ describe("beside the lab's own list", () => {
     expect(screen.queryByText(/Glycérine végétale/)).not.toBeInTheDocument();
   });
 
+  it("the screen does not call the lab's list simulated: it says where what is entered is kept", async () => {
+    await renderApp("/raw/materials", { user: "mgr" });
+    expect((await screen.findAllByText("Trial · kept in this browser only")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Demo · simulated data")).not.toBeInTheDocument();
+  });
+
   it("the picture of an Excel file of standards is not offered", async () => {
     await renderApp("/raw/materials", { user: "mgr" });
     expect(await screen.findByRole("button", { name: "New material" })).toBeInTheDocument();

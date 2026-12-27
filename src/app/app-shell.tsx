@@ -3,6 +3,7 @@ import { Archive, ArrowLeft, ChartColumn, FlaskConical, House, Inbox, Layers, Li
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { dataset } from "@/api/dataset";
 import { useDevelopments, useProjects, useReceipts } from "@/api/hooks";
 import { Alerts, LanguageMenu, SearchButton, UserMenu } from "@/app/chrome";
 import { useSession, type ModuleId } from "@/app/session";
@@ -27,7 +28,8 @@ function useModule(): ModuleId {
 export function SimTag() {
   const { t } = useTranslation(), { people } = useSession();
   if (!people.length) return null;
-  return <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground"><i className="size-1.5 rounded-full bg-warn-mark" />{t("sim.tag")}</p>;
+  // the lab's own list is not simulated; what matters there is that what is entered stays in this one browser
+  return <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground"><i className="size-1.5 rounded-full bg-warn-mark" />{t(dataset === "lab" ? "sim.tag.lab" : "sim.tag")}</p>;
 }
 
 /** An open record: on a small screen it fills the page, and the top bar leads back to its list. */
