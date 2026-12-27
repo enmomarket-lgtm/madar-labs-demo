@@ -2,9 +2,8 @@
 import { ArrowRight, Plus, RotateCw, TriangleAlert, Users, X } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useAssignSample, useCheckQuality, useDeliveries, useReceipts, useTakeNewSample, useTakeSample } from "@/api/hooks";
+import { useAssignSample, useCheckQuality, useDeliveries, useLookups, useReceipts, useTakeNewSample, useTakeSample } from "@/api/hooks";
 import type { LotInput } from "@/api/lab-api";
-import { CHEMISTS } from "@/api/seed";
 import { Assume } from "@/components/assume";
 import { Field, messageId } from "@/components/field";
 import { Banner, Count, PersonAvatar, ReceiptStatus, Section } from "@/components/lab";
@@ -158,9 +157,9 @@ export function NewSampleStage({ receipt: r, lead, onDone }: StageProps) {
 /** Stage 3: the lab manager or the deputy gives the sample to one chemist or several. The whole team still sees it. */
 export function AssignStage({ receipt: r, lead, onDone }: StageProps) {
   const { t } = useTranslation(), assign = useAssignSample();
-  const { data: receipts = [] } = useReceipts();
+  const { data: receipts = [] } = useReceipts(), chemists = useLookups().data?.chemists ?? [];
   const [to, setTo] = useState<string[]>([]), [tried, setTried] = useState(false);
-  const toggle = (name: string) => setTo((list) => (list.includes(name) ? list.filter((x) => x !== name) : CHEMISTS.filter((x) => x === name || list.includes(x))));
+  const toggle = (name: string) => setTo((list) => (list.includes(name) ? list.filter((x) => x !== name) : chemists.filter((x) => x === name || list.includes(x))));
   // a sample counts for the chemist who took it; before that, for those it was given to
   const inHand = (name: string) => receipts.filter((x) => (x.taken ? x.chemist === name : !!x.assigned?.to.includes(name)) && (["take", "testing", "trials"] as ReceiptState[]).includes(evaluate(x).state)).length;
   const names = to.join(", ");
@@ -180,7 +179,7 @@ export function AssignStage({ receipt: r, lead, onDone }: StageProps) {
         <fieldset className="flex flex-col gap-2.5" aria-describedby="as-hint">
           <legend className="mb-2.5 flex items-center gap-1.5 text-base font-bold">{t("a.title")}<Assume id="assign" /></legend>
           <div className="grid grid-cols-3 gap-3 @max-[640px]/detail:grid-cols-1">
-            {CHEMISTS.map((name, i) => { const n = inHand(name); return (
+            {chemists.map((name, i) => { const n = inHand(name); return (
               <ChoiceCard key={name} multiple name="chemist" id={`as-${i}`} value={name} checked={to.includes(name)} onChange={toggle} visual={<PersonAvatar initials={initialsOf(name)} className="size-9" />}
                 title={<bdi>{name}</bdi>} text={n ? t("a.load", { count: n }) : t("a.free")} />
             ); })}

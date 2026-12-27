@@ -1010,3 +1010,62 @@ describe("faults found before the lab's own trial, 26 December", () => {
     expect(await tab().listMaterials()).not.toHaveLength(0);
   });
 });
+
+describe("what a server answers beside the records", () => {
+  /** A browser's storage, in memory. */
+  const memory = () => { const kept = new Map<string, string>(); return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); }, removeItem: (k: string) => { kept.delete(k); } }; };
+
+  it("somebody is always signed in to the demo: the chemist at first, then the person last chosen", async () => {
+    const storage = memory(), api = createMockApi({ storage });
+    expect(await api.me()).toMatchObject({ id: "chem", name: "A. Diop" });
+    expect(await api.signIn({ username: "mgr", password: "" })).toMatchObject({ id: "mgr" });
+    expect((await api.me())?.id).toBe("mgr");
+    // the next visit starts as that person
+    expect((await createMockApi({ storage }).me())?.id).toBe("mgr");
+  });
+
+  it("a returning visitor stays who they were when that was still kept with the language", async () => {
+    const storage = memory();
+    storage.setItem("madar-labs-prefs-v1", JSON.stringify({ userId: "wh", lang: "fr", theme: "light" }));
+    expect((await createMockApi({ storage }).me())?.id).toBe("wh");
+    // the language is then saved again without the person: they are still who they were
+    storage.setItem("madar-labs-prefs-v1", JSON.stringify({ lang: "fr", theme: "light" }));
+    expect((await createMockApi({ storage }).me())?.id).toBe("wh");
+    // what is kept there may be anything: the demo still opens
+    const empty = memory();
+    empty.setItem("madar-labs-prefs-v1", "null");
+    expect((await createMockApi({ storage: empty }).me())?.id).toBe("chem");
+  });
+
+  it("refuses a person the demo does not have, and knows nobody after signing out", async () => {
+    const api = createMockApi();
+    await expect(api.signIn({ username: "nobody", password: "" })).rejects.toMatchObject({ code: "unauthorized" });
+    expect((await api.me())?.id).toBe("chem");
+    await api.signOut();
+    expect(await api.me()).toBeNull();
+  });
+
+  it("names its five people in the order of the flow, and the short lists of the forms", async () => {
+    const api = createMockApi();
+    expect((await api.listDemoPeople()).map((p) => p.id)).toEqual(["wh", "qc", "dep", "chem", "mgr"]);
+    const lookups = await api.listLookups();
+    expect(lookups.chemists).toEqual(["A. Diop", "S. Fall", "N. Kane"]);
+    expect(lookups.departments).toHaveLength(3);
+    expect(lookups.properties).toContain("pH");
+    // a copy each time: a screen cannot change the server's list
+    lookups.chemists.push("X");
+    expect((await api.listLookups()).chemists).toHaveLength(3);
+  });
+
+  it("tells when another tab changed the data, until it is told to stop; without storage there is nothing to watch", () => {
+    const api = createMockApi({ storage: memory() }), heard: string[] = [];
+    const stop = api.watch((topic) => heard.push(topic));
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v5" }));
+    window.dispatchEvent(new StorageEvent("storage", { key: "something-else" }));
+    expect(heard).toEqual(["all"]);
+    stop();
+    window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v5" }));
+    expect(heard).toEqual(["all"]);
+    expect(() => createMockApi().watch(() => undefined)()).not.toThrow();
+  });
+});

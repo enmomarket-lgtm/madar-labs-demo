@@ -1,7 +1,7 @@
 /**
  * The boundary between the screens and the data.
- * Today `createMockApi` implements it in the browser. A real back end replaces that one file;
- * the screens and the rules do not change. Every call names who acts, as a signed-in session would.
+ * `createMockApi` implements it in the browser; `createHttpApi` implements it over HTTP for a real server (docs/BACKEND.md).
+ * The screens and the rules are the same for both. Every call names who acts; a real server ignores that and reads it from the session.
  */
 import type { MaterialKind, DecisionKind, Development, Expected, ExtraTrials, Material, Notice, Person, Project, Receipt, ReceiptState, RoleId, SamplePurpose, Supplier, TestSpec } from "@/domain/types";
 
@@ -81,14 +81,50 @@ export interface NewProjectInput {
   brief: string;
 }
 
+/**
+ * Why a request was refused. The screens tell the person in their own language from this word, never from the message.
+ * `unauthorized`: nobody is signed in any more. `conflict`: someone else changed the record meanwhile.
+ * `network`: the server could not be reached. `server`: it was reached and had a fault of its own.
+ */
+export type ApiErrorCode = "forbidden" | "not_found" | "invalid" | "nothing_to_undo" | "unauthorized" | "conflict" | "too_many" | "network" | "server";
+
 export class ApiError extends Error {
-  constructor(public code: "forbidden" | "not_found" | "invalid" | "nothing_to_undo", message?: string) {
+  constructor(public code: ApiErrorCode, message?: string) {
     super(message ?? code);
     this.name = "ApiError";
   }
 }
 
+export interface SignInInput {
+  username: string;
+  password: string;
+}
+
+/** The short lists the forms offer. They are the lab's own, so they come from the server like any other data. */
+export interface Lookups {
+  /** Who can be given a sample, by the name written on the records. */
+  chemists: string[];
+  /** Where a production trial can be run. */
+  departments: string[];
+  /** Proposed for a stability test; the chemist can write any other. */
+  properties: string[];
+}
+
 export interface LabApi {
+  /** Who is signed in; null when nobody is. In the browser-only demo there is always someone: the person last chosen. */
+  me(): Promise<Person | null>;
+  /** In the browser-only demo "signing in" is choosing one of its people by their role (`username`), with no password. */
+  signIn(input: SignInInput): Promise<Person>;
+  signOut(): Promise<void>;
+  /** Demo only: the people one can be, in the order of the flow. A real server answers with none, and the menu offers to sign out instead. */
+  listDemoPeople(): Promise<Person[]>;
+  listLookups(): Promise<Lookups>;
+  /**
+   * Tells when somebody else changed the lab's data, with the kind of change ("receipts", "catalog"; any other word means everything).
+   * Never a record: what a person may see is asked for again. Answers the function that stops it.
+   */
+  watch(onChange: (topic: string) => void): () => void;
+
   listSuppliers(): Promise<Supplier[]>;
   listMaterials(): Promise<Material[]>;
   createMaterial(actor: Person, init: MaterialInit): Promise<Material>;

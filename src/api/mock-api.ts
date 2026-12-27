@@ -2,7 +2,7 @@
 import { analysts, answers, evaluate, failedTests, isLocked, isOpen, isQuantity, isUncoded, judge, latinDigits, matchExpected, testsReady, trialsPending, wantsNewSample, type Arrival, supplierOf } from "@/domain/rules";
 import type { Database, Expected, LogEntry, Material, MaterialChange, Notice, NoticeKind, Person, Receipt, RoleId, SamplePurpose, Supplier, TestSpec } from "@/domain/types";
 import { ApiError, type LabApi, type MaterialInit, type RegisterInput } from "./lab-api";
-import { CHEMISTS, createSeed, PEOPLE } from "./seed";
+import { CHEMISTS, createSeed, DEPARTMENTS, PEOPLE, PROPERTIES, ROLE_ORDER } from "./seed";
 
 type KeyValue = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -18,6 +18,10 @@ export interface MockOptions {
 
 // the number changes whenever the stored shape does, so an older visit's data is never read as the new shape
 const KEY = "madar-labs-db-v5";
+/** The demo person last chosen in this browser. */
+const USER_KEY = "madar-labs-user-v1";
+/** Where that person was kept before they had a key of their own: read once, so a returning visitor stays who they were. */
+const OLD_PREFS = "madar-labs-prefs-v1";
 /** Every list the stored data must hold to be read at all. */
 const LISTS = ["suppliers", "materials", "receipts", "expected", "developments", "projects", "notifications"] as const;
 const LAB: RoleId[] = ["mgr", "dep", "chem"];
@@ -35,6 +39,19 @@ export function createMockApi(options: MockOptions = {}): LabApi {
   const { storage = null, latency = 0, now = () => Date.now(), releaseDelay = 10_000 } = options;
   const today = () => new Date(now()).toDateString();
   let db: Database = load();
+  // Who is "signed in": the demo person last chosen here. Nobody only after signing out, which the demo's own menu never offers.
+  let who: RoleId | null = remembered();
+  function remembered(): RoleId {
+    try {
+      const own = storage?.getItem(USER_KEY), kept = own ?? (JSON.parse(storage?.getItem(OLD_PREFS) ?? "null") as { userId?: string } | null)?.userId;
+      if (kept && kept in PEOPLE) {
+        // moved to its own key at once: the old place is about to be written again without it
+        if (!own) storage?.setItem(USER_KEY, kept);
+        return kept as RoleId;
+      }
+    } catch { /* unreadable storage: the first person of the demo */ }
+    return "chem";
+  }
   /** What a step looked like before it was done, and who did it: only that person can take it back. One step can touch several lots. */
   interface Snap { before: string; notices: string; by: string; /** the records the step left behind */ touched: string[]; /** what the step changed beside the records */ restore?: () => void }
   const undoSnaps = new Map<string, Snap>();
@@ -283,6 +300,28 @@ export function createMockApi(options: MockOptions = {}): LabApi {
   const done = async <T,>(value: T): Promise<T> => { persist(); await wait(); return clone(value); };
 
   return {
+    async me() { return who ? clone(PEOPLE[who]) : null; },
+    async signIn({ username }) {
+      const person = (PEOPLE as Record<string, Person | undefined>)[username];
+      if (!person) throw new ApiError("unauthorized", "The demo has no such person");
+      who = person.id;
+      try { storage?.setItem(USER_KEY, who); } catch { /* not kept for the next visit: the demo still works */ }
+      return clone(person);
+    },
+    async signOut() {
+      who = null;
+      try { storage?.removeItem(USER_KEY); } catch { /* nothing was kept */ }
+    },
+    async listDemoPeople() { return ROLE_ORDER.map((id) => clone(PEOPLE[id])); },
+    async listLookups() { await wait(); return { chemists: [...CHEMISTS], departments: [...DEPARTMENTS], properties: [...PROPERTIES] }; },
+    watch(onChange) {
+      if (!storage || typeof window === "undefined") return () => undefined;
+      // another tab of this browser changed the data (two people side by side): the copy above is already the new one
+      const changed = (e: StorageEvent) => { if (e.key?.startsWith("madar-labs-db")) onChange("all"); };
+      window.addEventListener("storage", changed);
+      return () => window.removeEventListener("storage", changed);
+    },
+
     async listSuppliers() { releaseDue(); await wait(); return clone(db.suppliers); },
     async listMaterials() { releaseDue(); await wait(); return clone(db.materials); },
     async createMaterial(actor, init) { only(actor, "mgr"); return done(newMaterial(init, actor.name)); },

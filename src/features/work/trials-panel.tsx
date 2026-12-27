@@ -2,8 +2,7 @@
 import { ChevronDown, Plus, X } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useSaveTrials } from "@/api/hooks";
-import { DEPARTMENTS, PROPERTIES } from "@/api/seed";
+import { useLookups, useSaveTrials } from "@/api/hooks";
 import { Field, FieldMessage, NativeSelect } from "@/components/field";
 import { Section } from "@/components/lab";
 import { Segmented } from "@/components/segmented";
@@ -76,9 +75,11 @@ interface Props {
 }
 
 export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: Props) {
-  const { t } = useTranslation(), now = useNow(60_000);
+  const { t } = useTranslation(), now = useNow(60_000), { data: lookups } = useLookups();
   const miss = (k: string) => missing.includes(k);
   const p = x.prod, s = x.stab;
+  // a department that is saved stays in the list, also when the lab has since taken it out of it
+  const departments = [...new Set([...(lookups?.departments ?? []), ...(p?.dept ? [p.dept] : [])])];
   const setProd = (patch: Partial<ProductionTrial>, keep = true) => { if (p) onChange({ ...x, prod: { ...p, ...patch } }, keep); };
   const setRow = (i: number, patch: Partial<StabilityRow>, keep = true) => { if (s) onChange({ ...x, stab: { ...s, rows: s.rows.map((row, k) => (k === i ? { ...row, ...patch } : row)) } }, keep); };
   const setDays = (days: number) => { if (s) onChange({ ...x, stab: { ...s, days } }); };
@@ -153,7 +154,7 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
           ))}
         </div>
         {editable ? <div className="flex flex-wrap gap-1">
-          <datalist id="x-props">{PROPERTIES.map((p) => <option key={p} value={p} />)}</datalist>
+          <datalist id="x-props">{(lookups?.properties ?? []).map((p) => <option key={p} value={p} />)}</datalist>
           <Button type="button" variant="ghost" size="sm" className="text-primary-text" onClick={() => addRow("thermal")}><Plus aria-hidden />{t("x.addHeat")}</Button>
           <Button type="button" variant="ghost" size="sm" className="text-primary-text" onClick={() => addRow("light")}><Plus aria-hidden />{t("x.addLight")}</Button>
         </div> : null}
@@ -171,7 +172,7 @@ export function TrialsPanel({ extras: x, editable, missing, onChange, onSave }: 
                 <Field id="p-dept" label={t("x.dept")} error={miss("dept") ? t("x.required") : ""}>
                   <NativeSelect id="p-dept" value={p.dept} aria-invalid={miss("dept") || undefined} onChange={(e) => setProd({ dept: e.target.value })}>
                     <option value="">{t("w.choose")}</option>
-                    {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                    {departments.map((d) => <option key={d} value={d}>{d}</option>)}
                   </NativeSelect>
                 </Field>
                 <Field id="p-qty" label={t("x.qtySent")} error={miss("qty") ? t("x.required") : ""}>

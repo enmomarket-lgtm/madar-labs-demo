@@ -29,7 +29,7 @@ npm run e2e        # workflows and accessibility in a real browser (run `npm run
 | Folder | Holds |
 |---|---|
 | `src/domain` | Types and pure rules: judging a result against its standard, the state of a receipt, each role's work list. |
-| `src/api` | `LabApi`, the one interface between screens and data. `mock-api.ts` implements it in the browser and enforces roles like a server would. |
+| `src/api` | `LabApi`, the one interface between screens and data. `mock-api.ts` implements it in the browser and enforces roles like a server would; `http-api.ts` implements it for a real server ([what a server must answer](docs/BACKEND.md)). |
 | `src/app` | Session (person, language, theme), router, the frame around every page. |
 | `src/components` | Shared building blocks. `ui/` is shadcn/ui. |
 | `src/features` | One folder per screen: `home`, `work`, `expected` (Purchasing's weekly list), `samples` (lab samples), `materials`, `reports`, `archive`, `development`. |

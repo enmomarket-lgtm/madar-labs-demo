@@ -18,6 +18,7 @@ export const keys = {
   developments: ["developments"] as const,
   projects: ["projects"] as const,
   undo: (id: string) => ["undo", id] as const,
+  lookups: ["lookups"] as const,
 };
 
 /* ---------- reading ---------- */
@@ -46,6 +47,8 @@ export function useReceipt(id: string | undefined) {
 }
 export const useMaterials = () => useQuery({ queryKey: keys.materials, queryFn: () => api.listMaterials() });
 export const useSuppliers = () => useQuery({ queryKey: keys.suppliers, queryFn: () => api.listSuppliers() });
+/** The short lists the forms offer: chemists, departments, properties. They change rarely. */
+export const useLookups = () => useQuery({ queryKey: keys.lookups, queryFn: () => api.listLookups(), staleTime: 60_000 });
 /** Deliveries only, without the lab's own samples. */
 export function useDeliveries() {
   const q = useReceipts();

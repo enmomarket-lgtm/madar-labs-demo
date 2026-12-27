@@ -942,5 +942,16 @@
   "err.load.text": "La connexion a été coupée, ou le programme a été mis à jour pendant que cette fenêtre était ouverte. Rechargez pour continuer. Ce qui était enregistré est conservé.",
   "err.page.title": "Cette page ne répond plus",
   "err.page.text": "Rechargez pour continuer. Ce qui était enregistré est conservé. Si cela se reproduit, indiquez la page au responsable du laboratoire.",
-  "err.reload": "Recharger"
+  "err.reload": "Recharger",
+  "err.api.forbidden": "Vous n’avez pas le droit de faire cela.",
+  "err.api.not_found": "Cet enregistrement n’existe plus.",
+  "err.api.invalid": "Non enregistré : la saisie n’a pas été acceptée. Vérifiez-la.",
+  "err.api.conflict": "Quelqu’un d’autre a modifié ceci entre-temps. Les données ont été rechargées : vérifiez, puis refaites votre modification.",
+  "err.api.too_many": "Trop d’essais. Attendez un instant, puis réessayez.",
+  "err.api.nothing_to_undo": "Cette étape ne peut plus être annulée.",
+  "err.api.network": "Le serveur est injoignable. Vérifiez la connexion et réessayez.",
+  "err.api.server": "Le serveur a rencontré un problème. Réessayez dans un instant.",
+  "err.data.title": "Les données n’ont pas pu être chargées.",
+  "err.data.other": "Ce que vous voyez est peut-être incomplet ou plus à jour.",
+  "err.data.retry": "Réessayer"
 }

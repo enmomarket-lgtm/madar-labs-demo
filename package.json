@@ -9,7 +9,9 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:live": "vite --mode live",
     "build": "tsc --noEmit && vite build && node scripts/spa-fallback.mjs",
+    "build:live": "tsc --noEmit && vite build --mode live && node scripts/spa-fallback.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
