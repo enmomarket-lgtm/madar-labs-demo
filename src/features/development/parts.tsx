@@ -1,6 +1,6 @@
 /* Pieces shared by the two kinds of file: the frame of an open file, the manager's decision, the recorded decision, a dialog. */
 import { Ban, Check, RotateCcw, Square, TriangleAlert, X, type LucideIcon } from "lucide-react";
-import { useRef, useState, type ComponentProps, type FormEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { paneBar, paneBody } from "@/app/app-shell";
@@ -39,12 +39,16 @@ interface Saver<T> {
 /**
  * Saves a change to the open file. A second change made before the first answer comes back
  * starts from what was just sent, so quick steps in a row never undo each other.
+ * A change asked for later, from a message that is still on screen, starts from the file as it is by then and never from the copy
+ * that message was made with. A change that leaves the file as it is saves nothing.
  */
 export function useCommit<T>(file: T, save: Saver<T>) {
   const { t } = useTranslation();
-  const sent = useRef<T | null>(null);
+  const sent = useRef<T | null>(null), latest = useRef(file);
+  useEffect(() => { latest.current = file; });
   return (change: (from: T) => T, done?: () => void) => {
-    const next = change(sent.current ?? file);
+    const from = sent.current ?? latest.current, next = change(from);
+    if (next === from) return;
     sent.current = next;
     save.mutate(next, {
       onSuccess: done,

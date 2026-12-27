@@ -15,7 +15,7 @@ import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { answers, matchExpected, parseDate, testsReady } from "@/domain/rules";
+import { answers, isQuantity, matchExpected, parseDate, testsReady } from "@/domain/rules";
 import { UNITS, type Expected, type Material, type Receipt } from "@/domain/types";
 import { formatDate, normalize } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,7 @@ function useIssues(d: Draft) {
     if (!d.materialId) errors.material = t("n.errMaterial");
     if (d.other ? !d.supplier.trim() : !d.supplierId) errors.supplier = t(d.other ? "n.errSupplierName" : "n.errSupplier");
   }
-  if (!/^\d[\d\s.,]*$/.test(d.qty.trim())) errors.qty = t("n.errQty");
+  if (!isQuantity(d.qty)) errors.qty = t("n.errQty");
   const prod = parseDate(d.prodDate), exp = parseDate(d.expDate);
   if (d.prodDate.trim() && !prod) errors.prodDate = t("n.errDate");
   if (d.expDate.trim() && !exp) errors.expDate = t("n.errDate");
@@ -135,9 +135,11 @@ interface FormProps {
   /** What was typed before the switch to a lab sample, and where to keep it. */
   kept?: Draft;
   onKeep?: (draft: Draft) => void;
+  /** The delivery is registered: the form holds nothing to give back. */
+  onSending?: (going: boolean) => void;
 }
 
-export function ReceiveForm({ choice, correct, onClose, kept, onKeep }: FormProps) {
+export function ReceiveForm({ choice, correct, onClose, kept, onKeep, onSending }: FormProps) {
   const { t } = useTranslation(), { user } = useSession(), navigate = useNavigate();
   const { data: materials = [] } = useMaterials(), { data: suppliers = [] } = useSuppliers(), { data: receipts = [] } = useDeliveries(), { data: expected = [] } = useExpected();
   const arriving = useLocation().state as FromExpected | null;
@@ -197,7 +199,8 @@ export function ReceiveForm({ choice, correct, onClose, kept, onKeep }: FormProp
       qty: d.qty, unit: d.unit, order: d.order, prodDate: d.prodDate, expDate: d.expDate, obs: d.obs, coa: d.coa, application: d.application, expectedId: d.expectedId,
     };
     if (correct) return save.mutate({ id: correct.receipt.id, input }, { onSuccess: (r) => { toast(t("fix.done", { id: r.id }), { id: "registered" }); onClose(); } });
-    register.mutate(input, { onSuccess: (r) => { toast(t(d.uncoded ? "n.registeredUncoded" : "n.registered", { id: r.id }), { id: "registered" }); void navigate(`/raw/work/${r.id}`); } });
+    onSending?.(true);
+    register.mutate(input, { onSuccess: (r) => { toast(t(d.uncoded ? "n.registeredUncoded" : "n.registered", { id: r.id }), { id: "registered" }); void navigate(`/raw/work/${r.id}`); }, onError: () => onSending?.(false) });
   };
 
   const text = (id: "name" | "supplier" | "trade" | "maker" | "origin" | "order" | "prodDate" | "expDate" | "obs" | "application", label: string, o: { required?: boolean; dir?: "ltr" | "auto"; date?: boolean; className?: string; marks?: ReactNode; hint?: string; list?: string } = {}) => {

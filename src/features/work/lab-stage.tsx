@@ -71,7 +71,7 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
 
   const trials = useTrialsDraft(r), finish = useFinishTrials(), undo = useUndo();
   const { data: canUndo } = useCanUndo(r.id);
-  const [saves, setSaves] = useState(0), [triedTrials, setTriedTrials] = useState(false);
+  const [saves, setSaves] = useState(0), [triedTrials, setTriedTrials] = useState(false), [finishing, setFinishing] = useState(false);
   const now = useNow(1000, pending);
   const missing = triedTrials && trials.extras ? trialsMissing({ extras: trials.extras }) : [];
 
@@ -87,7 +87,9 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
       return;
     }
     setTriedTrials(false);
-    void trials.flush().then(() => finish.mutateAsync(r.id)).then((after) => { if (evaluate(after).state === "approval") announce(t("say.approval")); }).catch(() => undefined);
+    // a second press while the first is on its way would be refused, and say "not saved" about a step that worked
+    setFinishing(true);
+    void trials.flush().then(() => finish.mutateAsync(r.id)).then((after) => { if (evaluate(after).state === "approval") announce(t("say.approval")); }).catch(() => undefined).finally(() => setFinishing(false));
   };
   const nextEmpty = () => {
     const el = Array.from(document.querySelectorAll<HTMLInputElement | HTMLSelectElement>("[data-lab]")).find((x) => !x.value);
@@ -151,7 +153,7 @@ export function LabStage({ receipt: r, queues, lead, onReport }: Props) {
       {/* on a phone the chemist's button takes the bar; for anyone else the status is all the bar has to say */}
       <span className={cn("contents", works && "max-md:hidden")}><ReceiptStatus state="trials" pill /></span>
       {missing.length ? <span role="alert" className="flex items-center gap-1 text-[0.8125rem] font-medium text-bad"><TriangleAlert aria-hidden className="size-3.5" />{t("x.missing")}</span> : null}
-      {works ? <Button type="button" className={mainButton + " ms-auto"} disabled={finish.isPending} onClick={finishTrials}>{t("x.finish")}</Button> : null}
+      {works ? <Button type="button" className={mainButton + " ms-auto"} disabled={finishing || finish.isPending} onClick={finishTrials}>{t("x.finish")}</Button> : null}
     </>
   );
   else {

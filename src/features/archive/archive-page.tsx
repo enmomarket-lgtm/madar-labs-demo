@@ -12,7 +12,7 @@ import { Code, EmptyState, FileStatus, ReceiptStatus } from "@/components/lab";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { seesResults } from "@/domain/queues";
@@ -39,6 +39,24 @@ function Pick({ label, any, value, options, onChange }: { label: string; any?: s
       <SelectContent position="popper" align="start">
         {any ? <SelectItem value={ANY}>{any}</SelectItem> : null}
         {options.map(([id, text]) => <SelectItem key={id} value={id}><bdi>{text}</bdi></SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** With every system in sight a stage is chosen together with its system: the stages are not the same from one to the other. */
+function StageOfAny({ label, any, groups, onChange }: { label: string; any: string; groups: { kind: Kind; title: string; stages: [string, string][] }[]; onChange: (kind: Kind, stage: string) => void }) {
+  return (
+    <Select value={ANY} onValueChange={(v) => { const [kind, stage] = v.split(":"); if (stage) onChange(kind as Kind, stage); }}>
+      <SelectTrigger aria-label={label} className={cn(pill, "bg-card ps-4 pe-3 text-[0.8125rem] data-[size=default]:h-9")}><SelectValue /></SelectTrigger>
+      <SelectContent position="popper" align="start">
+        <SelectItem value={ANY}>{any}</SelectItem>
+        {groups.map((g) => (
+          <SelectGroup key={g.kind}>
+            <SelectLabel>{g.title}</SelectLabel>
+            {g.stages.map(([id, text]) => <SelectItem key={id} value={`${g.kind}:${id}`}><bdi>{text}</bdi></SelectItem>)}
+          </SelectGroup>
+        ))}
       </SelectContent>
     </Select>
   );
@@ -73,16 +91,18 @@ function Archive() {
   const [saved, setSaved] = useState<SavedFilter[]>(loadSavedFilters);
 
   const all = useMemo(() => buildRows(receipts.data ?? [], developments.data ?? [], projects.data ?? [], suppliers.data ?? [], materials.data ?? []), [receipts.data, developments.data, projects.data, suppliers.data, materials.data]);
-  const rows = useMemo(() => sortRows(filterRows(all, filter), sort, (kind) => t("mod." + kind)), [all, filter, sort, t]);
+  // whose turn it is: a name, or the role it waits for
+  const whoOf = useMemo(() => (r: ArchiveRow) => (r.role ? t("role." + r.role) : r.who), [t]);
+  const rows = useMemo(() => sortRows(filterRows(all, filter), sort, (kind) => t("mod." + kind), whoOf), [all, filter, sort, t, whoOf]);
   const visible = rows.slice(0, limit);
-  // a sample not taken yet is listed under the chemists it was given to, so they can be chosen too
-  const chemists = useMemo(() => [...new Set((receipts.data ?? []).flatMap((r) => (r.chemist ? [r.chemist] : r.assigned?.to ?? [])))].sort(), [receipts.data]);
+  // a sample not taken yet is listed under the chemists it was given to, so they can be chosen too; so can the chemist of a file
+  const chemists = useMemo(() => [...new Set(all.flatMap((r) => r.chemists))].sort(), [all]);
 
   const stageLabel = (kind: Kind | "", stage: string) => t((kind === "raw" || kind === "samples" || stage === "result" ? "step." : "dv.s.") + stage);
   const apply = (next: Filter, order: Sort = sort) => { setTyped(next.q); setParams(writeAddress(params, next, order), { replace: true }); };
   const set = (patch: Partial<Filter>) => apply({ ...filter, ...patch });
-  // another system has other stages and statuses, and only raw materials have a supplier, a material and a chemist
-  const setModule = (module: Kind | "") => set({ module, stage: "", state: "", ...(module === "raw" ? {} : { supplier: "", material: "", chemist: "" }) });
+  // another system has other stages and statuses, and only raw materials have a supplier and a material
+  const setModule = (module: Kind | "") => set({ module, stage: "", state: "", ...(module === "raw" ? {} : { supplier: "", material: "" }) });
   const clear = () => { apply(blankFilter()); document.getElementById("archive-q")?.focus(); };
 
   const nameOf = (s: SavedFilter) => (s.key ? t(s.key) : s.name ?? "");
@@ -114,14 +134,15 @@ function Archive() {
             options={[{ value: "all", label: t("g.allMods") }, ...KINDS.map((k) => ({ value: k, label: t("mod." + k) }))]} />
         </div>
         <div className="flex flex-wrap items-center gap-2 px-3 pb-3.5 md:px-4.5">
-          {filter.module ? <Pick label={t("g.stageLbl")} any={t("g.anyStage")} value={filter.stage} onChange={(stage) => set({ stage })} options={STAGES[filter.module].map((s) => [s, stageLabel(filter.module, s)])} /> : null}
+          {filter.module ? <Pick label={t("g.stageLbl")} any={t("g.anyStage")} value={filter.stage} onChange={(stage) => set({ stage })} options={STAGES[filter.module].map((s) => [s, stageLabel(filter.module, s)])} />
+            : <StageOfAny label={t("g.stageLbl")} any={t("g.anyStage")} onChange={(module, stage) => set({ module, stage })} groups={KINDS.map((k) => ({ kind: k, title: t("mod." + k), stages: STAGES[k].map((s) => [s, stageLabel(k, s)]) }))} />}
           <Pick label={t("g.stateLbl")} any={t("g.anyState")} value={filter.state} onChange={(state) => set({ state: state as Filter["state"] })} options={GROUPS.map((g) => [g, t("g.st." + g)])} />
           <Pick label={t("g.period")} value={filter.period} onChange={(period) => set({ period: period as Filter["period"] })} options={PERIODS.map((p) => [p, t("g." + p)])} />
           {filter.module === "raw" ? <>
             <Pick label={t("g.materialLbl")} any={t("g.anyMaterial")} value={filter.material} onChange={(material) => set({ material })} options={(materials.data ?? []).map((m) => [m.id, m.name])} />
             <Pick label={t("g.supplierLbl")} any={t("g.anySupplier")} value={filter.supplier} onChange={(supplier) => set({ supplier })} options={(suppliers.data ?? []).map((s) => [s.id, s.name])} />
-            <Pick label={t("g.chemistLbl")} any={t("g.anyChemist")} value={filter.chemist} onChange={(chemist) => set({ chemist })} options={chemists.map((c) => [c, c])} />
           </> : null}
+          <Pick label={t("g.chemistLbl")} any={t("g.anyChemist")} value={filter.chemist} onChange={(chemist) => set({ chemist })} options={chemists.map((c) => [c, c])} />
           {/* as cards the records have no column headings to press: the order is chosen here */}
           {phone ? <span className="inline-flex items-center gap-1">
             <Pick label={t("g.sort")} value={sort.key} onChange={(key) => apply(filter, nextSort(sort, key as SortKey))} options={COLUMNS.map(([key, label]) => [key, t(label)])} />
@@ -163,7 +184,7 @@ function Archive() {
                     <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[0.8125rem]">
                       {"state" in r ? <ReceiptStatus state={r.state} pill /> : <FileStatus status={r.status} />}{"used" in r && r.used ? <UsedMark /> : null}
                       <span className="inline-flex items-center gap-1.5 text-ink-2"><i aria-hidden className={cn("size-2 rounded-[3px]", MODULE_DOT[r.kind])} />{t("mod." + r.kind)} · {stageLabel(r.kind, r.stage)}</span>
-                      {r.who ? <span className="text-muted-foreground"><bdi>{r.who}</bdi></span> : null}
+                      {whoOf(r) ? <span className="text-muted-foreground"><bdi>{whoOf(r)}</bdi></span> : null}
                     </span>
                   </li>
                 ))}
@@ -194,7 +215,7 @@ function Archive() {
                     </TableCell>
                     <TableCell className="px-3 py-3 whitespace-normal"><span className="inline-flex items-center gap-1.5 whitespace-nowrap"><i aria-hidden className={cn("size-2 rounded-[3px]", MODULE_DOT[r.kind])} />{t("mod." + r.kind)}</span></TableCell>
                     <TableCell className="px-3 py-3 whitespace-normal">{stageLabel(r.kind, r.stage)}</TableCell>
-                    <TableCell className="px-3 py-3 whitespace-normal"><bdi>{r.who || "—"}</bdi></TableCell>
+                    <TableCell className="px-3 py-3 whitespace-normal"><bdi>{whoOf(r) || "—"}</bdi></TableCell>
                     <TableCell className="px-3 py-3 whitespace-normal"><span className="flex flex-col items-start gap-1">{"state" in r ? <ReceiptStatus state={r.state} pill /> : <FileStatus status={r.status} />}{"used" in r && r.used ? <UsedMark /> : null}</span></TableCell>
                   </TableRow>
                 ))}

@@ -25,7 +25,8 @@ const isLang = (x: unknown): x is Lang => x === "ar" || x === "fr" || x === "en"
 
 function initialPrefs(): Prefs {
   let saved: Partial<Prefs> = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Prefs>; } catch { /* first visit */ }
+  // a stored "null" or a bare word is no preference at all: the page must still open
+  try { const kept: unknown = JSON.parse(localStorage.getItem(KEY) ?? "{}"); if (kept && typeof kept === "object") saved = kept as Partial<Prefs>; } catch { /* first visit */ }
   const asked = new URLSearchParams(window.location.search).get("lang");
   return {
     userId: saved.userId && saved.userId in PEOPLE ? saved.userId : "chem",

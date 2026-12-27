@@ -31,8 +31,8 @@ export function useReceipts() {
     queryFn: async () => {
       const waiting = (list: Receipt[] | undefined) => list?.filter(awaitsRelease).map((r) => r.id) ?? [];
       const before = waiting(qc.getQueryData<Receipt[]>(queryKey)), now = await api.listReceipts(user), still = waiting(now);
-      // a decision was passed on meanwhile: it brought alerts, and an approved sample brought a material and perhaps a supplier
-      if (before.some((id) => !still.includes(id))) [keys.allNotices, keys.materials, keys.suppliers].forEach((key) => void qc.invalidateQueries({ queryKey: key }));
+      // a decision was passed on meanwhile: it brought alerts, an approved sample brought a material and perhaps a supplier, and it can no longer be undone
+      if (before.some((id) => !still.includes(id))) [keys.allNotices, keys.materials, keys.suppliers, ["undo"]].forEach((key) => void qc.invalidateQueries({ queryKey: key }));
       return now;
     },
     // while a final result waits to be passed on, look again every second so the countdown ends by itself

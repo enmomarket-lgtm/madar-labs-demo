@@ -934,5 +934,13 @@
   "alerts.failText": "{{test}} does not conform",
   "w.failFixTrial": "The verdict of a trial can no longer be changed here. If it is a mistake, tell the lab manager before the decision.",
   "ls.discarded": "New sample discarded",
-  "log.coaRemoved": "Certificate removed"
+  "log.coaRemoved": "Certificate removed",
+  "f.undoStep": "Undo my last step",
+  "f.undoSure": "Press again to undo",
+  "toast.undoneStep": "Step undone.",
+  "err.load.title": "This page could not be loaded",
+  "err.load.text": "The connection dropped, or the program was updated while this window was open. Reload to continue. What was saved is kept.",
+  "err.page.title": "This page stopped working",
+  "err.page.text": "Reload to continue. What was saved is kept. If it happens again, tell the lab manager which page it was.",
+  "err.reload": "Reload"
 }

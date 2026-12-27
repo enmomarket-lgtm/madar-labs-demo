@@ -21,6 +21,7 @@ import { Assume } from "@/components/assume";
 import { isGood, parseQuick, testFromLine, testsToCopy } from "@/domain/test-lines";
 import { UNITS, type LimitType, type Material, type MaterialChange, type MaterialKind, type Source, type Supplier, type TestSpec } from "@/domain/types";
 import { formatStamp } from "@/lib/format";
+import { useSaveOnLeave } from "@/lib/use-autosave";
 import { cn } from "@/lib/utils";
 import { lacks } from "./model";
 
@@ -53,6 +54,7 @@ function TextField({ label, value, onCommit, dir, className, autoFocus }: { labe
   const id = useId(), input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useDraft(value);
   const commit = () => { if (draft !== value) onCommit(draft); };
+  useSaveOnLeave(commit); // the browser's Back sends no blur
   // a moment later, because the frame moves the reading point to the page when the address changes
   useEffect(() => {
     if (!autoFocus) return;
@@ -79,6 +81,7 @@ function LimitField({ label, value, onCommit }: { label: string; value: number |
     const n = v ? v.n : null;
     if (n !== value) onCommit(n);
   };
+  useSaveOnLeave(commit); // the browser's Back sends no blur
   return (
     <div className="flex w-[130px] flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>

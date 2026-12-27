@@ -140,7 +140,7 @@ function ObservationButton({ o, test }: { o: Observation; test: TestSpec }) {
   const { t } = useTranslation();
   return (
     <button id={o.id} type="button" aria-label={t("w.obsFor", { test: test.name }) + (o.saved ? `: ${o.saved}` : "")} onClick={() => o.type(o.saved)}
-      className="-ms-1.5 flex min-h-6 items-start gap-1 rounded-md px-1.5 py-0.5 text-start text-[0.8125rem] font-normal text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+      className="-ms-1.5 flex min-h-6 items-start gap-1 rounded-md px-1.5 py-0.5 pointer-coarse:py-2 text-start text-[0.8125rem] font-normal text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
       <MessageSquareText aria-hidden className="mt-0.5 size-3.5 shrink-0" />{o.saved ? <bdi className="text-ink-2">{o.saved}</bdi> : t("w.obs")}
     </button>
   );

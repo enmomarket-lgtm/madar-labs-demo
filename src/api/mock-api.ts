@@ -1,5 +1,5 @@
 /** In-browser implementation of LabApi. It plays the part of the server: it checks who may do what, derives every verdict, and keeps the log. */
-import { analysts, answers, evaluate, failedTests, isLocked, isOpen, isUncoded, judge, matchExpected, testsReady, trialsPending, wantsNewSample, type Arrival, supplierOf } from "@/domain/rules";
+import { analysts, answers, evaluate, failedTests, isLocked, isOpen, isQuantity, isUncoded, judge, latinDigits, matchExpected, testsReady, trialsPending, wantsNewSample, type Arrival, supplierOf } from "@/domain/rules";
 import type { Database, Expected, LogEntry, Material, MaterialChange, Notice, NoticeKind, Person, Receipt, RoleId, SamplePurpose, Supplier, TestSpec } from "@/domain/types";
 import { ApiError, type LabApi, type MaterialInit, type RegisterInput } from "./lab-api";
 import { CHEMISTS, createSeed, PEOPLE } from "./seed";
@@ -18,13 +18,14 @@ export interface MockOptions {
 
 // the number changes whenever the stored shape does, so an older visit's data is never read as the new shape
 const KEY = "madar-labs-db-v5";
+/** Every list the stored data must hold to be read at all. */
+const LISTS = ["suppliers", "materials", "receipts", "expected", "developments", "projects", "notifications"] as const;
 const LAB: RoleId[] = ["mgr", "dep", "chem"];
 /** Changes to the same test or name within this time are one change in the history: from the first value to the last. */
 const ONE_SITTING = 10 * 60_000;
 const PURPOSES: SamplePurpose[] = ["new", "existing", "later"];
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const emptyResults = (tests: TestSpec[]): Receipt["results"] => Object.fromEntries(tests.map((t) => [t.id, { lab: "", sup: "", corrected: [] }]));
-const isQuantity = (text: string) => /^\d[\d\s.,]*$/.test(text.trim());
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 10);
 const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const userIdOf = (name: string): RoleId | undefined => Object.values(PEOPLE).find((p) => p.name === name)?.id;
@@ -38,13 +39,21 @@ export function createMockApi(options: MockOptions = {}): LabApi {
   interface Snap { before: string; notices: string; by: string; /** the records the step left behind */ touched: string[]; /** what the step changed beside the records */ restore?: () => void }
   const undoSnaps = new Map<string, Snap>();
   // another tab changed the data (two people side by side): take its copy, so both see the same lab
-  if (storage && typeof window !== "undefined") window.addEventListener("storage", (e) => { if (e.key === KEY) db = load(); });
+  if (storage && typeof window !== "undefined") window.addEventListener("storage", (e) => {
+    if (e.key !== KEY) return;
+    const text = (list: Receipt[]) => new Map(list.map((r) => [r.id, JSON.stringify(r)])), was = text(db.receipts);
+    db = load();
+    // a step can be taken back only while its records are as that step left them: what was done to them elsewhere since must not be lost
+    const is = text(db.receipts);
+    for (const [id, snap] of [...undoSnaps]) if (snap.touched.some((x) => was.get(x) !== is.get(x))) undoSnaps.delete(id);
+  });
 
   function load(): Database {
     try {
       const raw = storage ? JSON.parse(storage.getItem(KEY) ?? "null") : null;
       // the story is told relative to "today", so data from another day starts fresh
-      if (raw && raw.day === today()) return raw.db as Database;
+      // kept data of another shape (an older version, or a damaged copy) is not trusted: every list would fail on it
+      if (raw && raw.day === today() && LISTS.every((k) => Array.isArray(raw.db?.[k]))) return raw.db as Database;
     } catch { /* unreadable storage: start fresh */ }
     return createSeed(now());
   }
@@ -176,14 +185,14 @@ export function createMockApi(options: MockOptions = {}): LabApi {
   type Facts = Pick<Receipt, "trade" | "maker" | "origin" | "qty" | "unit" | "order" | "obs" | "coa" | "application">;
   const readFacts = (d: RegisterInput): Facts => {
     if (!isQuantity(d.qty)) throw new ApiError("invalid", "A quantity is required");
-    return { trade: d.trade.trim(), maker: d.maker.trim(), origin: d.origin.trim(), qty: d.qty.trim(), unit: d.unit, order: d.order.trim(), obs: d.obs, coa: d.coa, application: d.application.trim() };
+    return { trade: d.trade.trim(), maker: d.maker.trim(), origin: d.origin.trim(), qty: latinDigits(d.qty.trim()), unit: d.unit, order: latinDigits(d.order.trim()), obs: d.obs, coa: d.coa, application: d.application.trim() };
   };
   /** For a correction, `was` is the delivery as it stands: what was not corrected keeps the standards and the supplier it was registered with. */
   function readArrival(d: RegisterInput, was?: Receipt) {
     const facts = readFacts(d), m = db.materials.find((x) => x.id === d.materialId), typed = d.supplier.trim();
     const sameMaterial = !!was && d.materialId === was.materialId;
     const sameSupplier = sameMaterial && (d.supplierId ? d.supplierId === was.supplierId : norm(typed) === norm(db.suppliers.find((x) => x.id === was.supplierId)?.name ?? ""));
-    if (sameMaterial && sameSupplier && (m || d.name.trim())) return { ...facts, name: m ? was.name : d.name.trim(), details: m ? was.details : d.details.trim(), prodDate: d.prodDate, expDate: d.expDate };
+    if (sameMaterial && sameSupplier && (m || d.name.trim())) return { ...facts, name: m ? was.name : d.name.trim(), details: m ? was.details : d.details.trim(), prodDate: latinDigits(d.prodDate), expDate: latinDigits(d.expDate) };
     const approved = !!m?.suppliers.includes(d.supplierId);
     if (d.materialId ? !m || (!sameMaterial && !testsReady(m.tests)) || (!approved && !typed) : !d.name.trim() || !typed) throw new ApiError("invalid", "A material that has its standards, or the name of one with no code; and a supplier");
     const supplierId = approved ? d.supplierId : supplierNamed(typed, true).id;
@@ -192,7 +201,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       ...facts, ...standards, materialId: m?.id ?? "", name: m?.name ?? d.name.trim(), details: m ? "" : d.details.trim(), supplierId,
       // only the lab manager approves a supplier; the delivery goes on meanwhile, and he is asked
       otherSupplier: !!m && !m.suppliers.includes(supplierId),
-      prodDate: d.prodDate, expDate: d.expDate,
+      prodDate: latinDigits(d.prodDate), expDate: latinDigits(d.expDate),
     } satisfies Partial<Receipt>;
   }
   const isNewSupplier = (r: Receipt, supplierId: string) => !db.receipts.some((x) => x.kind === "delivery" && x.delivery !== r.delivery && x.supplierId === supplierId);
@@ -361,7 +370,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       if (!d.name.trim() || !isQuantity(d.qty)) throw new ApiError("invalid", "A sample needs a name and a quantity");
       const r = blankRecord("ECH-" + String(db.nextSample++).padStart(3, "0"), actor);
       Object.assign(r, {
-        kind: "sample", name: d.name.trim(), trade: d.trade.trim(), source: d.source.trim(), maker: d.maker.trim(), origin: d.origin.trim(), qty: d.qty.trim(), unit: d.unit, coa: d.coa,
+        kind: "sample", name: d.name.trim(), trade: d.trade.trim(), source: d.source.trim(), maker: d.maker.trim(), origin: d.origin.trim(), qty: latinDigits(d.qty.trim()), unit: d.unit, coa: d.coa,
         purpose: PURPOSES.includes(d.purpose) ? d.purpose : "later", materialKind: d.kind, obs: d.note.trim(),
       } satisfies Partial<Receipt>);
       log(r, actor.name, "log.sampleIn");
@@ -393,7 +402,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       const FACTS = ["name", "trade", "source", "maker", "origin", "qty", "unit"] as const, next: Partial<Receipt> = {};
       if (patch.kind || FACTS.some((k) => patch[k] !== undefined)) {
         if (!isOpen(evaluate(r).state) && evaluate(r).state !== "library") throw new ApiError("invalid", "A closed sample can no longer be corrected");
-        for (const k of FACTS) { const text = patch[k]; if (text !== undefined) next[k] = text.trim(); }
+        for (const k of FACTS) { const text = patch[k]; if (text !== undefined) next[k] = k === "qty" ? latinDigits(text.trim()) : text.trim(); }
         if (patch.kind) next.materialKind = patch.kind;
         if (next.name === "" || (next.qty !== undefined && !isQuantity(next.qty))) throw new ApiError("invalid", "A sample needs a name and a quantity");
       }
@@ -459,7 +468,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       if (evaluate(r).state !== "check") throw new ApiError("invalid", "This delivery is not waiting for the quality check");
       const notes = f.notes.trim(), result = f.quantity && f.packaging && f.prodDates && f.expDates ? "ok" : "remarks";
       if (result === "remarks" && !notes) throw new ApiError("invalid", "Remarks must be written");
-      const lots = f.lots.map((x) => ({ lot: x.lot.trim(), prodDate: x.prodDate.trim(), expDate: x.expDate.trim() }));
+      const lots = f.lots.map((x) => ({ lot: latinDigits(x.lot.trim()), prodDate: latinDigits(x.prodDate.trim()), expDate: latinDigits(x.expDate.trim()) }));
       if (!lots.length || lots.some((x) => !x.lot) || new Set(lots.map((x) => norm(x.lot))).size < lots.length) throw new ApiError("invalid", "Each lot needs its own number");
       const ids = lots.map((_, i) => (lots.length > 1 ? `${r.id}-${i + 1}` : r.id));
       snapshot([r], actor, ids);
@@ -501,16 +510,18 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       only(actor, "chem");
       if (evaluate(r).state !== "take" || !r.assigned) throw new ApiError("invalid", "This sample is not waiting to be received");
       const given = r.assigned.to.includes(actor.name);
-      // the sample has moved on: whoever gave it out can no longer take that step back over the chemist's head
-      dropSnap(r.id);
+      // the sample has moved on: whoever gave it out can no longer take that step back over the chemist's head.
+      // The chemist who took it by mistake can put it back, until a result is written.
+      snapshot([r], actor);
       r.taken = { by: actor.name, at: now(), code: code.trim() }; r.chemist = actor.name;
       log(r, actor.name, given ? "log.taken" : "log.takenFor", { ...(r.taken.code ? { why: r.taken.code } : {}), ...(given ? {} : { to: r.assigned.to.join(", ") }) });
       dropNotice(r.id, "assigned");
       return done(r);
     },
 
-    async setResult(actor, id, testId, field, value) {
+    async setResult(actor, id, testId, field, typed) {
       only(actor, "chem");
+      const value = latinDigits(typed); // a figure typed on an Arabic keypad is kept as the paper writes it
       const r = find(id);
       const test = r.tests.find((t) => t.id === testId), cell = r.results[testId];
       if (!test || !cell) throw new ApiError("not_found");
@@ -576,6 +587,8 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       const r = find(id);
       if (!r.extras || evaluate(r).state !== "trials") throw new ApiError("invalid");
       const before = evaluate(r);
+      // finished by mistake: the chemist can open them again, until the manager has approved or decided
+      snapshot([r], actor);
       r.extras.done = true;
       log(r, actor.name, "log.trialsDone");
       const after = settle(r, actor, before);

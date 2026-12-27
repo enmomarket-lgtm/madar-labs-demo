@@ -213,7 +213,7 @@ export function TakeStage({ receipt: r, lead, forColleague }: Omit<StageProps, "
         <Section title={t("t.title")} marks={<Assume id="assign" />}>
           <p>{t("t.text")}</p>
           <Field id="take-code" label={t("t.code")} optional className="max-w-56" marks={<Assume id="samplecode" />}>
-            <Input id="take-code" dir="ltr" autoComplete="off" className="h-9 bg-card" placeholder={t("t.codePh")} value={code} onChange={(e) => setCode(e.target.value)} />
+            <Input id="take-code" dir="ltr" autoComplete="off" className="h-9 bg-card max-md:h-11" placeholder={t("t.codePh")} value={code} onChange={(e) => setCode(e.target.value)} />
           </Field>
           <ul className="flex flex-col divide-y divide-line rounded-2xl bg-secondary px-4 py-1">
             {r.tests.map((x) => <li key={x.id} className="flex items-center justify-between gap-4 py-2"><span><bdi>{x.name}</bdi></span><span className="text-ink-2"><bdi>{rule(x)}</bdi></span></li>)}

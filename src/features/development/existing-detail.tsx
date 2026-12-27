@@ -1,6 +1,6 @@
 /* Development of an existing product: the versions of its formula side by side, each checked to add up to 100 %. */
 import { Check, Copy, RotateCcw, TriangleAlert } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { useSaveDevelopment } from "@/api/hooks";
@@ -8,9 +8,10 @@ import { useSession } from "@/app/session";
 import { Banner, Code, FileStatus, Section } from "@/components/lab";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formulaTotal } from "@/domain/rules";
+import { formulaTotal, latinDigits } from "@/domain/rules";
 import type { Development, FormulaVersion } from "@/domain/types";
 import { formatDate, formatStamp } from "@/lib/format";
+import { useSaveOnLeave } from "@/lib/use-autosave";
 import { cn } from "@/lib/utils";
 import { DecisionReport } from "./decision-report";
 import { btn, Decided, DecisionForm, Fact, Field, FieldError, FileFrame, fileSteps, useCommit, type Choice } from "./parts";
@@ -24,7 +25,7 @@ interface Typed {
   note?: string;
 }
 
-const toNumber = (text: string) => Number(text.replace(",", ".")) || 0;
+const toNumber = (text: string) => Number(latinDigits(text).replace(",", ".")) || 0;
 const valueOf = (v: FormulaVersion, group: Group, row: string) => String(v[group][row] ?? "");
 
 /** The file with the typed values placed in its latest version. */
@@ -63,7 +64,11 @@ export function ExistingDetail({ file }: { file: Development }) {
     setSendError("");
   };
   const keep = () => { if (JSON.stringify(shown) !== JSON.stringify(file)) commit((d) => withTyped(d, typed)); };
+  // the browser's Back sends no blur: a value still in its cell is saved as the page goes
+  useSaveOnLeave(() => { if (editable) keep(); });
   const backToTitle = () => title.current?.focus();
+  // the message of a new version belongs to this file: it goes with the page
+  useEffect(() => () => { toast.dismiss("version"); }, [file.id]);
 
   const addVersion = () => {
     const code = "V" + String(versions.length).padStart(2, "0");
@@ -71,15 +76,22 @@ export function ExistingDetail({ file }: { file: Development }) {
     setSendError("");
     commit((d) => {
       const now = withTyped(d, typed), from = now.versions[now.versions.length - 1];
+      if (now.versions.some((v) => v.code === code)) return now; // pressed twice: the first press already made it
       const next: FormulaVersion = { code, note: "", parts: { ...from.parts }, results: Object.fromEntries(Object.keys(from.results).map((k) => [k, ""])), createdAt: Date.now() };
       return { ...now, versions: [...now.versions, next] };
-    }, () => toast(t("dv.versionAdded", { v: code })));
+    }, () => toast(t("dv.versionAdded", { v: code }), {
+      id: "version", duration: 10_000,
+      // made by mistake: it goes again, as long as it is still the last one
+      action: { label: t("f.undo"), onClick: () => { setTyped(null); setAdded(""); commit((d) => (d.status === "testing" && d.versions.at(-1)?.code === code ? { ...d, versions: d.versions.slice(0, -1) } : d)); } },
+    }));
   };
   const send = () => {
     if (formulaTotal(last) !== 100) { setSendError("total"); return; }
     if (Object.values(last.results).some((x) => x === "")) { setSendError("results"); return; }
     commit((d) => ({ ...withTyped(d, typed), status: "decision" }), () => { toast(t("dv.sent")); backToTitle(); });
   };
+  // sent by mistake: the chemist takes the file back, as long as the manager has not decided
+  const takeBack = () => commit((d) => (d.status === "decision" ? { ...d, status: "testing" } : d), () => { toast(t("dvx.tookBack")); backToTitle(); });
   const decide = (choice: Choice, why: string) => commit(
     (d) => (choice === "more" ? { ...d, status: "testing", requests: [...(d.requests ?? []), { why: why.trim(), by: user.name, at: Date.now() }] } : { ...d, status: choice === "approve" ? "approved" : "rejected", decision: { kind: choice, why: why || t("dv.approve.s"), by: user.name, at: Date.now() } }),
     () => { toast(t("dv.decided")); backToTitle(); },
@@ -121,7 +133,10 @@ export function ExistingDetail({ file }: { file: Development }) {
           </div>
         </>
       ) : (
-        <><FileStatus status={file.status} />{file.status === "decision" && !mgr ? <span className="text-muted-foreground">{t("dv.waiting")}</span> : null}</>
+        <>
+          <FileStatus status={file.status} />{file.status === "decision" && !mgr ? <span className="text-muted-foreground">{t("dv.waiting")}</span> : null}
+          {file.status === "decision" && user.id === "chem" ? <Button type="button" variant="outline" className={cn(btn.plain, "ms-auto")} onClick={takeBack}><RotateCcw aria-hidden />{t("dvx.takeBack")}</Button> : null}
+        </>
       )}>
       {asked && file.status === "testing" ? <Banner icon={RotateCcw} tone="warn" title={t("dv.asked")}><span className="block"><bdi>{asked.why}</bdi></span><span className="block text-[0.8125rem] text-muted-foreground"><bdi>{asked.by}</bdi> · {formatStamp(asked.at)}</span></Banner> : null}
       <Decided status={file.status} decision={file.decision} />

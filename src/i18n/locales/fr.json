@@ -934,5 +934,13 @@
   "alerts.failText": "{{test}} : non conforme",
   "w.failFixTrial": "Le verdict d’un essai ne peut plus être modifié ici. En cas d’erreur, prévenez le responsable du labo avant la décision.",
   "ls.discarded": "Nouvel échantillon abandonné",
-  "log.coaRemoved": "Certificat retiré"
+  "log.coaRemoved": "Certificat retiré",
+  "f.undoStep": "Annuler ma dernière étape",
+  "f.undoSure": "Appuyez encore pour annuler",
+  "toast.undoneStep": "Étape annulée.",
+  "err.load.title": "Cette page n’a pas pu être chargée",
+  "err.load.text": "La connexion a été coupée, ou le programme a été mis à jour pendant que cette fenêtre était ouverte. Rechargez pour continuer. Ce qui était enregistré est conservé.",
+  "err.page.title": "Cette page ne répond plus",
+  "err.page.text": "Rechargez pour continuer. Ce qui était enregistré est conservé. Si cela se reproduit, indiquez la page au responsable du laboratoire.",
+  "err.reload": "Recharger"
 }

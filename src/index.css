@@ -171,6 +171,14 @@
 @media (max-width: 767.98px) and (pointer: coarse) {
   input, select, textarea { font-size: 1rem; }
 }
+/* A finger is wider than a mouse pointer: on a touch screen, phone or tablet, no small button is lower than 36px, the floor the choice chips already have.
+   It can only raise a button, never shrink one; with a mouse nothing changes. */
+@media (pointer: coarse) {
+  [data-slot="button"]:is([data-size="sm"], [data-size="xs"], [data-size="icon-sm"], [data-size="icon-xs"]) { min-height: 2.25rem; }
+  [data-slot="button"]:is([data-size="icon-sm"], [data-size="icon-xs"]) { min-width: 2.25rem; }
+  /* the "Undo" inside a message is the quickest way back from a slip, and the library draws it 24px high */
+  [data-sonner-toast][data-styled="true"] [data-button] { min-height: 2.25rem; padding-inline: 0.875rem; font-size: 0.8125rem; }
+}
 
 @layer utilities {
   @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
