@@ -1,12 +1,13 @@
 /* Who is using the program, in which language and theme. "Who" comes from the server; the rest is kept in this browser. */
-import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useBecome, useDemoPeople, useMe } from "@/api/auth";
+import { useLookups } from "@/api/hooks";
 import { useLiveUpdates } from "@/api/live";
 import type { Person } from "@/domain/types";
+// Part of the first load, small as it is: it must also come up in a window left open while a new version was put on the server,
+// when a part asked for only then would no longer be there.
+import { SignIn } from "@/features/account/sign-in";
 import i18n, { dirOf, type Lang } from "@/i18n";
-
-// only where there are accounts is this page ever needed
-const SignIn = lazy(() => import("@/features/account/sign-in").then((m) => ({ default: m.SignIn })));
 
 export type Theme = "light" | "dark";
 export type ModuleId = "raw" | "existing" | "new";
@@ -46,6 +47,8 @@ const NOBODY: Person[] = [];
 /** Mounted only while someone is signed in: what others change is then asked for again. */
 function Live({ children }: { children: ReactNode }) {
   useLiveUpdates();
+  // the short lists of the forms are asked for at once, so a form never opens without them
+  useLookups();
   return children;
 }
 
@@ -74,9 +77,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
   // i18next must already speak the right language on the first paint
   if (i18n.language !== prefs.lang) void i18n.changeLanguage(prefs.lang);
+  // "who is signed in?" got no answer; while it is asked again the page that says so stays, with the keyboard where it was
+  const unreachable = me.isError || (me.isPending && me.errorUpdateCount > 0);
   // the questions are on their way: nothing yet, rather than a page that would be taken away again
-  if (me.isPending || (user && demo.isPending)) return <div id="session-wait" aria-busy="true" className="min-h-dvh" />;
-  if (!value) return <Suspense fallback={<div aria-busy="true" className="min-h-dvh" />}><SignIn lang={prefs.lang} onLang={setLang} unreachable={me.isError} onRetry={() => void me.refetch()} /></Suspense>;
+  if ((me.isPending && !unreachable) || (user && demo.isPending)) return <div id="session-wait" aria-busy="true" className="min-h-dvh" />;
+  if (!value) return <SignIn lang={prefs.lang} onLang={setLang} unreachable={unreachable} retrying={unreachable && me.isFetching} onRetry={() => void me.refetch()} />;
   return <SessionContext.Provider value={value}><Live>{children}</Live></SessionContext.Provider>;
 }
 

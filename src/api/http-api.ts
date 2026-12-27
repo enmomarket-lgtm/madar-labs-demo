@@ -14,8 +14,23 @@ export interface HttpOptions {
   /** For tests: what sends the request. */
   fetch?: typeof fetch;
   /** For tests: what opens the stream of changes. Without one (an old browser), nothing is watched. */
-  events?: (url: string) => Pick<EventSource, "close" | "onmessage">;
+  events?: (url: string) => Pick<EventSource, "close" | "onmessage" | "onopen" | "onerror" | "readyState">;
 }
+
+/** A stream the browser has given up on (`EventSource.CLOSED`): it opens a dropped line again by itself, but not one the server refused or closed. */
+const GIVEN_UP = 2;
+/** How long to wait before such a stream is opened again. */
+const REOPEN = 15_000;
+
+// When a person last pressed a key, clicked or touched this page. The screens ask again by themselves now and then; the server
+// lets those requests keep a session alive only while someone is at the computer, so a screen left open still signs out.
+let lastInput = Date.now(), listening = false;
+function listenForInput() {
+  if (listening || typeof window === "undefined") return;
+  listening = true;
+  for (const kind of ["pointerdown", "keydown", "touchstart", "wheel"]) window.addEventListener(kind, () => { lastInput = Date.now(); }, { capture: true, passive: true });
+}
+const idleSeconds = () => String(Math.max(0, Math.round((Date.now() - lastInput) / 1000)));
 
 /** What a status means when the server's answer does not say it itself (a proxy's error page). */
 const BY_STATUS: Record<number, ApiErrorCode> = { 400: "invalid", 401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict", 422: "invalid", 429: "too_many", 502: "network", 503: "network", 504: "network" };
@@ -28,8 +43,10 @@ export function createHttpApi(options: HttpOptions = {}): LabApi {
   const base = options.base ?? import.meta.env.BASE_URL.replace(/\/$/, "") + "/api";
   const send = options.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
   const events = options.events ?? (typeof EventSource === "undefined" ? null : (url: string) => new EventSource(url));
+  listenForInput();
 
-  async function request<T>(method: Method, path: string, payload?: unknown): Promise<T> {
+  /** `read`: false where nobody reads the answer, which may then be anything, also nothing. */
+  async function request<T>(method: Method, path: string, payload?: unknown, read = true): Promise<T> {
     let res: Response;
     try {
       res = await send(base + path, {
@@ -37,14 +54,15 @@ export function createHttpApi(options: HttpOptions = {}): LabApi {
         // the session travels in a cookie of this site only
         credentials: "same-origin",
         // the server refuses a change without the first header, which a page of another site cannot add
-        headers: { "X-Requested-With": "madar", ...(payload === undefined ? {} : { "Content-Type": "application/json" }) },
+        // the second says how long nobody has touched the page: only a person at the computer keeps a session alive
+        headers: { "X-Requested-With": "madar", "X-Idle": idleSeconds(), ...(payload === undefined ? {} : { "Content-Type": "application/json" }) },
         body: payload === undefined ? undefined : JSON.stringify(payload),
       });
     } catch {
       throw new ApiError("network", "The server cannot be reached");
     }
     if (res.ok) {
-      if (res.status === 204) return undefined as T;
+      if (!read || res.status === 204 || res.status === 205) return undefined as T;
       // a page that is not the server's own answer (a proxy's, a hotel's sign-in page) must not be taken for data
       try { return (await res.json()) as T; } catch { throw new ApiError("server", "The answer could not be read"); }
     }
@@ -58,28 +76,46 @@ export function createHttpApi(options: HttpOptions = {}): LabApi {
   }
   const get = <T,>(path: string) => request<T>("GET", path);
   // every change carries a body, even an empty one, so the server always reads JSON
-  const post = <T,>(path: string, payload: unknown = {}) => request<T>("POST", path, payload);
+  const post = <T,>(path: string, payload: unknown = {}, read = true) => request<T>("POST", path, payload, read);
   const put = <T,>(path: string, payload: unknown = {}) => request<T>("PUT", path, payload);
   const patch = <T,>(path: string, payload: unknown = {}) => request<T>("PATCH", path, payload);
 
   return {
-    me: async () => (await get<{ user: Person | null }>("/auth/me")).user,
+    me: async () => {
+      try { return (await get<{ user: Person | null }>("/auth/me")).user ?? null; } catch (error) {
+        // "nobody is signed in" may also be said as a refusal: it is an answer, not a fault
+        if (error instanceof ApiError && error.code === "unauthorized") return null;
+        throw error;
+      }
+    },
     signIn: async (input) => {
       const { user } = await post<{ user: Person | null }>("/auth/login", input);
       // a server that asks for a second step (a code) needs its own screen: this client has none yet
       if (!user) throw new ApiError("forbidden", "A second sign-in step is needed");
       return user;
     },
-    signOut: async () => { await post("/auth/logout"); },
+    signOut: async () => { await post("/auth/logout", {}, false); },
     // the accounts are real: nobody is chosen from a list
     listDemoPeople: async () => [],
     listLookups: () => get<Lookups>("/lookups"),
     watch: (onChange) => {
       if (!events) return () => undefined;
-      const source = events(base + "/events");
-      // only the kind of change travels ("receipts", "catalog"), never a record: what a person may see is asked for again
-      source.onmessage = (e) => onChange(String(e.data));
-      return () => source.close();
+      let source: ReturnType<typeof events> | null = null, timer: ReturnType<typeof setTimeout> | undefined, stopped = false, gap = false;
+      const open = () => {
+        const mine = source = events(base + "/events");
+        // back after a gap: anything may have happened meanwhile
+        mine.onopen = () => { if (gap) { gap = false; onChange("all"); } };
+        // only the kind of change travels ("receipts", "catalog"), never a record: what a person may see is asked for again
+        mine.onmessage = (e) => onChange(String(e.data));
+        mine.onerror = () => {
+          gap = true;
+          if (stopped || mine.readyState !== GIVEN_UP) return;
+          mine.close();
+          timer = setTimeout(open, REOPEN);
+        };
+      };
+      open();
+      return () => { stopped = true; clearTimeout(timer); source?.close(); };
     },
 
     listSuppliers: () => get<Supplier[]>("/suppliers"),
@@ -115,7 +151,7 @@ export function createHttpApi(options: HttpOptions = {}): LabApi {
     importExpected: async (_actor, rows) => (await post<{ added: number }>("/expected/import", { rows })).added,
 
     listNotices: () => get<Notice[]>("/notices"),
-    markNoticeRead: async (id) => { await post(`/notices/${seg(id)}/read`); },
+    markNoticeRead: async (id) => { await post(`/notices/${seg(id)}/read`, {}, false); },
 
     listDevelopments: () => get<Development[]>("/developments"),
     saveDevelopment: (_actor, development) => put<Development>(`/developments/${seg(development.id)}`, development),

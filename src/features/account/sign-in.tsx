@@ -22,10 +22,12 @@ interface Props {
   onLang: (lang: Lang) => void;
   /** The question "who is signed in?" got no answer at all. */
   unreachable?: boolean;
+  /** It is being asked again. */
+  retrying?: boolean;
   onRetry?: () => void;
 }
 
-export function SignIn({ lang, onLang, unreachable, onRetry }: Props) {
+export function SignIn({ lang, onLang, unreachable, retrying, onRetry }: Props) {
   const { t } = useTranslation(), signIn = useSignIn();
   const [form, setForm] = useState({ username: "", password: "" }), [tried, setTried] = useState(false);
   const missing = { username: tried && !form.username.trim(), password: tried && !form.password };
@@ -36,8 +38,10 @@ export function SignIn({ lang, onLang, unreachable, onRetry }: Props) {
     const first = !form.username.trim() ? "username" : !form.password ? "password" : null;
     if (first) { document.getElementById(`in-${first}`)?.focus(); return; }
     // a refusal leaves both fields as typed, with the caret where the mistake most often is
-    signIn.mutate({ username: form.username.trim(), password: form.password }, { onError: () => (document.getElementById("in-password") as HTMLInputElement | null)?.select() });
+    signIn.mutate({ username: form.username.trim(), password: form.password }, { onError: () => { const field = document.getElementById("in-password") as HTMLInputElement | null; field?.focus(); field?.select(); } });
   };
+  // the refusal is about both fields, so it is read out with either
+  const told = (id: string, wrong: boolean) => [messageId(id, wrong), signIn.isError ? "in-refused" : undefined].filter(Boolean).join(" ") || undefined;
   return (
     <main className="grid min-h-dvh place-items-center bg-background p-4">
       <div className="flex w-full max-w-sm flex-col gap-5 rounded-[18px] bg-card p-6 shadow-panel">
@@ -46,7 +50,8 @@ export function SignIn({ lang, onLang, unreachable, onRetry }: Props) {
           <div role="alert" className="flex flex-col gap-3">
             <h1 className="text-lg font-semibold">{t("acc.in.down")}</h1>
             <p className="text-sm text-ink-2">{t("acc.in.downText")}</p>
-            <Button type="button" className="h-11 rounded-full" onClick={onRetry}><RotateCw aria-hidden />{t("acc.in.retry")}</Button>
+            {/* not switched off while it asks: the keyboard would lose its place */}
+            <Button type="button" className="h-11 rounded-full aria-disabled:opacity-60" aria-disabled={retrying || undefined} onClick={retrying ? undefined : onRetry}><RotateCw aria-hidden className={retrying ? "animate-spin motion-reduce:animate-none" : undefined} />{t("acc.in.retry")}</Button>
           </div>
         ) : (
           <form onSubmit={submit} noValidate className="flex flex-col gap-4">
@@ -56,13 +61,13 @@ export function SignIn({ lang, onLang, unreachable, onRetry }: Props) {
             </div>
             <Field id="in-username" label={t("acc.in.username")} error={missing.username ? t("acc.err.username") : undefined}>
               <Input id="in-username" name="username" dir="auto" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} autoFocus className="h-11"
-                value={form.username} onChange={set("username")} aria-invalid={missing.username || undefined} aria-describedby={messageId("in-username", missing.username)} />
+                value={form.username} onChange={set("username")} aria-invalid={missing.username || undefined} aria-describedby={told("in-username", missing.username)} />
             </Field>
             <Field id="in-password" label={t("acc.in.password")} error={missing.password ? t("acc.err.password") : undefined}>
               <Input id="in-password" name="password" type="password" dir="ltr" autoComplete="current-password" className="h-11"
-                value={form.password} onChange={set("password")} aria-invalid={missing.password || undefined} aria-describedby={messageId("in-password", missing.password)} />
+                value={form.password} onChange={set("password")} aria-invalid={missing.password || undefined} aria-describedby={told("in-password", missing.password)} />
             </Field>
-            {signIn.isError ? <p role="alert" className="text-[0.8125rem] font-medium text-bad">{t(problemKey(signIn.error))}</p> : null}
+            {signIn.isError ? <p id="in-refused" role="alert" className="text-[0.8125rem] font-medium text-bad">{t(problemKey(signIn.error))}</p> : null}
             <Button type="submit" disabled={signIn.isPending} className="mt-1 h-11 rounded-full">{t("acc.in.submit")}</Button>
           </form>
         )}

@@ -8,10 +8,13 @@ import { api, LIVE } from "./client";
 /** With a real server the lab is shared: coming back to the window is a good moment to look at it again. */
 export const refetchOnReturn = LIVE;
 
-/** What to ask again after each kind of change: the first part of the query keys. Any other word means everything. */
+/**
+ * What to ask again after each kind of change: the first part of the query keys. Any other word ("catalog", "all") means everything.
+ * "receipts": a step on a delivery or a sample. It can bring alerts, tick off Purchasing's list, and an approved sample brings
+ * a material and perhaps a supplier. A change to a material or a file can reach anything, so it has no shorter list.
+ */
 const AFFECTED: Record<string, string[]> = {
-  receipts: ["receipts", "notices", "undo", "expected"],
-  catalog: ["materials", "suppliers", "lookups", "developments", "projects", "expected"],
+  receipts: ["receipts", "notices", "undo", "expected", "materials", "suppliers"],
 };
 
 /** Mounted while a person is signed in. Several changes in a row are answered with one round of questions. */

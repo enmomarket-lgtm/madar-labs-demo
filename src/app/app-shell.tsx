@@ -23,8 +23,10 @@ function useModule(): ModuleId {
   return here ?? last;
 }
 
+/** Said by the browser-only demo alone: with a server the data is the lab's own. */
 export function SimTag() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(), { people } = useSession();
+  if (!people.length) return null;
   return <p className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground"><i className="size-1.5 rounded-full bg-warn-mark" />{t("sim.tag")}</p>;
 }
 

@@ -2,7 +2,6 @@
 import { Ban, Check, RotateCcw, Square, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { paneBar, paneBody } from "@/app/app-shell";
 import { Banner, Code } from "@/components/lab";
 import { Tracker, type TrackerStep } from "@/components/tracker";
@@ -43,7 +42,6 @@ interface Saver<T> {
  * that message was made with. A change that leaves the file as it is saves nothing.
  */
 export function useCommit<T>(file: T, save: Saver<T>) {
-  const { t } = useTranslation();
   const sent = useRef<T | null>(null), latest = useRef(file);
   useEffect(() => { latest.current = file; });
   return (change: (from: T) => T, done?: () => void) => {
@@ -52,7 +50,6 @@ export function useCommit<T>(file: T, save: Saver<T>) {
     sent.current = next;
     save.mutate(next, {
       onSuccess: done,
-      onError: () => toast.error(t("dvx.saveErr")),
       onSettled: () => { if (sent.current === next) sent.current = null; },
     });
   };

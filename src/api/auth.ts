@@ -1,6 +1,6 @@
 /* Who is signed in. With the stand-in server "signing in" is choosing one of its demo people; with a real one it is a name and a password. */
 import { useCallback } from "react";
-import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type Query, type QueryClient } from "@tanstack/react-query";
 import type { Person } from "@/domain/types";
 import { api } from "./client";
 import type { SignInInput } from "./lab-api";
@@ -16,10 +16,25 @@ const demoKey = ["demo-people"] as const;
 /** A form that says what went wrong beside its own field asks for quiet: the general "not saved" message stays away. */
 export const quiet = { meta: { quiet: true } } as const;
 
-/** What one person saw must not be shown to the next one at the same computer. */
+/** Everything about the lab; not who is signed in, nor whether this is the demo. */
+const lab = (q: Query) => q.queryKey[0] !== meKey[0] && q.queryKey[0] !== demoKey[0];
+
+/** What one person saw, and sent, must not be there for the next one at the same computer. */
 export function forgetEverythingBut(qc: QueryClient, user: Person | null) {
-  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== meKey[0] && q.queryKey[0] !== demoKey[0] });
-  qc.setQueryData(meKey, user);
+  if (user) {
+    // nobody was signed in, so no screen is up to ask again for what is dropped
+    qc.removeQueries({ predicate: lab });
+    qc.setQueryData(meKey, user);
+    return;
+  }
+  // First the screens go, then what they showed: dropped under them, every list would be asked for once more on the way out.
+  qc.setQueryData(meKey, null);
+  void qc.cancelQueries({ predicate: lab });
+  setTimeout(() => {
+    if (qc.getQueryData(meKey) !== null) return;
+    qc.removeQueries({ predicate: lab });
+    qc.getMutationCache().clear();
+  }, 0);
 }
 
 /** Who is signed in: null when nobody is. Asked once; a refusal of any other request ("unauthorized") empties it. */
@@ -27,7 +42,8 @@ export const useMe = () => useQuery({ queryKey: meKey, queryFn: () => api.me(), 
 
 export function useSignIn() {
   const qc = useQueryClient();
-  return useMutation({ ...quiet, mutationFn: (input: SignInInput) => api.signIn(input), onSuccess: (user) => forgetEverythingBut(qc, user) });
+  // gcTime: what was sent holds the password, so it is dropped as soon as the page that sent it is gone
+  return useMutation({ ...quiet, gcTime: 0, mutationFn: (input: SignInInput) => api.signIn(input), onSuccess: (user) => forgetEverythingBut(qc, user) });
 }
 
 export function useSignOut() {
