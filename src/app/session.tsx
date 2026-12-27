@@ -81,7 +81,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const unreachable = me.isError || (me.isPending && me.errorUpdateCount > 0);
   // the questions are on their way: nothing yet, rather than a page that would be taken away again
   if ((me.isPending && !unreachable) || (user && demo.isPending)) return <div id="session-wait" aria-busy="true" className="min-h-dvh" />;
-  if (!value) return <SignIn lang={prefs.lang} onLang={setLang} unreachable={unreachable} retrying={unreachable && me.isFetching} onRetry={() => void me.refetch()} />;
+  if (!value) return <SignIn lang={prefs.lang} onLang={setLang} unreachable={unreachable} retrying={unreachable && me.isFetching} tries={me.errorUpdateCount} onRetry={() => void me.refetch()} />;
   return <SessionContext.Provider value={value}><Live>{children}</Live></SessionContext.Provider>;
 }
 

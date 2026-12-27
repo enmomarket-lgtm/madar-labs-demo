@@ -2,8 +2,9 @@
 /* With the stand-in server that is another tab of this browser; with a real one it is the server's stream of changes. */
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { meKey } from "./auth";
+import { forgetEverythingBut, meKey } from "./auth";
 import { api, LIVE } from "./client";
+import { STREAM_REFUSED } from "./lab-api";
 
 /** With a real server the lab is shared: coming back to the window is a good moment to look at it again. */
 export const refetchOnReturn = LIVE;
@@ -29,7 +30,17 @@ export function useLiveUpdates() {
       // who is signed in is never asked again because of someone else's work
       void client.invalidateQueries({ predicate: (q) => (all ? q.queryKey[0] !== meKey[0] : roots.has(String(q.queryKey[0]))) });
     };
-    const stop = api.watch((topic) => { waiting.add(topic); window.clearTimeout(timer); timer = window.setTimeout(flush, 100); });
-    return () => { window.clearTimeout(timer); stop(); };
+    let mounted = true;
+    // The server will not say what changes any more. If that is because the session has ended, this screen may be one nobody
+    // is at: it must not go on showing the lab. No answer (a server that is only restarting) says nothing, and the screen stays.
+    const whoIsSignedIn = async () => {
+      const who = await api.me().catch(() => undefined);
+      if (mounted && who === null) forgetEverythingBut(client, null);
+    };
+    const stop = api.watch((topic) => {
+      if (topic === STREAM_REFUSED) { void whoIsSignedIn(); return; }
+      waiting.add(topic); window.clearTimeout(timer); timer = window.setTimeout(flush, 100);
+    });
+    return () => { mounted = false; window.clearTimeout(timer); stop(); };
   }, [client]);
 }

@@ -24,10 +24,12 @@ interface Props {
   unreachable?: boolean;
   /** It is being asked again. */
   retrying?: boolean;
+  /** How many times it got no answer. */
+  tries?: number;
   onRetry?: () => void;
 }
 
-export function SignIn({ lang, onLang, unreachable, retrying, onRetry }: Props) {
+export function SignIn({ lang, onLang, unreachable, retrying, tries, onRetry }: Props) {
   const { t } = useTranslation(), signIn = useSignIn();
   const [form, setForm] = useState({ username: "", password: "" }), [tried, setTried] = useState(false);
   const missing = { username: tried && !form.username.trim(), password: tried && !form.password };
@@ -38,7 +40,13 @@ export function SignIn({ lang, onLang, unreachable, retrying, onRetry }: Props) 
     const first = !form.username.trim() ? "username" : !form.password ? "password" : null;
     if (first) { document.getElementById(`in-${first}`)?.focus(); return; }
     // a refusal leaves both fields as typed, with the caret where the mistake most often is
-    signIn.mutate({ username: form.username.trim(), password: form.password }, { onError: () => { const field = document.getElementById("in-password") as HTMLInputElement | null; field?.focus(); field?.select(); } });
+    const from = document.activeElement;
+    signIn.mutate({ username: form.username.trim(), password: form.password }, { onError: () => {
+      const field = document.getElementById("in-password") as HTMLInputElement | null, now = document.activeElement;
+      // gone somewhere else while the answer was on its way (back to the name): the keyboard stays there
+      if (now && now !== from && now !== document.body && now.isConnected) return;
+      field?.focus(); field?.select();
+    } });
   };
   // the refusal is about both fields, so it is read out with either
   const told = (id: string, wrong: boolean) => [messageId(id, wrong), signIn.isError ? "in-refused" : undefined].filter(Boolean).join(" ") || undefined;
@@ -47,9 +55,12 @@ export function SignIn({ lang, onLang, unreachable, retrying, onRetry }: Props) 
       <div className="flex w-full max-w-sm flex-col gap-5 rounded-[18px] bg-card p-6 shadow-panel">
         <Logo className="w-[96px]" />
         {unreachable ? (
-          <div role="alert" className="flex flex-col gap-3">
-            <h1 className="text-lg font-semibold">{t("acc.in.down")}</h1>
-            <p className="text-sm text-ink-2">{t("acc.in.downText")}</p>
+          <div className="flex flex-col gap-3">
+            {/* put on the page anew after each try that failed, so it is read out anew; the button is not part of it and keeps the keyboard */}
+            <div key={tries} role="alert" className="flex flex-col gap-3">
+              <h1 className="text-lg font-semibold">{t("acc.in.down")}</h1>
+              <p className="text-sm text-ink-2">{t("acc.in.downText")}</p>
+            </div>
             {/* not switched off while it asks: the keyboard would lose its place */}
             <Button type="button" className="h-11 rounded-full aria-disabled:opacity-60" aria-disabled={retrying || undefined} onClick={retrying ? undefined : onRetry}><RotateCw aria-hidden className={retrying ? "animate-spin motion-reduce:animate-none" : undefined} />{t("acc.in.retry")}</Button>
           </div>

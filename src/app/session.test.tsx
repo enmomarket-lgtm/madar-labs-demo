@@ -5,10 +5,11 @@ import { act, renderHook, screen, waitFor, within } from "@testing-library/react
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useSignIn } from "@/api/auth";
+import { forgetEverythingBut, meKey, useSignIn } from "@/api/auth";
 import { api } from "@/api/client";
 import { ApiError } from "@/api/lab-api";
 import { PEOPLE } from "@/api/seed";
+import { createClient } from "@/app/providers";
 import { renderApp } from "@/test/render";
 
 afterEach(() => { vi.restoreAllMocks(); onlineManager.setOnline(true); });
@@ -65,6 +66,21 @@ describe("signing in, where there are accounts", () => {
     await waitFor(() => expect(screen.getByLabelText("Password")).toHaveFocus());
   });
 
+  it("leaves the keyboard where the person went while the answer was on its way", async () => {
+    withAccounts();
+    const { user } = await renderApp("/");
+    let refuse: () => void = () => undefined;
+    vi.spyOn(api, "signIn").mockReturnValue(new Promise((_, fail) => { refuse = () => fail(new ApiError("unauthorized")); }));
+    await user.type(await screen.findByLabelText("Username"), "f.hadad");
+    await user.type(screen.getByLabelText("Password"), "secret");
+    await user.click(screen.getByRole("button", { name: "Sign in" }));
+    // they saw the slip in the name and went back to it
+    await user.click(screen.getByLabelText("Username"));
+    await act(async () => { refuse(); });
+    await screen.findByRole("alert");
+    expect(screen.getByLabelText("Username")).toHaveFocus();
+  });
+
   it("says a server out of reach beside the form too; the general message is for the lab's records, not for this form", async () => {
     withAccounts();
     const general = vi.spyOn(toast, "error");
@@ -102,6 +118,19 @@ describe("signing in, where there are accounts", () => {
     await act(async () => { answer(null); });
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
   });
+
+  it("says it again when asking again fails again, without taking the keyboard off the button", async () => {
+    vi.spyOn(api, "listDemoPeople").mockResolvedValue([]);
+    vi.spyOn(api, "me").mockRejectedValue(new ApiError("network"));
+    const { user } = await renderApp("/");
+    await screen.findByRole("heading", { name: "The server cannot be reached" }, { timeout: 8000 });
+    const first = screen.getByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    // a screen reader reads what is put on the page, not what stays: the same words are put there again
+    await waitFor(() => expect(screen.getByRole("alert")).not.toBe(first), { timeout: 8000 });
+    expect(screen.getByRole("alert")).toHaveTextContent("The server cannot be reached");
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveFocus();
+  }, 20_000);
 
   it("offers to sign out instead of the demo's people, and leaves nothing of the lab on screen afterwards", async () => {
     withAccounts("chem");
@@ -154,12 +183,62 @@ describe("signing in, where there are accounts", () => {
     await renderApp("/raw/work/R-0412");
     await screen.findByRole("heading", { level: 2, name: /Sodium lauryl éther sulfate/ });
     const refused = vi.spyOn(api, "listReceipts").mockRejectedValue(new ApiError("unauthorized"));
+    // nothing may say "the data could not be loaded" on the way out: it was not a fault
+    const said: string[] = [];
+    const watcher = new MutationObserver(() => { const text = document.querySelector("[role=alert]")?.textContent; if (text) said.push(text); });
+    watcher.observe(document.body, { childList: true, subtree: true });
     // someone else changed the lab: the list is asked for again, and this time it is refused
     act(() => { window.dispatchEvent(new StorageEvent("storage", { key: "madar-labs-db-v5" })); });
     expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
     // refused once is enough: it is not asked a second time on the way out
     await new Promise((r) => setTimeout(r, 50));
+    watcher.disconnect();
     expect(refused).toHaveBeenCalledTimes(1);
+    expect(said).toEqual([]);
+  });
+
+  it("clears a screen nobody is at once the session has ended: a refused stream of changes makes the page ask who is signed in", async () => {
+    const me = withAccounts("chem");
+    let tell: (topic: string) => void = () => undefined;
+    const stop = vi.fn();
+    vi.spyOn(api, "watch").mockImplementation((onChange) => { tell = onChange; return stop; });
+    await renderApp("/raw/work/R-0412");
+    await screen.findByRole("heading", { level: 2, name: /Sodium lauryl éther sulfate/ });
+    const receipts = vi.spyOn(api, "listReceipts"), asked = me.mock.calls.length;
+    // the server is only restarting: no answer says nothing, and the screen stays
+    me.mockRejectedValue(new ApiError("network"));
+    act(() => tell("refused"));
+    await waitFor(() => expect(me).toHaveBeenCalledTimes(asked + 1));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(screen.getByRole("heading", { level: 2, name: /Sodium lauryl éther sulfate/ })).toBeInTheDocument();
+    // still the same person: nothing is asked again for it
+    me.mockResolvedValue(PEOPLE.chem);
+    act(() => tell("refused"));
+    await waitFor(() => expect(me).toHaveBeenCalledTimes(asked + 2));
+    await new Promise((r) => setTimeout(r, 150));
+    expect(receipts).not.toHaveBeenCalled();
+    // the session has ended: the sign-in page, with nothing of the lab left, and nobody listening any more
+    me.mockResolvedValue(null);
+    act(() => tell("refused"));
+    expect(await screen.findByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.queryByText(/Sodium lauryl éther sulfate/)).not.toBeInTheDocument();
+    expect(stop).toHaveBeenCalled();
+  });
+
+  it("a change still on its way when its sender's session ended does not throw the next person out", async () => {
+    const client = createClient();
+    client.setQueryData(meKey, PEOPLE.chem);
+    const said = vi.spyOn(toast, "error");
+    let refuse: () => void = () => undefined;
+    const sent = client.getMutationCache().build(client, { mutationFn: () => new Promise((_, fail) => { refuse = () => fail(new ApiError("unauthorized")); }) }).execute(undefined).catch(() => undefined);
+    forgetEverythingBut(client, null);
+    await new Promise((r) => setTimeout(r, 10));
+    forgetEverythingBut(client, PEOPLE.mgr);
+    refuse();
+    await sent;
+    await new Promise((r) => setTimeout(r, 10));
+    expect(client.getQueryData(meKey)).toEqual(PEOPLE.mgr);
+    expect(said).not.toHaveBeenCalled();
   });
 });
 
@@ -230,13 +309,50 @@ describe("a list that cannot be loaded", () => {
     // asked again: the message stays, with the keyboard on its button, until there is an answer
     let answer: () => void = () => undefined;
     list.mockReturnValue(new Promise((_, fail) => { answer = () => fail(new ApiError("network")); }));
-    await user.click(within(alert).getByRole("button", { name: "Try again" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("The data could not be loaded.");
-    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Try again" })).toHaveFocus();
+    const again = screen.getByRole("button", { name: "Try again" });
+    await user.click(again);
+    expect(screen.getByRole("alert")).toBe(alert);
+    expect(again).toHaveFocus();
+    expect(again).toHaveAttribute("aria-disabled", "true");
     await act(async () => { answer(); });
-    expect(await screen.findByRole("alert")).toHaveTextContent("The server cannot be reached.");
+    // failed again: the same words are put on the page anew, so they are read out anew; the button is the same one
+    await waitFor(() => expect(screen.getByRole("alert")).not.toBe(alert));
+    expect(screen.getByRole("alert")).toHaveTextContent("The server cannot be reached.");
+    expect(screen.getByRole("button", { name: "Try again" })).toBe(again);
+    expect(again).toHaveFocus();
     list.mockRestore();
-    await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Try again" }));
+    await user.click(again);
+    expect(await screen.findByRole("link", { name: /R-0412/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    // the message and its button are gone: the keyboard goes on to what was loaded
+    await waitFor(() => expect(document.getElementById("content")).toHaveFocus());
+  });
+
+  it("asked again, it does not take the keyboard from where the person went meanwhile", async () => {
+    const real = api.listReceipts;
+    const list = vi.spyOn(api, "listReceipts").mockRejectedValue(new ApiError("network"));
+    const { user } = await renderApp("/raw/work");
+    await screen.findByRole("alert");
+    // the next answer is slow, and good
+    let answer: () => void = () => undefined;
+    list.mockImplementation((...args) => new Promise((ok) => { answer = () => ok(real(...args)); }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    // meanwhile the person goes on to something else on the page
+    const elsewhere = screen.getAllByRole("link")[0];
+    elsewhere.focus();
+    await act(async () => { answer(); });
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+    await new Promise((r) => setTimeout(r, 100));
+    expect(elsewhere).toHaveFocus();
+  });
+
+  it("loads by itself when the connection comes back", async () => {
+    const list = vi.spyOn(api, "listReceipts").mockRejectedValue(new ApiError("network"));
+    await renderApp("/raw/work");
+    await screen.findByRole("alert");
+    list.mockRestore();
+    act(() => { onlineManager.setOnline(false); });
+    act(() => { onlineManager.setOnline(true); });
     expect(await screen.findByRole("link", { name: /R-0412/ })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });

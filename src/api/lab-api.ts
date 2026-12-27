@@ -86,6 +86,9 @@ export interface NewProjectInput {
  * `unauthorized`: nobody is signed in any more. `conflict`: someone else changed the record meanwhile.
  * `network`: the server could not be reached. `server`: it was reached and had a fault of its own.
  */
+/** Said by `watch` when the server will not tell it about changes any more: the session may have ended. The screen then asks who is signed in. */
+export const STREAM_REFUSED = "refused";
+
 export type ApiErrorCode = "forbidden" | "not_found" | "invalid" | "nothing_to_undo" | "unauthorized" | "conflict" | "too_many" | "network" | "server";
 
 export class ApiError extends Error {
@@ -121,7 +124,8 @@ export interface LabApi {
   listLookups(): Promise<Lookups>;
   /**
    * Tells when somebody else changed the lab's data, with the kind of change ("receipts", "catalog"; any other word means everything).
-   * Never a record: what a person may see is asked for again. Answers the function that stops it.
+   * Never a record: what a person may see is asked for again. One word is not a change: `STREAM_REFUSED`.
+   * Answers the function that stops it.
    */
   watch(onChange: (topic: string) => void): () => void;
 

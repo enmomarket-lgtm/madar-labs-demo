@@ -34,7 +34,10 @@ A server that answers the routes below needs no change in any screen.
 
   The message is for the log, not for the screen: the screen says it in the person's language, from the code (`src/api/errors.ts`).
 - **Answers:** a change to a record answers with the whole record as that person may see it. The screen puts it in place at once and asks for nothing else.
-- **Changes by someone else:** `GET /events` is a stream (`text/event-stream`). Each message is one word. `receipts`: a step on a delivery or a sample; the screen asks again for the records, the alerts, Purchasing's list, the materials and the suppliers. Any other word (`catalog`, `all`): everything. No record travels this way (`src/api/live.ts`). A stream that ends is opened again: by the browser, or after 15 seconds when the server refused or closed it. After any gap the screen asks for everything again.
+- **Changes by someone else:** `GET /events` is a stream (`text/event-stream`). Each message is one word. `receipts`: a step on a delivery or a sample; the screen asks again for the records, the alerts, Purchasing's list, the materials and the suppliers. Any other word (`catalog`, `all`): everything. No record travels this way (`src/api/live.ts`).
+  - **A sign of life:** send `event: beat` at least every 25 seconds. An open stream silent for 40 seconds is taken for one that a proxy is holding back: it is opened again and everything is asked again. A server that sends no beat is therefore asked for everything every 40 seconds.
+  - **A stream that ends** is opened again by the browser. After any gap the screen asks for everything again.
+  - **A stream that is refused** (any status but 200) is opened again after 15 seconds. The screen also asks `GET /auth/me` at once: if nobody is signed in any more, the sign-in page comes up and nothing of the lab stays on screen. This is how a screen nobody is at is cleared once its session has ended, so end the stream when the session ends and refuse the next one.
 
 ## Routes
 
@@ -42,9 +45,9 @@ A server that answers the routes below needs no change in any screen.
 
 | Function | Request | Body | Answer | In PR 4 |
 |---|---|---|---|---|
-| `me` | `GET /auth/me` | | `{ user }`, `null` when nobody is signed in (a 401 is read the same way) | yes |
+| `me` | `GET /auth/me` | | `{ user }`; `{ user: null }` when nobody is signed in (a 401 is read the same way) | yes |
 | `signIn` | `POST /auth/login` | `{ username, password }` | `{ user }` | yes |
-| `signOut` | `POST /auth/logout` | `{}` | anything, also nothing | yes |
+| `signOut` | `POST /auth/logout` | `{}` | any JSON, or nothing | yes |
 | `listLookups` | `GET /lookups` | | `{ chemists, departments, properties }` | yes, without `properties` |
 | `watch` | `GET /events` | | stream | yes |
 | `listSuppliers` | `GET /suppliers` | | `Supplier[]` | yes |
@@ -77,7 +80,7 @@ A server that answers the routes below needs no change in any screen.
 | `listExpected` | `GET /expected` | | `Expected[]` | **no** |
 | `importExpected` | `POST /expected/import` | `{ rows }` | `{ added }` | **no** |
 | `listNotices` | `GET /notices` | | `Notice[]`, this person's | yes |
-| `markNoticeRead` | `POST /notices/:id/read` | `{}` | anything, also nothing | yes |
+| `markNoticeRead` | `POST /notices/:id/read` | `{}` | any JSON, or nothing | yes |
 | `listDevelopments` | `GET /developments` | | `Development[]` | yes |
 | `saveDevelopment` | `PUT /developments/:id` | `Development` | `Development` | yes |
 | `listProjects` | `GET /projects` | | `Project[]` | yes |
@@ -106,3 +109,4 @@ Each of these works with a server as it is, but will want to move. None is hidde
 | 8 | The import of standards from Excel is a picture of it: fixed rows for two invented materials. | `features/materials/model.ts` | Needs a real file and a route. |
 | 9 | Sign-in is one step: name and password. | `features/account/sign-in.tsx` | A second step, a forced new password and the accounts page are in pull request 4. |
 | 10 | The archive's saved filters are kept per browser, not per person. | `features/archive/saved-filters.ts` | The next person at the same computer finds the last one's filters. |
+| 11 | A change still on its way when its sender signs out is not stopped. | `hooks.ts`, `app/providers.tsx` | If it is refused, nothing is said to the next person. If it is saved, its answer can be put into the next person's list until that list is asked for again. Needs requests that can be called off. |

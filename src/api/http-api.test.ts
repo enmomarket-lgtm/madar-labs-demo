@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Development, ExtraTrials, Material, Person, Project } from "@/domain/types";
 import { createHttpApi } from "./http-api";
 import { ApiError, type LabApi, type QcInput, type RegisterInput, type SampleInput } from "./lab-api";
@@ -149,10 +149,14 @@ describe("the HTTP client", () => {
   });
 
   it("an answer nobody reads may be empty: signed out is signed out", async () => {
-    for (const answer of [() => new Response(null, { status: 204 }), () => new Response("", { status: 200 }), () => new Response("OK", { status: 200 }), () => new Response(null, { status: 205 })]) {
+    for (const answer of [() => new Response(null, { status: 204 }), () => new Response("", { status: 200 }), () => json({ ok: true }), () => new Response(null, { status: 205 })]) {
       const { api } = server(answer);
       await expect(api.signOut()).resolves.toBeUndefined();
       await expect(api.markNoticeRead("n1")).resolves.toBeUndefined();
+    }
+    // but a page that is not the server's own (a proxy's, a hotel's) confirms nothing: the session may still be open
+    for (const page of ["OK", "<html><body>Sign in to the network</body></html>"]) {
+      await expect(server(() => new Response(page, { status: 200 })).api.signOut()).rejects.toMatchObject({ code: "server" });
     }
     // where the answer is the data, an empty one is still a fault
     await expect(server(() => new Response("", { status: 200 })).api.listReceipts(me)).rejects.toMatchObject({ code: "server" });
@@ -160,64 +164,96 @@ describe("the HTTP client", () => {
 
   it("nobody signed in may be said with a refusal as well as with an empty answer", async () => {
     expect(await server(() => json({ user: null })).api.me()).toBeNull();
+    expect(await server(() => json(null)).api.me()).toBeNull();
     expect(await server(() => json({ error: { code: "unauthorized", message: "no session" } }, 401)).api.me()).toBeNull();
     await expect(server(() => json({}, 503)).api.me()).rejects.toMatchObject({ code: "network" });
   });
 
   describe("the stream of changes", () => {
-    /** A stream as the browser gives it: it can open, say a word, fail, and be closed. */
+    type Fake = {
+      url: string; readyState: number; close: ReturnType<typeof vi.fn>; beat: (() => void) | null;
+      onopen: (() => void) | null; onmessage: ((e: MessageEvent) => void) | null; onerror: (() => void) | null;
+      addEventListener: (kind: string, fn: () => void) => void;
+    };
+    /** A stream as the browser gives it: connecting (0), open (1) or given up (2). It can say a word or a sign of life, fail, and be closed. */
     function streams() {
-      const made: { url: string; readyState: number; close: ReturnType<typeof vi.fn>; onopen: (() => void) | null; onmessage: ((e: MessageEvent) => void) | null; onerror: (() => void) | null }[] = [];
-      const api = createHttpApi({ base: "/api", fetch: vi.fn() as unknown as typeof globalThis.fetch, events: (url) => { const x = { url, readyState: 0, close: vi.fn(), onopen: null, onmessage: null, onerror: null }; made.push(x); return x as unknown as EventSource; } });
+      const made: Fake[] = [];
+      const api = createHttpApi({ base: "/api", fetch: vi.fn() as unknown as typeof globalThis.fetch, events: (url) => {
+        const x: Fake = { url, readyState: 0, close: vi.fn(), beat: null, onopen: null, onmessage: null, onerror: null, addEventListener: (kind, fn) => { if (kind === "beat") x.beat = fn; } };
+        made.push(x);
+        return x as unknown as EventSource;
+      } });
       const heard: string[] = [];
       return { made, heard, stop: api.watch((topic) => heard.push(topic)) };
     }
+    const opens = (x: Fake) => { x.readyState = 1; x.onopen?.(); };
+    const fails = (x: Fake, state: 0 | 2) => { x.readyState = state; x.onerror?.(); };
+    beforeEach(() => { vi.useFakeTimers(); });
+    afterEach(() => { vi.useRealTimers(); });
 
     it("passes on each kind of change, and stops when asked", () => {
       const { made, heard, stop } = streams();
       expect(made.map((x) => x.url)).toEqual(["/api/events"]);
-      made[0].onopen?.();
+      opens(made[0]);
       made[0].onmessage?.({ data: "receipts" } as MessageEvent);
       // a first opening is no gap: nothing is asked again for it
       expect(heard).toEqual(["receipts"]);
       stop();
       expect(made[0].close).toHaveBeenCalled();
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(made).toHaveLength(1);
     });
 
-    it("after a gap that the browser closed by itself, anything may have changed", () => {
-      const { made, heard } = streams();
-      made[0].onopen?.();
-      // the line dropped; the browser is trying again (still "connecting")
-      made[0].readyState = 0;
-      made[0].onerror?.();
+    it("a dropped line is the browser's to open again: no second stream; once back, anything may have changed", () => {
+      const { made, heard, stop } = streams();
+      opens(made[0]);
+      fails(made[0], 0);
+      vi.advanceTimersByTime(5 * 60_000);
+      expect(made).toHaveLength(1);
+      expect(made[0].close).not.toHaveBeenCalled();
       expect(heard).toEqual([]);
-      made[0].onopen?.();
+      opens(made[0]);
       expect(heard).toEqual(["all"]);
+      stop();
     });
 
-    it("a stream the server refused or closed is opened again a little later, and not after stopping", () => {
-      vi.useFakeTimers();
-      try {
-        const { made, heard, stop } = streams();
-        made[0].onopen?.();
-        // the browser has given up on this one (a 502 from a proxy during a restart)
-        made[0].readyState = 2;
-        made[0].onerror?.();
-        expect(made).toHaveLength(1);
-        vi.advanceTimersByTime(15_000);
-        expect(made).toHaveLength(2);
-        expect(made[0].close).toHaveBeenCalled();
-        made[1].onopen?.();
-        expect(heard).toEqual(["all"]);
-        made[1].onmessage?.({ data: "catalog" } as MessageEvent);
-        expect(heard).toEqual(["all", "catalog"]);
-        // refused again, then the person signs out: nothing is opened any more
-        made[1].readyState = 2;
-        made[1].onerror?.();
-        stop();
-        vi.advanceTimersByTime(60_000);
-        expect(made).toHaveLength(2);
-      } finally { vi.useRealTimers(); }
+    it("a stream the server refuses: the screen is told, so it can ask who is signed in; it is opened again a little later, and not after stopping", () => {
+      const { made, heard, stop } = streams();
+      opens(made[0]);
+      // the browser has given up on this one: the session ended, or a proxy answered for a server that is restarting
+      fails(made[0], 2);
+      expect(heard).toEqual(["refused"]);
+      expect(made).toHaveLength(1);
+      vi.advanceTimersByTime(15_000);
+      expect(made).toHaveLength(2);
+      expect(made[0].close).toHaveBeenCalled();
+      opens(made[1]);
+      expect(heard).toEqual(["refused", "all"]);
+      made[1].onmessage?.({ data: "catalog" } as MessageEvent);
+      expect(heard).toEqual(["refused", "all", "catalog"]);
+      // refused again, then the person signs out: nothing is opened any more
+      fails(made[1], 2);
+      stop();
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(made).toHaveLength(2);
+    });
+
+    it("a stream that stays open but says nothing is not trusted: it is opened again, and everything is asked again", () => {
+      const { made, heard, stop } = streams();
+      opens(made[0]);
+      // the server's sign of life every 25 seconds keeps it
+      for (let i = 0; i < 8; i++) { vi.advanceTimersByTime(25_000); made[0].beat?.(); }
+      expect(made).toHaveLength(1);
+      // a proxy began to hold the lines back: nothing comes, and nothing says so
+      vi.advanceTimersByTime(50_000);
+      expect(made[0].close).toHaveBeenCalled();
+      expect(made).toHaveLength(2);
+      expect(heard).toEqual([]);
+      opens(made[1]);
+      expect(heard).toEqual(["all"]);
+      stop();
+      vi.advanceTimersByTime(10 * 60_000);
+      expect(made).toHaveLength(2);
     });
   });
 });

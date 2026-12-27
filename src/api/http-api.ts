@@ -4,7 +4,7 @@
  * Every route is listed in docs/BACKEND.md; that page and this file change together.
  */
 import type { Development, Expected, Material, Notice, Person, Project, Receipt, Supplier } from "@/domain/types";
-import { ApiError, type ApiErrorCode, type LabApi, type Lookups, type SetResultOutcome } from "./lab-api";
+import { ApiError, STREAM_REFUSED, type ApiErrorCode, type LabApi, type Lookups, type SetResultOutcome } from "./lab-api";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH";
 
@@ -14,13 +14,17 @@ export interface HttpOptions {
   /** For tests: what sends the request. */
   fetch?: typeof fetch;
   /** For tests: what opens the stream of changes. Without one (an old browser), nothing is watched. */
-  events?: (url: string) => Pick<EventSource, "close" | "onmessage" | "onopen" | "onerror" | "readyState">;
+  events?: (url: string) => Pick<EventSource, "close" | "onmessage" | "onopen" | "onerror" | "readyState" | "addEventListener">;
 }
 
 /** A stream the browser has given up on (`EventSource.CLOSED`): it opens a dropped line again by itself, but not one the server refused or closed. */
 const GIVEN_UP = 2;
 /** How long to wait before such a stream is opened again. */
 const REOPEN = 15_000;
+/** A stream that is open and delivering (`EventSource.OPEN`). */
+const OPEN = 1;
+/** The server sends a sign of life (`event: beat`) every 25 seconds. An open stream silent for longer than this tells us nothing. */
+const QUIET = 40_000;
 
 // When a person last pressed a key, clicked or touched this page. The screens ask again by themselves now and then; the server
 // lets those requests keep a session alive only while someone is at the computer, so a screen left open still signs out.
@@ -45,7 +49,7 @@ export function createHttpApi(options: HttpOptions = {}): LabApi {
   const events = options.events ?? (typeof EventSource === "undefined" ? null : (url: string) => new EventSource(url));
   listenForInput();
 
-  /** `read`: false where nobody reads the answer, which may then be anything, also nothing. */
+  /** `read`: false where nobody reads the answer, which may then be empty. */
   async function request<T>(method: Method, path: string, payload?: unknown, read = true): Promise<T> {
     let res: Response;
     try {
@@ -62,9 +66,12 @@ export function createHttpApi(options: HttpOptions = {}): LabApi {
       throw new ApiError("network", "The server cannot be reached");
     }
     if (res.ok) {
-      if (!read || res.status === 204 || res.status === 205) return undefined as T;
-      // a page that is not the server's own answer (a proxy's, a hotel's sign-in page) must not be taken for data
-      try { return (await res.json()) as T; } catch { throw new ApiError("server", "The answer could not be read"); }
+      if (res.status === 204 || res.status === 205) return undefined as T;
+      const text = await res.text().catch(() => null);
+      // nothing at all is an answer where nobody reads it
+      if (!read && text === "") return undefined as T;
+      // a page that is not the server's own answer (a proxy's, a hotel's sign-in page) must not be taken for data, nor for a yes
+      try { return JSON.parse(text ?? "") as T; } catch { throw new ApiError("server", "The answer could not be read"); }
     }
     let code: ApiErrorCode = BY_STATUS[res.status] ?? (res.status >= 500 ? "server" : "invalid"), message = res.statusText;
     try {
@@ -82,7 +89,7 @@ export function createHttpApi(options: HttpOptions = {}): LabApi {
 
   return {
     me: async () => {
-      try { return (await get<{ user: Person | null }>("/auth/me")).user ?? null; } catch (error) {
+      try { return (await get<{ user: Person | null } | null>("/auth/me"))?.user ?? null; } catch (error) {
         // "nobody is signed in" may also be said as a refusal: it is an answer, not a fault
         if (error instanceof ApiError && error.code === "unauthorized") return null;
         throw error;
@@ -100,22 +107,35 @@ export function createHttpApi(options: HttpOptions = {}): LabApi {
     listLookups: () => get<Lookups>("/lookups"),
     watch: (onChange) => {
       if (!events) return () => undefined;
-      let source: ReturnType<typeof events> | null = null, timer: ReturnType<typeof setTimeout> | undefined, stopped = false, gap = false;
+      let source: ReturnType<typeof events> | null = null, timer: ReturnType<typeof setTimeout> | undefined, stopped = false, gap = false, heard = 0;
       const open = () => {
         const mine = source = events(base + "/events");
+        heard = Date.now();
         // back after a gap: anything may have happened meanwhile
-        mine.onopen = () => { if (gap) { gap = false; onChange("all"); } };
+        mine.onopen = () => { heard = Date.now(); if (gap) { gap = false; onChange("all"); } };
+        mine.addEventListener("beat", () => { heard = Date.now(); });
         // only the kind of change travels ("receipts", "catalog"), never a record: what a person may see is asked for again
-        mine.onmessage = (e) => onChange(String(e.data));
+        mine.onmessage = (e) => { heard = Date.now(); onChange(String(e.data)); };
         mine.onerror = () => {
           gap = true;
-          if (stopped || mine.readyState !== GIVEN_UP) return;
+          // a dropped line is the browser's to open again; one the server refused is ours
+          if (stopped || mine !== source || mine.readyState !== GIVEN_UP) return;
           mine.close();
+          // perhaps the session has ended, on a screen nobody is at: the screen asks who is signed in
+          onChange(STREAM_REFUSED);
           timer = setTimeout(open, REOPEN);
         };
       };
       open();
-      return () => { stopped = true; clearTimeout(timer); source?.close(); };
+      // Open, and silent for too long: a proxy holds the lines back, or the line is dead and the browser has not noticed.
+      // Nothing would say so. It is opened again, and everything is asked again: at worst the screens ask by themselves at this pace.
+      const watchdog = setInterval(() => {
+        if (!source || source.readyState !== OPEN || Date.now() - heard <= QUIET) return;
+        gap = true;
+        source.close();
+        open();
+      }, 5_000);
+      return () => { stopped = true; clearTimeout(timer); clearInterval(watchdog); source?.close(); };
     },
 
     listSuppliers: () => get<Supplier[]>("/suppliers"),
