@@ -53,7 +53,8 @@ export function createMockApi(options: MockOptions = {}): LabApi {
   let who: RoleId | null = remembered();
   function remembered(): RoleId {
     try {
-      const own = storage?.getItem(USER_KEY), kept = own ?? (JSON.parse(storage?.getItem(OLD_PREFS) ?? "null") as { userId?: string } | null)?.userId;
+      // the old place was written by the demo on every visit, with its default person chosen by nobody: only the demo reads it
+      const own = storage?.getItem(USER_KEY), kept = own ?? (KEY === DEMO_KEY ? (JSON.parse(storage?.getItem(OLD_PREFS) ?? "null") as { userId?: string } | null)?.userId : undefined);
       if (kept && kept in PEOPLE) {
         // moved to its own key at once: the old place is about to be written again without it
         if (!own) storage?.setItem(USER_KEY, kept);
@@ -178,7 +179,7 @@ export function createMockApi(options: MockOptions = {}): LabApi {
   function newMaterial(init: MaterialInit, by = ""): Material {
     const codes = db.materials.map((m) => Number(m.code.replace(/\D/g, "")) || 0);
     const m: Material = {
-      id: uid("m"), code: "MP-0" + (Math.max(0, ...codes) + 1), name: (init.name ?? "").trim(), house: "", unit: init.unit ?? "kg", kind: init.kind ?? "raw",
+      id: uid("m"), code: "MP-" + String(Math.max(0, ...codes) + 1).padStart(3, "0"), name: (init.name ?? "").trim(), house: "", unit: init.unit ?? "kg", kind: init.kind ?? "raw",
       suppliers: [], sources: {}, tests: [], prod: false, stab: false, updated: now(), ...(init.fromRecord ? { fromRecord: init.fromRecord } : {}),
     };
     if (init.supplierId) addSource(m, init.supplierId, init);

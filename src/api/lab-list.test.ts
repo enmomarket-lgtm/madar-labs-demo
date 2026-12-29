@@ -1,6 +1,7 @@
 /* The lab's own list as starting data: what it says, and nothing it does not say. */
 import { describe, expect, it, vi } from "vitest";
 import { LAB_LIST } from "./client";
+import { NOT_KEPT } from "./dataset";
 import { createLabList, LAB_LIST_SOURCE } from "./lab-list";
 import { createMockApi } from "./mock-api";
 import { PEOPLE } from "./seed";
@@ -138,5 +139,31 @@ describe("the list as the starting data of the trial", () => {
     const demo = vi.fn();
     await createMockApi({ storage: refusing, onNotKept: demo }).addSupplier(mgr, "Fournisseur du jour");
     expect(demo).not.toHaveBeenCalled();
+  });
+
+  it("a browser that only ever opened the demo, without choosing anyone, also opens the list as the lab manager", async () => {
+    const storage = memory();
+    // what the demo wrote on every visit before it had a sign-in page: its default person, chosen by nobody
+    storage.setItem("madar-labs-prefs-v1", JSON.stringify({ userId: "chem", lang: "fr" }));
+    expect((await createMockApi({ storage, ...LAB_LIST }).me())?.id).toBe("mgr");
+    // the demo itself still returns to the person it had
+    storage.setItem("madar-labs-prefs-v1", JSON.stringify({ userId: "wh", lang: "fr" }));
+    expect((await createMockApi({ storage }).me())?.id).toBe("wh");
+  });
+
+  it("a save the browser refuses reaches the window, where the screens listen", async () => {
+    const heard = vi.fn();
+    window.addEventListener(NOT_KEPT, heard);
+    const refusing = { ...memory(), setItem: () => { throw new Error("QuotaExceededError"); } };
+    await createMockApi({ storage: refusing, ...LAB_LIST }).addSupplier(mgr, "Nouveau fournisseur");
+    window.removeEventListener(NOT_KEPT, heard);
+    expect(heard).toHaveBeenCalled();
+  });
+
+  it("the hundredth material is MP-100", async () => {
+    const api = createMockApi({ seed: () => createLabList() });
+    let last = "";
+    for (let i = 63; i <= 100; i++) last = (await api.createMaterial(mgr, { name: "Matière " + i })).code;
+    expect(last).toBe("MP-100");
   });
 });

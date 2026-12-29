@@ -185,10 +185,10 @@ export function ReceiveForm({ choice, correct, onClose, kept, onKeep, onSending 
   };
   const setUncoded = (uncoded: boolean) => {
     if (uncoded === d.uncoded) return;
-    // What was typed to find the material is most likely its name. If it finds one material of the list that still lacks its tests,
-    // that material's own name is proposed: the lab manager is then led to it, not to a second material of almost the same name.
-    const typed = normalize(d.query.trim()), listed = typed ? materials.filter((x) => !testsReady(x.tests) && normalize(x.name).includes(typed)) : [];
-    set(uncoded ? { uncoded, name: d.name || (listed.length === 1 ? listed[0].name : d.query.trim()), materialId: "", supplierId: "", other: false, from: "" } : { uncoded, supplier: "" });
+    // What was typed to find the material is most likely its name. Only when it is the whole name of a listed material, capitals and
+    // accents apart, is the list's own spelling kept. Letters that merely appear inside a name say nothing: "calcium" is not "Hypochlorite de calcium".
+    const typed = normalize(d.query).trim(), listed = typed ? materials.find((x) => normalize(x.name).trim() === typed) : undefined;
+    set(uncoded ? { uncoded, name: d.name || (listed?.name ?? d.query.trim()), materialId: "", supplierId: "", other: false, from: "" } : { uncoded, supplier: "" });
     focusSoon(uncoded ? "n-name" : "material");
   };
   const submit = (e: FormEvent) => {
