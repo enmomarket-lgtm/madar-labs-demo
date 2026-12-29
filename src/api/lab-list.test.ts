@@ -141,14 +141,40 @@ describe("the list as the starting data of the trial", () => {
     expect(demo).not.toHaveBeenCalled();
   });
 
-  it("a browser that only ever opened the demo, without choosing anyone, also opens the list as the lab manager", async () => {
-    const storage = memory();
+  it("opens as the lab manager whatever the demo did in that browser before: each set of data keeps its own person", async () => {
     // what the demo wrote on every visit before it had a sign-in page: its default person, chosen by nobody
-    storage.setItem("madar-labs-prefs-v1", JSON.stringify({ userId: "chem", lang: "fr" }));
-    expect((await createMockApi({ storage, ...LAB_LIST }).me())?.id).toBe("mgr");
-    // the demo itself still returns to the person it had
+    const old = (userId: string) => { const storage = memory(); storage.setItem("madar-labs-prefs-v1", JSON.stringify({ userId, lang: "fr" })); return storage; };
+    // 1. the list is opened first
+    expect((await createMockApi({ storage: old("chem"), ...LAB_LIST }).me())?.id).toBe("mgr");
+    // 2. the demo was opened first, and moved its person to its own place
+    const demoFirst = old("chem");
+    expect((await createMockApi({ storage: demoFirst }).me())?.id).toBe("chem");
+    expect((await createMockApi({ storage: demoFirst, ...LAB_LIST }).me())?.id).toBe("mgr");
+    // 3. a build of 27 December already copied the demo's person there
+    const copied = memory();
+    copied.setItem("madar-labs-user-v1", "chem");
+    expect((await createMockApi({ storage: copied, ...LAB_LIST }).me())?.id).toBe("mgr");
+  });
+
+  it("the demo returns to the person it had, also when the list was opened first", async () => {
+    const storage = memory();
     storage.setItem("madar-labs-prefs-v1", JSON.stringify({ userId: "wh", lang: "fr" }));
+    createMockApi({ storage, ...LAB_LIST });
+    // the screens then write the settings again, without the person
+    storage.setItem("madar-labs-prefs-v1", JSON.stringify({ lang: "fr" }));
     expect((await createMockApi({ storage }).me())?.id).toBe("wh");
+  });
+
+  it("a person chosen on the list is kept on the list, and changes nobody in the demo", async () => {
+    const storage = memory();
+    await createMockApi({ storage }).signIn({ username: "qc", password: "" });
+    await createMockApi({ storage, ...LAB_LIST }).signIn({ username: "wh", password: "" });
+    expect((await createMockApi({ storage, ...LAB_LIST }).me())?.id).toBe("wh");
+    expect((await createMockApi({ storage }).me())?.id).toBe("qc");
+  });
+
+  it("a new material of the demo is numbered like the demo's own: MP-0212 after MP-0211", async () => {
+    expect((await createMockApi().createMaterial(mgr, { name: "Gomme xanthane" })).code).toBe("MP-0212");
   });
 
   it("a save the browser refuses reaches the window, where the screens listen", async () => {

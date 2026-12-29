@@ -155,8 +155,8 @@ Asked by the owner: the lab's sheet "Matières premières & Fournisseurs" of 22 
 89. **A material of the list cannot be received by its code** until the lab manager has entered its tests and limits. Until then a delivery is registered by name, as for any material without a code.
 90. **What is entered on the lab's list is kept from day to day,** in that browser only. The invented demo still starts again each day. The two never share their data.
 91. **The code is ours, not the lab's:** `MP-001` to `MP-062`, in the order of the sheet. The unit is `kg` until corrected.
-92. **A listed material is not made twice.** A delivery registered under the name of a material of the list, capitals and accents apart, leads the lab manager to that material to add its tests, not to "Create the material". When the warehouse typed the whole name of a listed material, the list's own spelling is kept; letters that only appear inside a name propose nothing.
-93. **A first visit to the lab's list opens as the lab manager,** whose list it is, also in a browser that opened the demo before. A person chosen since in that browser is kept.
+92. **A listed material is not made twice.** A delivery registered under the name of a material of the list, capitals and accents apart, leads the lab manager to that material to add its tests, not to "Create the material". When the warehouse typed the whole name of a listed material, the list's own spelling is kept; letters that only appear inside a name stay as typed and bring no other material's name.
+93. **A first visit to the lab's list opens as the lab manager,** whose list it is, whatever the demo did in that browser before: each set of data keeps its own person. A person chosen on the list is kept on the list.
 94. **When the browser does not keep what is entered,** because it has nowhere to keep it or refuses, the person is told, and the message stays until they close it.
 95. **The register form shows the number the delivery will get** (`R-0001` on an empty list), and **the search finds any material,** not only the first twenty.
 
