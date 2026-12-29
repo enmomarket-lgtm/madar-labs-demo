@@ -22,6 +22,8 @@ export interface MockOptions {
   lasting?: boolean;
   /** Who a first visit opens as, where nobody was chosen before. Without it: the chemist, in the middle of the demo's story. */
   first?: RoleId;
+  /** Where the person chosen on this data is kept. Each set of data keeps its own: the demo's person says nothing about who opens the lab's list. */
+  userKey?: string;
   /** Called when data that is to last could not be kept: there is nowhere to keep it, or the browser refused. */
   onNotKept?: () => void;
 }
@@ -46,20 +48,21 @@ const userIdOf = (name: string): RoleId | undefined => Object.values(PEOPLE).fin
 
 export function createMockApi(options: MockOptions = {}): LabApi {
   // read the clock at call time: a kept reference to Date.now would ignore a test's fixed date
-  const { storage = null, latency = 0, now = () => Date.now(), releaseDelay = 10_000, seed = createSeed, key: KEY = DEMO_KEY, lasting = false, first = "chem", onNotKept } = options;
+  const { storage = null, latency = 0, now = () => Date.now(), releaseDelay = 10_000, seed = createSeed, key: KEY = DEMO_KEY, lasting = false, first = "chem", userKey: WHO = USER_KEY, onNotKept } = options;
   const today = () => new Date(now()).toDateString();
   let db: Database = load();
   // Who is "signed in": the demo person last chosen here. Nobody only after signing out, which the demo's own menu never offers.
   let who: RoleId | null = remembered();
   function remembered(): RoleId {
     try {
-      // the old place was written by the demo on every visit, with its default person chosen by nobody: only the demo reads it
-      const own = storage?.getItem(USER_KEY), kept = own ?? (KEY === DEMO_KEY ? (JSON.parse(storage?.getItem(OLD_PREFS) ?? "null") as { userId?: string } | null)?.userId : undefined);
-      if (kept && kept in PEOPLE) {
-        // moved to its own key at once: the old place is about to be written again without it
-        if (!own) storage?.setItem(USER_KEY, kept);
-        return kept as RoleId;
+      // The demo's person moves from the old place to the demo's own key at once, whichever data opens first:
+      // the old place is about to be written again without it.
+      if (!storage?.getItem(USER_KEY)) {
+        const old = (JSON.parse(storage?.getItem(OLD_PREFS) ?? "null") as { userId?: string } | null)?.userId;
+        if (old && old in PEOPLE) storage?.setItem(USER_KEY, old);
       }
+      const kept = storage?.getItem(WHO);
+      if (kept && kept in PEOPLE) return kept as RoleId;
     } catch { /* unreadable storage: the first person */ }
     return first;
   }
@@ -177,9 +180,10 @@ export function createMockApi(options: MockOptions = {}): LabApi {
     if (m.suppliers.length) db.receipts.filter((r) => r.materialId === m.id).forEach((r) => dropNotice(r.id, "noSupplier"));
   }
   function newMaterial(init: MaterialInit, by = ""): Material {
-    const codes = db.materials.map((m) => Number(m.code.replace(/\D/g, "")) || 0);
+    // the next number, written as long as the codes already there: MP-063 after the lab's MP-062, MP-0212 after the demo's MP-0211
+    const digits = db.materials.map((m) => m.code.replace(/\D/g, "")), codes = digits.map((x) => Number(x) || 0), width = Math.max(3, ...digits.map((x) => x.length));
     const m: Material = {
-      id: uid("m"), code: "MP-" + String(Math.max(0, ...codes) + 1).padStart(3, "0"), name: (init.name ?? "").trim(), house: "", unit: init.unit ?? "kg", kind: init.kind ?? "raw",
+      id: uid("m"), code: "MP-" + String(Math.max(0, ...codes) + 1).padStart(width, "0"), name: (init.name ?? "").trim(), house: "", unit: init.unit ?? "kg", kind: init.kind ?? "raw",
       suppliers: [], sources: {}, tests: [], prod: false, stab: false, updated: now(), ...(init.fromRecord ? { fromRecord: init.fromRecord } : {}),
     };
     if (init.supplierId) addSource(m, init.supplierId, init);
@@ -322,12 +326,12 @@ export function createMockApi(options: MockOptions = {}): LabApi {
       const person = (PEOPLE as Record<string, Person | undefined>)[username];
       if (!person) throw new ApiError("unauthorized", "The demo has no such person");
       who = person.id;
-      try { storage?.setItem(USER_KEY, who); } catch { /* not kept for the next visit: the demo still works */ }
+      try { storage?.setItem(WHO, who); } catch { /* not kept for the next visit: the demo still works */ }
       return clone(person);
     },
     async signOut() {
       who = null;
-      try { storage?.removeItem(USER_KEY); } catch { /* nothing was kept */ }
+      try { storage?.removeItem(WHO); } catch { /* nothing was kept */ }
     },
     async listDemoPeople() { return ROLE_ORDER.map((id) => clone(PEOPLE[id])); },
     async listLookups() { await wait(); return { chemists: [...CHEMISTS], departments: [...DEPARTMENTS], properties: [...PROPERTIES] }; },

@@ -8,7 +8,9 @@ export async function start(page: Page, path: string, user: Role = "chem", lang:
     // only on the first load, so a reload keeps what the test changed
     if (!localStorage.getItem("madar-labs-prefs-v1")) {
       localStorage.setItem("madar-labs-prefs-v1", JSON.stringify({ lang: l, theme: th }));
+      // each set of data keeps its own person
       localStorage.setItem("madar-labs-user-v1", userId);
+      localStorage.setItem("madar-labs-user-lab-v1", userId);
       // the tests are written against the invented story, unless the address asks for the lab's own list
       localStorage.setItem("madar-labs-data", "demo");
     }

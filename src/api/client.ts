@@ -16,7 +16,7 @@ export const LIVE = import.meta.env.VITE_API === "http";
 export const LAB_LIST: MockOptions = {
   seed: () => createLabList(), key: "madar-labs-db-lab-v1", lasting: true,
   // the list is the lab manager's to see and to complete: a first visit opens as that person, not on three empty work lists
-  first: "mgr",
+  first: "mgr", userKey: "madar-labs-user-lab-v1",
   onNotKept: () => window.dispatchEvent(new Event(NOT_KEPT)),
 };
 
